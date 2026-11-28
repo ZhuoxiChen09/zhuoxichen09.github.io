@@ -1,0 +1,47 @@
+:root {
+  color-scheme: dark;
+  --paper: #f1f1ef;
+  --ink: #080808;
+  --muted: #b4b4b2;
+  --line: #414140;
+  --font-display: 'Inter Tight Variable', 'Arial', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --header-height: 58px;
+  --edge: clamp(20px, 3.3vw, 64px);
+  font-family: var(--font-display);
+  color: var(--paper);
+  background: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+button, input { font: inherit; }
+button { color: inherit; }
+a { color: inherit; }
+img, canvas { display: block; max-width: 100%; }
+::selection { background: #d7d7d7; color: #080808; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+section[id], h1[id], h2[id], main[id] { scroll-margin-top: calc(var(--header-height) + 16px); }
+.skip-link { position: fixed; z-index: 200; top: 6px; left: 10px; padding: 12px 16px; background: var(--paper); color: var(--ink); transform: translateY(-170%); }
+.skip-link:focus { transform: none; }
+.site-header {
+  position: sticky; top: 0; z-index: 25; min-height: var(--header-height);
+  padding: 0 var(--edge); display: flex; align-items: center; justify-content: space-between;
+  gap: 20px; color: var(--paper); background: var(--ink); border-bottom: 1px solid #2c2c2c;
+}
+.masthead, .desktop-navigation a, .menu-toggle {
+  display: inline-flex; align-items: center; min-height: 44px; text-decoration: none;
+}
+.masthead { font-size: 1.04rem; font-weight: 600; letter-spacing: -.035em; white-space: nowrap; }
+.desktop-navigation { display: flex; gap: clamp(18px, 2.4vw, 42px); }
+.desktop-navigation a, .menu-toggle { font: 400 .83rem/1.2 var(--font-mono); }
+.desktop-navigation a:hover, .masthead:hover { text-decoration: underline; text-underline-offset: .35em; }
+.menu-toggle { cursor: pointer; border: 0; background: transparent; }
+@media (max-width: 767px) {
+  :root { --header-height: 54px; }
+  .desktop-navigation { display: none; }
+  html:not([data-menu-ready]) .site-header { flex-wrap: wrap; gap: 0 12px; }
+  html:not([data-menu-ready]) [data-menu-panel] { flex-direction: row; gap: 12px; align-items: center; }
+  html:not([data-menu-ready]) [data-menu-panel] a { border: 0; font: .8rem/1.2 var(--font-mono); }
+}
+@media (forced-colors: active) { a, button { forced-color-adjust: auto; } }

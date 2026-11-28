@@ -1,0 +1,34 @@
+---
+import CaseStudy from '../../components/CaseStudy.astro';
+import { cases } from '../../data/cases';
+
+const { repo } = cases.imagej;
+---
+
+<CaseStudy project="imagej">
+  <section slot="evidence" id="workflow" class="case-evidence" aria-labelledby="workflow-title">
+    <h2 id="workflow-title" class="case-workflow-label">Measurement workflow</h2>
+    <ol class="case-workflow">
+      <li><h3>Calibrate</h3><p>Set the image scale.</p></li>
+      <li><h3>Adjust four regions</h3><p>Review placement before measuring.</p></li>
+      <li><h3>Export CSV</h3><p>Save measurements by region.</p></li>
+    </ol>
+  </section>
+  <section id="method">
+    <h2>Method</h2>
+    <p>How can a researcher sample the same four anatomical regions across a series of brain slices? This Java tool for ImageJ guides the measurement of tyrosine hydroxylase (TH) signal in the left and right striatum and cortex.</p>
+    <h3>From pixels to physical dimensions</h3>
+    <p>The operator opens a TIFF and draws a horizontal line across the brain. The tool assigns that span a width of 8,000 µm, then uses the resulting scale to place a 1,500 µm square over each striatal region and a 1,000 µm square over each cortical region.</p>
+    <p>The boxes keep the sampling area consistent within each type of region. The operator can move each box to match the anatomy of the slice before recording the measurement.</p>
+  </section>
+  <section id="results">
+    <h2>Measurements in the CSV</h2>
+    <p>Each saved row identifies the image and region. It records the area, mean intensity, integrated density and raw integrated density. Keeping the region name with the measurement makes it possible to compare corresponding regions across images.</p>
+    <p><a href={repo + '#output-format'}>Inspect the example CSV <span aria-hidden="true">↗</span></a></p>
+  </section>
+  <section id="limits">
+    <h2>Limits</h2>
+    <p>The physical scale depends on the reference width and the line the operator draws. Moving a box changes which pixels contribute to its mean intensity. The figure illustrates the placement workflow. An actual measurement requires a calibrated source image and a reviewed placement for each region.</p>
+    <p><a href={repo + '/blob/main/src/THIntensityMeasurementManualROI.java'}>Inspect the calibration and measurement code <span aria-hidden="true">↗</span></a></p>
+  </section>
+</CaseStudy>

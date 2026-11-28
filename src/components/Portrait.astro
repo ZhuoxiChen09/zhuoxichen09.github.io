@@ -1,0 +1,49 @@
+---
+import { sitePath } from '../lib/paths';
+import '../styles/portrait.css';
+
+const projects = [
+  { id: 'midi', title: 'MIDI & Audio Music Classification', field: 'Machine learning', path: 'work/midi-audio-music-classification/', image: 'media/midi-roll.webp' },
+  { id: 'imagej', title: 'ImageJ Intensity Tool', field: 'Research software', path: 'work/imagej-intensity-tool/', image: 'media/imagej-brain.webp' },
+];
+---
+
+<section class="portrait-section" data-portrait aria-labelledby="portrait-name">
+  <div class="portrait-view">
+    <div class="portrait-index" aria-hidden="true" inert>
+      <p class="portrait-index-heading">Selected work</p>
+      <div class="portrait-index-list">
+        {projects.map(project => (
+          <a class="portrait-index-link" data-case-link={project.id} href={sitePath(project.path)}>
+            <span class="portrait-index-field">{project.field}</span>
+            <span class="portrait-index-title">{project.title}</span>
+            <span class="portrait-index-arrow" aria-hidden="true">↗</span>
+            <img data-project-thumb={project.id} src={sitePath(project.image)} alt="" loading="lazy" width="150" height="42" />
+          </a>
+        ))}
+      </div>
+    </div>
+    <div class="portrait-stage">
+      <h1 class="portrait-name" id="portrait-name" aria-label="Zhuoxi Chen">
+        <span>Zhuoxi</span> <span>Chen</span>
+      </h1>
+      <div class="portrait-art">
+        <picture>
+          <source media="(max-width: 767px), (max-aspect-ratio: 1/1)" srcset={sitePath('media/portrait-tall.webp')} width="780" height="934" />
+          <img class="portrait-poster" src={sitePath('media/portrait-wide.webp')} width="930" height="617" fetchpriority="high" decoding="async" alt="Derrick’s portrait formed from silver particles on black." />
+        </picture>
+        <canvas class="portrait-points" aria-hidden="true"></canvas>
+      </div>
+      <img class="portrait-macro" data-src={sitePath('media/portrait-macro.webp')} alt="" aria-hidden="true" width="1200" height="760" />
+      <div class="portrait-intro">
+        <p>Machine learning<br />&amp; data analytics</p>
+        <a class="portrait-work-link" href="#work">View selected work <span aria-hidden="true">↓</span></a>
+      </div>
+    </div>
+    <button type="button" class="portrait-toggle" data-motion-toggle hidden>Enable motion</button>
+  </div>
+  <img class="portrait-static-detail" src={sitePath('media/portrait-macro.webp')} width="1200" height="760" loading="lazy" decoding="async" alt="A close view of the portrait’s square silver particles and the black gaps between them." />
+</section>
+<script>
+  import '../scripts/portrait';
+</script>
