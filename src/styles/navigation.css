@@ -1,0 +1,96 @@
+/* Each navigation assigns the same name to just the selected thumbnail and its
+   destination figure. Only that piece of evidence travels between documents. */
+::view-transition-group(root),
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-group(project-art) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(.22, .68, .22, 1);
+}
+::view-transition-old(project-art),
+::view-transition-new(project-art) {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  animation-duration: 320ms;
+}
+
+[data-work-return]:focus {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+[data-navigation-motion] [data-work-return]:focus {
+  animation: work-return 160ms ease-out;
+}
+@keyframes work-return {
+  from { background-color: rgb(150 150 150 / 24%); }
+  to { background-color: transparent; }
+}
+
+[data-menu-toggle],
+[data-menu-panel] {
+  display: none;
+}
+@media (max-width: 767px) {
+  [data-menu-panel] {
+    display: flex;
+    flex-direction: column;
+    background: var(--ink, #090909);
+    color: #f2f2f2;
+  }
+  [data-menu-panel] a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    border-bottom: 1px solid #494949;
+    color: inherit;
+    text-decoration: none;
+  }
+  [data-menu-ready] [data-menu-toggle] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    color: inherit;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    font: 400 .83rem/1.2 var(--font-mono, monospace);
+    cursor: pointer;
+  }
+  [data-menu-ready] [data-menu-panel] {
+    position: absolute;
+    z-index: 5;
+    inset: 100% 0 auto;
+    padding: 0 var(--edge, 20px) 8px;
+    visibility: hidden;
+    pointer-events: none;
+    border-bottom: 1px solid #494949;
+    opacity: 0;
+  }
+  [data-menu-ready] [data-menu-panel][data-open] {
+    visibility: visible;
+    pointer-events: auto;
+    opacity: 1;
+  }
+  [data-navigation-motion][data-menu-ready] [data-menu-panel] {
+    clip-path: inset(0 0 100%);
+    transition: clip-path 160ms ease-out, opacity 160ms ease-out, visibility 0s 160ms;
+  }
+  [data-navigation-motion][data-menu-ready] [data-menu-panel][data-open] {
+    clip-path: inset(0);
+    transition-delay: 0s;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(project-art),
+  ::view-transition-old(project-art),
+  ::view-transition-new(project-art) {
+    animation-duration: 0s;
+  }
+}

@@ -1,0 +1,77 @@
+---
+import { cases, type CaseKey } from '../data/cases';
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { sitePath } from '../lib/paths';
+import '../styles/case.css';
+
+interface Props {
+  project: CaseKey;
+}
+
+const { project } = Astro.props;
+const study = cases[project];
+const nextKey = project === 'midi' ? 'imagej' : 'midi';
+const next = cases[nextKey];
+const sections = [
+  { label: 'Overview', href: '#overview' },
+  { label: study.evidenceLabel, href: '#' + study.evidenceLabel.toLowerCase() },
+  { label: 'Method', href: '#method' },
+  ...(project === 'imagej' ? [{ label: 'Results', href: '#results' }] : []),
+  { label: 'Limits', href: '#limits' },
+];
+---
+
+<SiteLayout title={study.title} description={study.subtitle}>
+  <main id="main" tabindex="-1" data-case={project} class="case-page">
+    <aside class="case-rail">
+      <div class="case-rail-inner">
+        <a class="case-back" href={sitePath('#work')} data-back-work><span aria-hidden="true">←</span> All work</a>
+        <nav class="case-sections" aria-label="Case contents">
+          {sections.map(({ label, href }) => <a href={href}>{label}</a>)}
+        </nav>
+      </div>
+    </aside>
+    <article class="case-article">
+      <header class="case-overview" id="overview">
+        {study.category && <p class="case-category">{study.category}</p>}
+        <h1 tabindex="-1">{study.titleLines.map((line, index) => <span>{index > 0 ? ' ' : ''}{line}</span>)}</h1>
+        <p class="case-subtitle">{study.subtitle}</p>
+        <figure class="case-figure">
+          <img
+            data-project-figure={project}
+            src={sitePath(study.image)}
+            width={study.width}
+            height={study.height}
+            alt={study.alt}
+            fetchpriority="high"
+          />
+          <figcaption>{study.caption}</figcaption>
+        </figure>
+      </header>
+      <details class="case-mobile-contents">
+        <summary>On this page</summary>
+        <nav aria-label="Case contents">
+          {sections.map(({ label, href }) => <a href={href}>{label}</a>)}
+        </nav>
+      </details>
+      <slot name="evidence" />
+      <p class="case-source">
+        <a href={study.repo}>View repository <span aria-hidden="true">↗</span></a>
+      </p>
+      <div class="case-reading">
+        <slot />
+      </div>
+      <footer class="case-footer">
+        <a class="case-next" href={sitePath('work/' + next.slug + '/')} data-case-link={nextKey}>
+          <img data-project-thumb={nextKey} src={sitePath(next.image)} width={next.width} height={next.height} alt="" loading="lazy" />
+          <span><small>Next project</small><strong>{next.title}</strong></span>
+          <span class="case-next-arrow" aria-hidden="true">→</span>
+        </a>
+        <div class="case-footer-links">
+          <a href={sitePath('#work')} data-back-work><span aria-hidden="true">←</span> All work</a>
+          <a href={sitePath('#contact')}>Contact Derrick <span aria-hidden="true">→</span></a>
+        </div>
+      </footer>
+    </article>
+  </main>
+</SiteLayout>
