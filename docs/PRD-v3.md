@@ -1,0 +1,321 @@
+# PRD v3 — Zhuoxi (Derrick) Chen personal site: one specimen, one film
+
+**Date:** 30 November 2026
+**Status:** Draft for owner review. Nothing here is built yet.
+**Replaces:** the landing, motion and media sections of `docs/PRD.md` and `docs/claude-handoff.md`. Case-page writing, routes, `/cv`, SEO and the content rules in those files still stand.
+**Design draft:** `docs/design-review/v3/index.html`. Open it locally with `npx serve docs/design-review`, or with any static server rooted at `docs/design-review/`. Then go to `/v3/`.
+**Sources:** Scrolltide rebuild prompts, read through the Scrolltide MCP on the owner's Yearly plan: Heliotrope, Ondine, Katana, Grana, Cold Club, either., Vesper, Macaw, Threshold, Sable, Clutch, Scroll Index and Quarto. This file describes mechanisms only. No template source is copied into the repo. The local `vendor/scrolltide/` folder on the owner's PC was **not** reachable from the cloud session, so anything in there that differs from the MCP versions has not been read yet. See §12.
+
+---
+
+## 1. What the owner asked for
+
+1. The whole landing should be filled like a Scrolltide template, specifically the Heliotrope frame: a figure in the middle, type wrapped around it, mono callouts on leaders, a figure caption and a dial. It should not be a two-column brochure with a portrait beside each block.
+2. Moving between sections should be a Scrolltide-grade transition, not a fade-up of the next block.
+3. The selected-work bookshelf needs a better design.
+4. The owner will supply a **phone 3D scan** of his head and **Kling AI** clips, and wants exact instructions for what to shoot or generate, and where to put the files.
+
+The readers are the same as before. A 2027 new-grad recruiter needs the name, role, numbers, two or three projects and the CV within a minute. An MS/PhD reader opens a case and finds Question, Method, Evidence and Limits. Everything the film shows must still be on the page as text when the film is frozen.
+
+## 2. The concept
+
+> **The page is one specimen under one instrument.** The subject is the owner's head, printed as a two-tone halftone. Scroll is the instrument's dial: it turns the head, pins readings to it, dissolves it into dots, carries it past the work and the roles, and sets it down beside the contact links.
+
+Two rules make the whole site cohere:
+
+- **R1 — One print shader.** Every pixel of the figure passes through one halftone print: the scan, any Kling footage and the fallback still. It renders paper dots on bottle green, deep-ink shadow and rare lime rim light. Because of this, the scan, the films and the still are interchangeable sources, and the joins between them don't show.
+- **R2 — One stage, one clock.** A single fixed WebGL canvas holds the figure for the whole landing. One `requestAnimationFrame` loop reads scroll progress per scene and writes uniforms and styles directly, never React state. No GSAP, Lenis or `next`. Each pinned section's height is its timeline: `p = clamp(-rect.top / (rect.height - innerHeight))`.
+
+### Template map
+
+| Scene | Scrolltide source | Mechanism we take | How we build it |
+| --- | --- | --- | --- |
+| Arrive | **Heliotrope** | Dithered bust, head follows the cursor, wake of grain, definition, Fig. caption, dial | Raw WebGL2 or three 0.187, custom `bust.bin`, 4×4 Bayer print pass |
+| Arrive → Measure | **Heliotrope** pins, **Katana** callouts | Labels fixed in the gutters; only the leader and ring ride a projected 3D anchor | DOM labels plus one SVG; a JS twin of the vertex deform projects the anchors |
+| Measure → Specimens | **Cold Club** sheet, **Grana** dissolve | A rounded paper sheet slides over the still-pinned stage while the figure breaks into its own dots | `margin-top:-100svh` sheet; a dissolve uniform in the print pass |
+| Specimens | **Scroll Index**, with **Clutch** data-sheet type | Each project takes the screen in turn; the index is always visible | Plain DOM and CSS sticky; one `<video>` plays at a time |
+| Specimens → Roles | **Vesper** dock | The figure shrinks and docks into a DOM slot | Pose function with keyframe, dock and in-flow regimes |
+| Roles / Study | **either.** companion | A small figure that watches and turns as you pass each role | Scan bust at small size; or a Kling head-turn clip as frames |
+| Letter | **Macaw** handoff | The last frame holds; a matching cutout sits on top; the wordmark parts behind the figure | Held frame plus alpha WebP; spring 60/18/0.6 |
+
+**Considered and rejected:** Grana's full film site (116 MB of frames), Rotunda, Oeuvre and The Long Light (GSAP/Lenis, wrong register), and Quarto as the archive (sequential, too cramped on phones). Valente, Otis and MIRÉ stay out, as before.
+
+---
+
+## 3. Scenes and transitions
+
+Scroll budgets are for a wide screen with motion allowed. Section 7 covers phones and reduced motion.
+
+### 3.1 Arrive (pinned stage, beats 0 – 0.24 of a 420 svh stage)
+
+- **Layout:** the draft hero.
+  - The bust sits dead centre, sized to about 62 vh.
+  - `Zhuoxi` is set to the left of the head and `Chen` to the right, at about 7.4 vw in Newsreader. *Machine learning / and measurement.* sits under `Chen`, with the first line in italic.
+  - Top-left: a lime rule, the definition `meas·ure·ment N.` and one line of gloss.
+  - Bottom-left: the support paragraph, the seeking line and the two CTAs ("View selected work ↓", "CV").
+  - Bottom-right: `Fig. 1 — Zhuoxi Chen, head study`, a mono source line, the dial and a live `Heading 023° · following you` readout.
+- **Behaviour (Heliotrope):**
+  - The head yaws toward the pointer on a critically damped spring (ω 4.6). After 3.4 s without pointer movement it falls back to a slow automatic sweep.
+  - Cap the yaw to whatever the scan's back can support.
+  - The cursor leaves a wake of grain with a 0.55 s half-life. Lime appears only on rim light and wake sparks.
+- **Accent budget:** lime on at most four things per viewport (rule, eyebrow, rim light, one CTA hover).
+
+### 3.2 Arrive → Measure (beats 0.08 – 0.60, same pinned stage, no section break)
+
+- **0.08 – 0.28:** the two name halves slide to the gutters and fade. The definition, lede and caption fade out. The head settles to face front.
+- **0.24 – 0.60:** six readings draw on one after another, three per side. Each is a DOM link with a mono label, a serif number and a qualifier. Its leader grows from the label edge to a point on the head and ends in a lime ring with a paper dot.
+- **Anchors** (model-space points and normals recorded in Blender; see §5.2):
+
+  | Reading | Anchor |
+  | --- | --- |
+  | 66.3% | left temple |
+  | 0.637 | left cheekbone |
+  | ~58% | left collar |
+  | 796 | right temple |
+  | 6 | right cheek |
+  | 7 | right collar |
+
+- **Label behaviour:** labels stay fixed in the gutters. Only the leader and ring move as the head turns. When a pin's point faces away, its label dims to 42% and never disappears.
+- A bottom readout reads `Selected evidence · 6 readings · each pin opens its source`.
+- **Links:** unchanged from `content.ts`. Signalor goes to `#experience`, Honors to `#education`, Spotify to the repository.
+
+### 3.3 Measure → Specimens (beats 0.70 – 1.00)
+
+- A paper sheet with a 28 px rounded top slides up over the still-pinned stage (Cold Club). As it rises, the stage dims to about 65% brightness and scales down 6%.
+- In the print pass, the figure breaks into its own halftone dots (Grana-style dissolve). The cell size grows, and seeded dots fall and drift, so the head becomes the texture the sheet slides over.
+- **Later option, needs the Kling clip A in §6.2:** under the sheet, the dots paint back into the first frame of the clip, bottom-up with a ragged edge.
+
+### 3.4 Specimens (Scroll Index)
+
+- **Head:** "Selected work" and one line of scope. Below it sits an **always-visible index row** of six real links. Each has a cover thumbnail, a mono metric and the title. A recruiter sees all six projects with numbers before doing anything.
+- **Plates:** six pinned plates of about 120 vh each.
+  - **Left:** a data sheet with the specimen number and a small figure stamp, the title, the Question, two headline evidence values (text, never a bar), "Open case →" and a separate "GitHub ↗".
+  - **Right:** a rounded window playing the Kling cover loop, with the specimen's short name huge across its foot. Only the window in view plays.
+  - A thumbnail strip at the foot of the stage marks your place.
+- **Opening a case:** the window morphs into the case header (a shared-element transform, about 520 ms on `cubic-bezier(.22,1,.36,1)`). Back restores the same plate. Reduced motion navigates instantly.
+- **Retires:** `src/engine/Archive.ts`, the Sable shelf and its dive constants (`DIVE_AT`, `DIVE_LEN`, `CLOSE_END`, `RING`, `PULL`, spring 12). **This needs the owner's sign-off (D3)**, because the handoff locked those constants. The checker's archive rule changes in the same commit.
+
+### 3.5 Specimens → Roles (Vesper dock)
+
+- As the last plate leaves, its window shrinks and travels to the walker slot on the Roles rail. The figure fades back in there as a small print.
+- Damping: position and scale use λ 14; rotation uses λ 9, because the rotation lag reads as weight. When the regime changes, it snaps rather than eases.
+
+### 3.6 Roles and Study (ledger and walker)
+
+- **Layout:** a two-column ledger on paper. Dates in mono, then organisation, title and bullets, always fully visible.
+- **The walker:** the right rail holds the small figure, sticky. It turns a few degrees toward each role as that role passes mid-viewport, and its caption reads `Fig. 2 — passing Signalor`.
+  - With the scan, it is the same bust at a small size.
+  - With Kling clip D, it is a frame-sequence head turn scrubbed by which role is current.
+- Education follows in the same ledger. Aside follows with its three rooms empty, showing only their `empty` strings.
+
+### 3.7 Letter (Macaw handoff)
+
+- A full-height green frame. `Zhuoxi` and `Chen` are set huge, about 16 vw, and part as the section arrives, while the figure rises from the bottom edge between them.
+- The figure holds its last frame. With Kling clip E, that frame is `contact-last.webp` plus an alpha cutout placed by percentages of the frame, so the wordmark can sit **behind** the head with no ghosting. Without it, it is the bust print at rest.
+- Bottom-left: contact copy, then LinkedIn, GitHub, CV and the PDF link. Email appears only if `person.email` is set.
+
+---
+
+## 4. Rendering
+
+- **Stage:** one fixed canvas. Use `three` 0.187 with a custom `ShaderMaterial` and render targets, or raw WebGL2 as Heliotrope does; we already ship three. Cap device pixel ratio at 1.5 on the wide stage and 2 elsewhere.
+- **Passes (Heliotrope):**
+  1. Shadow map from a key light, 2048².
+  2. The lit figure, drawn at **one pixel per print cell**. This is what keeps a 180k-triangle head at 60 fps.
+  3. A cursor-wake buffer at quarter resolution.
+  4. A composite that turns tone into the print: paper dots, deep-ink shadow, lime rim light and sparks.
+- **Video and still sources:** these go through pass 4 only, as a texture. That covers Kling clips, the still and frame sequences.
+- **Print uniforms:** `uCell` (about 3.6 px), `uDissolve` (0 – 1), `uFront` (paint-back edge, −0.25 – 1.25), `uWake`, `uYaw`, `uPitch`.
+- **Pins:** a JS twin of the vertex deform moves each anchor; the same view-projection maps it to CSS pixels. Visibility is `smoothstep(0.08, 0.4, n·v)`. The deform constants live in **one TS module** that is also injected into the GLSL, so the two can never drift.
+- **Frame chaser** for any scrubbed sequence (Cold Club): `step = max(FPS·1.25, |diff|·3.2)·dt`. This reads as real footage on small scrolls and catches up on flicks.
+- **Budgets:**
+
+  | Item | Limit |
+  | --- | --- |
+  | `bust.bin` | ≤ 1.8 MB gzipped |
+  | Each frame sequence | ≤ 6 MB |
+  | Each cover loop | ≤ 1.8 MB desktop, ≤ 0.9 MB phone |
+  | All motion media | ≤ 25 MB |
+  | First load before interaction | ≤ 4 MB (bust plus fonts plus JS) |
+
+- **Fallbacks:** if WebGL2 is unavailable, the mesh fails or the context is lost, use `portrait-still.webp`, drawn by the same 2D print as in the draft.
+
+## 5. The phone 3D scan (owner capture, then our pipeline)
+
+### 5.1 Capture (owner)
+
+- **App:** Scaniverse (free, iPhone and Android), Polycam, or KIRI Engine. Use **object or photo mode**, not room mode. On an iPhone Pro, photogrammetry mode beats LiDAR for faces.
+- **Light:** bright, even and diffuse, such as an overcast window or two lamps either side. No hard shadows, no direct sun.
+- **Subject:**
+  - Sit on a stool and stay perfectly still, with a neutral face and eyes open, looking at one fixed point.
+  - Hair as on the site. Clean-shaven. No glasses or hat. Plain crew-neck top. Ears visible if possible.
+- **Operator:** a second person walks two slow full circles around you, one at eye height and one about 30° above looking down. Cover the crown, under the chin and the back of the head. Roughly 150 – 250 photos, or a 60 – 90 s pass in video mode.
+- **Export:** GLB or OBJ at the highest quality, mesh only (texture optional).
+- **Drop in:** `materials/scan/head-raw.glb` (or `.obj`, plus any `.mtl` and texture). The folder is gitignored, like the rest of `materials/`.
+- Also drop 2 – 3 **phone photos** from the front and three-quarter views in the same light at `materials/scan/ref-*.jpg`. They are references for the print and for the Kling stills.
+
+### 5.2 Preparation (us, in Blender with a script)
+
+1. Delete the background and the floor. Crop at mid-chest.
+2. Normalise so chin-to-crown = 1 unit, the eye line is at y = 0 and the head faces −z.
+3. Apply a light Laplacian or Taubin smooth. Voxel-remesh at about 1.5 mm if the mesh is non-manifold.
+4. Decimate to 120 – 180k triangles.
+5. Bake ambient occlusion and cavity into vertex colours.
+6. Mark six anchor vertices (§3.2) and export their position and normal.
+7. Run `scripts/pack-bust.mjs` (new, about 80 lines). It quantises positions to u16, oct-encodes normals to i16×2, stores AO and cavity as u8×2, Morton-sorts the triangles, writes u32 indices and gzips the result to `public/media/bust.bin`. It also writes `public/media/bust.json` with the bounds, anchors, framing and yaw limits.
+8. Render one fallback print to `public/media/bust-fallback.webp`.
+
+If the back of the scan has holes, cap the yaw toward that side. Heliotrope caps one side at 1.08 rad for exactly this reason.
+
+## 6. Kling and stills: exact production instructions
+
+**Shared rules for every Kling job:**
+
+- Image-to-video, with the start frame = the approved still. Fixed, locked-off camera.
+- Plain flat background in **#175236** bottle green, or plain paper #e9e3d0 where noted.
+- No text, no logos, no extra people. Same clothing in every clip.
+- Use the highest-quality mode on your plan, 1080p.
+- Download the original MP4 and never re-upload a compressed copy. Keep the native fps; we re-encode.
+- **Negative prompt for every job:** `text, watermark, logo, extra fingers, distorted face, morphing features, changing hairstyle, glasses, hat, camera shake, zoom, cut, second person, busy background, bokeh lights`
+
+### 6.1 The source still — decision D1
+
+Our print shader makes any likeness two-tone, so the source still decides the *character*, not the colour.
+
+- **D1-A (recommended): photo-real reference.** One clean frontal head-and-shoulders photo of you taken in the §5.1 light, against a plain wall that you later key to #175236. Kling animates real footage of you, and our shader prints it, so it matches the scan exactly. No generator needed.
+  - Save as `materials/stills/source-front.png`, at 2048 px or more on the long side.
+- **D1-B: cartoon still**, the path in the earlier handoff. Generate it in any image model, Kling's own image tool included, from one of your reference photos.
+  - **Prompt:** `Head-and-shoulders portrait of the young man in the reference photo, editorial cartoon illustration, clean confident ink linework with flat two-tone shading, swept-back short black hair, same eye shape and face proportions as the reference, direct calm gaze at the viewer, clean-shaven, smooth skin with no pores or stubble, plain crew-neck t-shirt, centred, shoulders square to camera, solid flat bottle-green background #175236, character limited to cream #e9e3d0 and deep green #0d3523 tones, no text, no border, 3:4 portrait`
+  - Generate 6 – 8 and pick one whose likeness you'd sign off. Then generate the **three-quarter left** and **three-quarter right** views by adding `, head turned 35 degrees to his left` (and right), with the chosen image as the reference.
+  - Save as `materials/stills/cartoon-front.png`, `cartoon-left.png` and `cartoon-right.png`.
+- Either way, **nothing goes to Kling until you approve the still in writing.**
+
+### 6.2 Identity clips (only after D1 is approved)
+
+| ID | File | Ratio · length | Start / end frame | Kling prompt | Used in |
+| --- | --- | --- | --- | --- | --- |
+| A | `arrive.mp4` | 16:9 · 5 s | start = source still | `The man sits perfectly still, then slowly lifts his chin a few degrees and settles his gaze into the camera, a calm half-breath, subtle natural blink once. Locked-off camera, plain flat bottle-green background, even soft studio light, no camera movement.` | Paint-back under the sheet (§3.3); arrival scrub if wanted |
+| C | `walk.mp4` | 16:9 · 5–8 s | start = source still | `The man turns from the camera and walks calmly to the right edge of frame, the plain background slowly darkening to deep green, steady locked-off camera, smooth natural gait, waist-up framing.` | Optional, between Specimens and Roles |
+| D | `turn.mp4` | 1:1 · 5 s | start = still looking left (3/4 left) · end = 3/4 right | `The man slowly turns his head from his left to his right in one smooth continuous motion, shoulders and body completely still, eyes leading the turn slightly, neutral expression, locked-off camera, plain flat bottle-green background.` | Walker head turn (§3.6); Letter gaze |
+| E | `contact.mp4` | 16:9 · 5 s | start = source still | `The man looks at the camera and gives a small, warm, closed-mouth smile and a slight nod, then holds perfectly still for the final second, locked-off camera, plain flat bottle-green background, even soft light.` | Letter (§3.7): last frame plus cutout |
+
+- If your Kling version lacks an end-frame option for D, run it with the start frame only, and pick the take whose last second faces three-quarter right.
+- **What to send back for each clip:**
+  - the MP4 in `materials/kling/`;
+  - for E, also a PNG of the exact last frame, `contact-last.png`, which we cut out to alpha.
+- **What we do with them:**
+  - extract frames;
+  - track A and E offline with MediaPipe Face Landmarker, so any pins can ride the film (Ondine-style `track.json`, `[x%, y%, scale]` per frame);
+  - encode, then move the results into `public/media/`.
+
+### 6.3 Specimen cover loops (independent of D1)
+
+Start each one from **the existing canvas schematic** for that specimen, which we export to `materials/stills/cover-<name>.png` at 1600×1000. That keeps the loops on-palette and truthful. Run image-to-video at 16:9, 5 s, start frame = that PNG.
+
+| File | Kling prompt (append the shared negative prompt) |
+| --- | --- |
+| `cover-midi.mp4` | `Abstract piano-roll diagram on deep green: cream note bars scroll slowly from right to left in time, a few bars glow lime as they cross the centre line, flat graphic style, no keyboard, no text, seamless loop, static camera.` |
+| `cover-leadsheet.mp4` | `Abstract music diagram on deep green: a single cream melody line gains two softer inner voices beneath it, then the three lines become a gently pulsing audio waveform, flat graphic style, no notation text, seamless loop, static camera.` |
+| `cover-imagej.mp4` | `Abstract scientific diagram on deep green: concentric cream contour lines of a brain section breathe slightly, four small square regions of interest draw on one at a time with a lime outline, flat graphic style, no microscope photo, no text, seamless loop, static camera.` |
+| `cover-cells.mp4` | `Abstract data visualisation on deep green: hundreds of small cream points drift and slowly gather into three distinct clusters, one cluster lime, flat graphic style, no axes text, seamless loop, static camera.` |
+| `cover-signalor.mp4` | `Abstract system diagram on deep green: six thin horizontal lanes with small cream blocks travelling along them at different speeds, one block briefly lime, flat graphic style, no words, no numbers, no logos, seamless loop, static camera.` |
+| `cover-syllabus.mp4` | `Abstract document diagram on deep green: a page of cream text bars dissolves into a tidy ranked list of bars, the top bar highlighted lime, flat graphic style, no readable words, seamless loop, static camera.` |
+
+- The Signalor footage must show no customer data, names or readable text. The ImageJ footage must show no real slide photograph.
+- **Phone versions:** we crop 9:16 from the 16:9 output, so keep the motion centred in the prompt.
+
+### 6.4 Where files go and what we produce
+
+```
+materials/                      (gitignored; owner drop-off)
+  scan/head-raw.glb  ref-*.jpg
+  stills/source-front.png | cartoon-*.png   cover-*.png (we export these)
+  kling/arrive.mp4  walk.mp4  turn.mp4  contact.mp4  contact-last.png  cover-*.mp4
+public/media/                   (built by us, committed)
+  bust.bin  bust.json  bust-fallback.webp  portrait-still.webp
+  arrive/  d/###.webp  m/###.webp          (frame sequences, 24 fps)
+  contact.mp4  contact-last.webp  contact-cut.webp
+  cover-<name>.mp4  cover-<name>-m.mp4  cover-<name>.webp  cover-<name>-thumb.webp
+  track-arrive.json  track-contact.json
+```
+
+**Encoding.** These commands are our recommendations; the Scrolltide prompts ship pre-built assets.
+
+- Frame sequence:
+  ```bash
+  ffmpeg -i clip.mp4 -vf "fps=24,scale=1600:-2:flags=lanczos" -c:v libwebp -quality 78 -compression_level 6 d/%03d.webp
+  ```
+  For the phone tier (`m/`), add `crop=ih*3/4:ih` before `scale` and scale to 810.
+- Loop MP4:
+  ```bash
+  ffmpeg -i in.mp4 -an -c:v libx264 -crf 23 -preset slow -pix_fmt yuv420p -movflags +faststart out.mp4
+  ```
+  Then take the poster from the first frame and a 112 px thumbnail.
+- Scrubbed MP4 (only on the Threshold path): add `-g 1 -keyint_min 1 -sc_threshold 0` and keep it ≤ 1280 wide.
+
+## 7. Phones, reduced motion and the frozen film
+
+The draft implements this as `.still`.
+
+- **When it applies:** below 900 px wide, under `prefers-reduced-motion: reduce`, or when the media for a scene is missing, that scene drops to normal document flow.
+- **In that layout:**
+  - Name, then figure poster, then the six readings as a 2- or 3-column list, then lede, CTAs and caption.
+  - The index row, then each plate stacked with its window above its sheet.
+  - The ledger without the walker.
+  - The wordmark, poster and links.
+- Nothing is pinned, scrubbed or dissolved, and loops stay paused on their posters. Keyboard order follows the DOM.
+- On phones the WebGL bust is allowed (one context, dpr ≤ 2) but has no pointer parallax.
+- **Frozen-film acceptance:** with motion off, the page still shows the name, the six proof numbers as links, the six specimens as links, all seven roles with dates, education and contact. This was checked by hand with Playwright for the current build; add it to `scripts/` as an automated check.
+
+## 8. Engineering plan
+
+- **New:**
+  - `src/stage/` (Stage canvas, print shader, pose regimes, anchor projection, frame chaser);
+  - `src/stage/deform.ts` (shared constants);
+  - `src/components/SpecimenIndex.tsx`;
+  - `scripts/pack-bust.mjs`;
+  - `scripts/media.mjs` (the ffmpeg wrappers above).
+- **Changed:**
+  - `src/router.tsx`: the registry stays `arrive, measure, shelf, roles, study, letter`; Arrive and Measure share one pinned section.
+  - `Proof.tsx` becomes the pin layer.
+  - `Specimens.tsx` is replaced by the index.
+  - `Film.ts` folds into the stage.
+- **Removed (after D3):** `src/engine/Archive.ts`, `src/lib/covers.ts` (once the cover PNGs exist), and the archive rule in `scripts/template-check.mjs`.
+- **Checker updates in the same commits:**
+  - the six scene ids in order;
+  - one stage canvas with `aria-hidden` and a text equivalent;
+  - pins are `<a>`;
+  - no GSAP, Lenis or `next`;
+  - the media budget is enforced by file size;
+  - the forbidden strings still apply.
+- **Unchanged:** content in `src/content.ts`, case pages, `/cv`, the header behaviour (`scrollY > 20`, pill), routes, SEO, the Pages build and the palette.
+
+## 9. Order of work
+
+1. **Owner review of this PRD and the v3 draft.** Answer D1 – D4 (§11).
+2. Build the stage with the **current still** through the print shader. The draft's hero, pins, sheet, index, ledger and Letter all work without any new media. Browser-check desktop, 390 px and reduced motion; open a case and come back to the same plate; read `/cv`.
+3. Owner captures the scan (§5.1). We prepare and pack it (§5.2), swap it into the stage, place the anchors and tune the yaw limits.
+4. Export the cover schematics to PNG. The owner runs the six cover loops (§6.3); we encode them and drop them in.
+5. After D1 approval: the owner runs Kling A, D and E (§6.2); we track, encode and wire the paint-back, walker and Letter handoff.
+6. Final pass: budgets, Lighthouse, contrast, keyboard, print CSS and the frozen-film check.
+
+## 10. Done when
+
+- On desktop with motion, the figure is on screen from the name to contact, and every boundary is one of the authored beats in §3, not a fade-up.
+- The six readings are links whose leaders ride points on the head.
+- The index shows all six projects with a number before any interaction. Each plate opens its case and Back returns to the same plate.
+- Phones, reduced motion and missing media all show the full landing as text plus posters.
+- `npm run lint` and `npm run build` exit 0. Motion media stays within budget. No GSAP, Lenis or `next`. No case numbers rewritten. No Scrolltide source in git.
+
+## 11. Owner decisions
+
+- **D1 — source still:** photo-real reference (recommended) or cartoon. See §6.1.
+- **D2 — Arrive figure:** live scan bust (recommended; Heliotrope), or Kling clip A scrubbed (Threshold), or both (scan live, clip only for the paint-back).
+- **D3 — archive:** replace the Sable shelf with the Scroll-Index plates (recommended), retiring the locked dive constants. Or keep the shelf and only restyle it.
+- **D4 — optional beats:** walk clip C between Specimens and Roles (adds about 4 – 6 MB), and a head-turn walker from clip D, or the scan bust at small size.
+- **Email:** supply `person.email` via `materials/inbox/contact-email.txt`, or leave it off.
+
+## 12. Open items
+
+- The cloud session could not read `C:\Users\chenz\OneDrive\Desktop\Github\zhuoxichen09.github.io\vendor\scrolltide`. It used the same templates through the Scrolltide MCP instead. If the local folder holds extra templates or edited prompts, add that folder to Remote Control in the Claude desktop app (Settings → Claude Code → Remote Control) so a session can read it, or name the files and we'll fetch them via MCP.
+- Kling model names and options change; the prompts above are model-agnostic. Use the newest image-to-video model on your plan.
