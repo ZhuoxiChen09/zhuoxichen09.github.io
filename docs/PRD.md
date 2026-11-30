@@ -4,14 +4,15 @@
 **Public URL:** `https://zhuoxichen09.github.io`  
 **Owner:** Zhuoxi Chen (Derrick)  
 **Audiences:** (1) 2027 new-grad ML / data / backend recruiters (2) MS/PhD admissions readers  
-**Executor:** Codex (or equivalent agent) after the human pastes Scrolltide prompts and source  
-**Status:** ready to build. Do not reuse any prior site in this repo (Astro pages, particle portrait, old case copy, old CSS). Treat that tree as disposable.
+**Executor:** Codex (or equivalent agent), using the supplied local Scrolltide source.
+
+**Status:** personal portrait direction selected. The [interactive design draft](design-review/index.html) is awaiting Derrick’s visual and motion sign-off. Start §11 implementation only after explicit approval. Exclude the former Astro pages, particle portrait, case copy and CSS.
 
 ---
 
 ## 0. How Codex must start
 
-Scrolltide prompts and zip source live behind the owner’s login. This environment cannot open them.
+The three required prompts and source trees were verified in the owner’s local checkout. They are private inputs. A fresh checkout needs the following setup.
 
 **Human, before the first Codex turn:**
 
@@ -27,7 +28,7 @@ Scrolltide prompts and zip source live behind the owner’s login. This environm
    - `vendor/scrolltide/heliotrope/` (unzipped source)
    - `vendor/scrolltide/verge/`
    - `vendor/scrolltide/sable/`
-7. Then tell Codex: *Execute `docs/PRD.md`. Use the files in `vendor/scrolltide/`. Do not invent a new art direction.*
+7. After visual and motion sign-off, tell Codex which §11 steps to execute.
 
 **Codex rules for those files:**
 
@@ -60,7 +61,7 @@ Scrolltide is a **hero / motion library**, not a career-site CMS. No single temp
 
 ### Primary — Heliotrope (hero / art direction)
 
-[Heliotrope](https://www.scrolltide.co/templates/heliotrope) — WebGL2 two-tone dithered marble bust; head follows cursor or a “sun”; grain wake; **specimen labels** pinned on the sculpture.
+[Heliotrope](https://www.scrolltide.co/templates/heliotrope) supplies the two-ink rendering, pin geometry and pointer-follow motion. The subject is Zhuoxi (Derrick) Chen. Use his supplied frontal portrait and three-view study as the likeness references. See §5.2 for motion and fallback behavior.
 
 **Why this one, not the rest of the 166:**
 
@@ -115,7 +116,7 @@ If Sable’s 3D shelf is too heavy for Pages/mobile, keep the **interaction cont
 
 | File | Length | Use | Brief |
 | --- | --- | --- | --- |
-| `public/media/hero-grain.mp4` | 6–8s seamless | Optional Heliotrope fallback / reduced-GPU layer | Marble-like bust or neural tissue, two-tone green-on-ink, no text in frame |
+| `public/media/hero-grain.mp4` | 6–8s seamless | Optional atmospheric layer behind the portrait when motion is enabled | Subtle two-tone grain, clear facial features and text |
 | `public/media/cover-midi.mp4` | 4s loop | Work cover | Piano roll notes advancing, dark, no UI chrome |
 | `public/media/cover-imagej.mp4` | 4s loop | Work cover | Coronal section, four ROIs drawing on, then CSV numbers ticking |
 | `public/media/cover-leadsheet.mp4` | 4s loop | Work cover | Single melody line gaining inner voices, then a waveform |
@@ -197,20 +198,22 @@ Secondary text links: LinkedIn, GitHub, email.
   `I build models and checks where the answer depends on how you measure it — composer from notes, signal from a brain slice, pipeline progress without exposing customer text.`
 - CTAs: View selected work, CV.
 
-**Sculpture labels (clickable, HTML, pinned to bust regions). Six max:**
+**Two portrait pins.** Each label is an HTML link. A hairline runs outside the face from Composer ID to the temple and from TH intensity to the jaw. Below 960 px both labels share a row under the portrait, with their leaders still attached. All six cases are available on the archive shelf.
 
 | Label | Goes to |
 | --- | --- |
 | Composer ID · 66.3% holdout | `/work/midi-composer` |
-| Melody → audio | `/work/leadsheet-to-audio` |
 | Four ROIs → CSV | `/work/th-intensity` |
-| Cell-type features | `/work/allen-cell-types` |
-| Pipeline isolation | `/work/signalor-diagnostics` |
-| Syllabus → ranked tasks | `/work/syllabus-tasks` |
 
 Hovering a label lights the corresponding pin. Click is navigation, not a ripple toy. Bust click must not trap the user.
 
-**Do not** put a bearded stock bust if a real scan is required and missing. Prefer a **neutral classical bust** from the template, or a Kling-generated two-tone head that is clearly illustrative, with alt text: “Illustrative bust used as a specimen map of selected work.” No claim that it is a photogrammetry of the owner unless it is.
+**Portrait and composition.** Show one recognizable head-and-shoulders portrait of Derrick beside his name. Preserve his swept hair, eye shape, face proportions and direct gaze. Use regular printed dots for tonal shading, smooth skin and a clean-shaven upper lip and chin. Omit acne, visible pores and stubble. Set short labels outside the facial features. The draft gives MIDI and ImageJ the two visible pins to demonstrate a recruiter and a research entry point. The §5.2 destinations remain available through the work archive. Use “Two-tone dotted portrait of Zhuoxi Chen” as the portrait alternative.
+
+**Motion.** Start facing front. On a fine-pointer desktop, horizontal movement inside the portrait controls head yaw up to 18° either side. Use a dead zone of 4% of the field width on each side of center. Ease toward the pointer and back to center on leave with a 200 ms time constant. The draft quantizes the eased angle in 3° increments and crossfades over 80 ms. Eyes move with the head. Collar and shoulders stay registered. Mobile, coarse-pointer and reduced-motion views load the frontal still. On a phone, place the portrait directly below the name, above the intro, with a field at least 70vw tall. Use a tighter head crop, a soft deep-green field and stationary low-opacity grain. The interaction is pointer-driven, without an automatic sweep, demo control, caption or face video.
+
+**Review and production assets.** The owner’s local references are `materials/inbox/portrait/derrick-halftone-preview.png` and `derrick-three-view-concept.png` in the same folder. Keep raw photos and private references in the ignored materials area. The draft uses one horizontal strip with 13 depth-projected poses derived from the same still. Its center frame reproduces the decoded still exactly. A continuously rotating WebGL version requires a fitted likeness mesh or scan with calibrated pins. Until then, use the personal still as the production fallback.
+
+**Visual review.** Open [the local draft](design-review/index.html), [desktop pointer recording](design-review/review/desktop-pointer.mp4) or [phone still](design-review/review/phone-still.png). Review the likeness during the turn and return, pin placement and the path from a work cover to evidence and limits. The case and CV views are representative layouts. Derrick’s explicit green light authorizes the agreed implementation scope.
 
 ### 5.3 Proof strip (`#proof`)
 
@@ -244,7 +247,7 @@ Six covers in one archive (shelf, platter, or equivalent). Order:
 - Keyboard: focusable, Enter/Space
 - Visible title + one-line question on focus/hover
 - GitHub icon is a **nested** link (`target=_blank`, `rel=noopener`) and must not trigger the dive
-- Reduced motion: fade/slide to case, no 3D dive
+- Opening a schematic cover moves that cover once over 440 ms into its place on a full case page. Keep the rest of the shelf still. Reduced motion goes directly to the case.
 
 Spotify KNN and mini-rag do **not** get covers. They appear as one-line “also” links at the bottom of this section (honesty: course-scale, useful as method evidence, not flagship).
 
@@ -412,7 +415,7 @@ export const proof: Metric[] = [ /* §5.3 */ ];
 
 Override Verge’s meadow palette. Follow Scrolltide’s own anti-average rules:
 
-- Ground near `#0A0A0B` or Heliotrope’s ink/green dither paper — pick **one** from the official source, do not average both.
+- Use Heliotrope’s bottle-green ink `#175236`, deep ink `#0d3523`, paper `#e9e3d0` and sun accent `#d7f264`. The draft puts the hero on green and long-form reading on paper.
 - **One** accent, on ≤ 4 elements per viewport.
 - No gradient text, no purple, no glassmorphism cards, no Inter-on-white SaaS.
 - Display + body pairing from Heliotrope (grotesk/serif as specified in the prompt). Self-host fonts.
@@ -431,7 +434,7 @@ Override Verge’s meadow palette. Follow Scrolltide’s own anti-average rules:
 | Routing | `/`, `/work/:slug`, `/cv`, 404. Client router or Vite plugin; GitHub Pages must not 404 on refresh — use `404.html` copy of index **or** hash-free with a Pages SPA fallback. |
 | Hosting | GitHub Pages from this repo, Actions build of `dist/`. Site at `/` (user site). |
 | Node | Current LTS; pin in `package.json` engines. |
-| 3D | Heliotrope WebGL2 + Sable three.js only if source is present. Lazy-load 3D after first paint. Poster image as LCP. |
+| 3D | Render the personal portrait poster at first paint. Lazy-load Heliotrope WebGL2 only for an eligible pointer and a fitted portrait asset. Sable’s three.js archive loads separately as it approaches the viewport. Skip the hero mesh on mobile, coarse-pointer and reduced-motion devices. |
 | Video | `muted` `loop` `playsinline` `preload="none"`; IntersectionObserver start/stop. |
 | SEO | Unique title/description per route. Canonical. OG image 1200×630 committed (`public/og.jpg`). `sitemap.xml`. `robots.txt` allow. |
 | Analytics | None unless owner later adds a privacy-respecting option. |
@@ -445,11 +448,11 @@ Override Verge’s meadow palette. Follow Scrolltide’s own anti-average rules:
 
 ## 11. Codex execution order
 
-Do not skip ahead to “polish.”
+Begin after the owner approves the design and motion draft. The first build turn covers steps 1–3 unless the owner specifies otherwise.
 
 1. **Ingest.** Confirm `vendor/scrolltide/*` exists. If missing, stop and ask the human. Do not substitute a generic site.
 2. **Scaffold.** Empty Vite React TS app in repo root (replace old app). Copy Heliotrope source as the hero implementation.
-3. **Hero only.** Run it. Bust, type, labels as placeholders. Desktop + mobile. Reduced motion poster.
+3. **Hero only.** Run it. Use Derrick’s personal portrait, identity type and placeholder labels. Check desktop tracking if a fitted mesh is available, plus the centered poster on mobile and under reduced motion. Verify the name and routes stay readable without WebGL.
 4. **Content module.** Implement `src/content.ts` with this PRD’s copy. Wire hero labels to hashes first.
 5. **Landing remainder.** Port Verge section structure; restyle to Heliotrope tokens; fill Experience/Education/Contact.
 6. **Archive.** Implement Sable (or the 2.5D fallback) for six specimens; navigation to routes.
@@ -482,7 +485,9 @@ Do not skip ahead to “polish.”
 
 ## 13. Owner checklist (not Codex)
 
-- [ ] Paste Heliotrope, Verge, Sable prompts + source into `vendor/scrolltide/`
+- [x] Supply Heliotrope, Verge and Sable prompts and source in the local checkout.
+- [x] Supply personal portrait references and select the green-and-ivory, clean-shaven direction.
+- [ ] Review the local draft and approve the visual design and motion before starting the actual build.
 - [ ] Confirm email for `person.email`
 - [ ] Optional: Kling clips from §2 shot list
 - [ ] Optional: real résumé bullets tighter than LinkedIn

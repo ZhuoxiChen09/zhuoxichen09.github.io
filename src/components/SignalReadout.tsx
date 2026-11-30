@@ -1,0 +1,34 @@
+import { motion, useReducedMotion } from 'motion/react';
+import { specimens } from '../content';
+
+const signal = specimens.find((item) => item.slug === 'signalor-diagnostics')!;
+const [coverage, access, output] = signal.evidence;
+const readings = [
+  ['Topics', coverage[1].replace(/ Kafka topics$/, '')],
+  ['Access', access[1].replace(/ sampling$/, '').toLowerCase()],
+  ['Output', output[1].toLowerCase()],
+];
+
+export default function SignalReadout() {
+  const reduced = useReducedMotion();
+  const enter = typeof window !== 'undefined' && !reduced;
+  return (
+    <dl className="signal-readout" aria-label={signal.title}>
+      {readings.map(([label, value], i) => (
+        <motion.div
+          key={label}
+          initial={enter && { opacity: 0, y: 8 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{
+            duration: enter ? 0.32 : 0,
+            delay: enter ? 0.08 * i : 0,
+          }}
+        >
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </motion.div>
+      ))}
+    </dl>
+  );
+}
