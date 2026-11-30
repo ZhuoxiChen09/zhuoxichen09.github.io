@@ -33,9 +33,10 @@ Two rules make the whole site cohere:
 | Arrive | **Heliotrope** | Dithered bust, head follows the cursor, wake of grain, definition, Fig. caption, dial | Raw WebGL2 or three 0.187, custom `bust.bin`, 4×4 Bayer print pass |
 | Arrive → Measure | **Heliotrope** pins, **Katana** callouts | Labels fixed in the gutters; only the leader and ring ride a projected 3D anchor | DOM labels plus one SVG; a JS twin of the vertex deform projects the anchors |
 | Measure → Specimens | **Cold Club** sheet, **Grana** dissolve | A rounded paper sheet slides over the still-pinned stage while the figure breaks into its own dots | `margin-top:-100svh` sheet; a dissolve uniform in the print pass |
-| Specimens | **Scroll Index**, with **Clutch** data-sheet type | Each project takes the screen in turn; the index is always visible | Plain DOM and CSS sticky; one `<video>` plays at a time |
+| Specimens | **Sable** shelf and dive, plus **Scroll Index** runway and **Clutch** data sheet | You turn a real shelf and dive through a cover; page scroll picks the front item; the index is always visible | Existing `Archive.ts` (constants locked) bound to a pinned runway; DOM index and sheet |
 | Specimens → Roles | **Vesper** dock | The figure shrinks and docks into a DOM slot | Pose function with keyframe, dock and in-flow regimes |
-| Roles / Study | **either.** companion | A small figure that watches and turns as you pass each role | Scan bust at small size; or a Kling head-turn clip as frames |
+| Experience | **Team Roster** + **Step Path** rule | A ledger beside one sticky portrait; the active row's name rolls letter by letter | DOM + CSS; the scan bust turns about 5° per role |
+| Education · Aside | **Step Path** line, **Photo Stack** | A diploma plate with one drawn dashed line; a print pile for Pictures, plain lists for Notes and Lines | DOM + CSS + WAAPI; no extra canvas |
 | Letter | **Macaw** handoff | The last frame holds; a matching cutout sits on top; the wordmark parts behind the figure | Held frame plus alpha WebP; spring 60/18/0.6 |
 
 **Considered and rejected:** Grana's full film site (116 MB of frames), Rotunda, Oeuvre and The Long Light (GSAP/Lenis, wrong register), and Quarto as the archive (sequential, too cramped on phones). Valente, Otis and MIRÉ stay out, as before.
@@ -85,28 +86,71 @@ Scroll budgets are for a wide screen with motion allowed. Section 7 covers phone
 - In the print pass, the figure breaks into its own halftone dots (Grana-style dissolve). The cell size grows, and seeded dots fall and drift, so the head becomes the texture the sheet slides over.
 - **Later option, needs the Kling clip A in §6.2:** under the sheet, the dots paint back into the first frame of the clip, bottom-up with a ragged edge.
 
-### 3.4 Specimens (Scroll Index)
+### 3.4 Specimens: the Sable shelf, driven by an index (owner decision D3: keep Sable, add the index)
 
-- **Head:** "Selected work" and one line of scope. Below it sits an **always-visible index row** of six real links. Each has a cover thumbnail, a mono metric and the title. A recruiter sees all six projects with numbers before doing anything.
-- **Plates:** six pinned plates of about 120 vh each.
-  - **Left:** a data sheet with the specimen number and a small figure stamp, the title, the Question, two headline evidence values (text, never a bar), "Open case →" and a separate "GitHub ↗".
-  - **Right:** a rounded window playing the Kling cover loop, with the specimen's short name huge across its foot. Only the window in view plays.
-  - A thumbnail strip at the foot of the stage marks your place.
-- **Opening a case:** the window morphs into the case header (a shared-element transform, about 520 ms on `cubic-bezier(.22,1,.36,1)`). Back restores the same plate. Reduced motion navigates instantly.
-- **Retires:** `src/engine/Archive.ts`, the Sable shelf and its dive constants (`DIVE_AT`, `DIVE_LEN`, `CLOSE_END`, `RING`, `PULL`, spring 12). **This needs the owner's sign-off (D3)**, because the handoff locked those constants. The checker's archive rule changes in the same commit.
+The owner prefers Sable's way of choosing a project: a physical shelf you turn and a cover you dive into. The v3 index and data sheet are kept around it. **Page scroll is the single source of truth.** The shelf follows the scroll instead of owning it, which keeps Back, scroll restoration and keyboard native.
+
+- **Index row (always visible, recruiter view):** six real `<a href="/work/<slug>">` links under the "Selected work" heading. Each has a 64 px cover thumbnail, a mono specimen number and metric, and the title.
+  - Hover or focus turns the shelf to that item.
+  - A plain click scrolls to that item's point on the runway and plays the dive. A modified click (new tab) is left alone.
+  - Without JS it is an ordinary list of links.
+- **Runway:** the section pins for `6 × 70svh`. The front item is `i = round(p · 5)`, where `p` is the runway progress.
+  - Between items, the shelf turns with Sable's own spring (`1 - Math.exp(-dt * 12)`), so the shelf never jumps.
+  - Wheel over the canvas scrolls the page like anywhere else.
+  - Drag, ←/→ and the pager buttons scroll the page to the neighbour's runway midpoint `runwayTop + (i + 0.5)/6 · run`, and the shelf follows.
+- **Stage layout, desktop:**
+  - **Left, about 38% wide:** the data sheet. It shows the specimen number with a small halftone stamp of the figure (Vesper dock), the title rolling in letter by letter (the existing `RollText`), the Question, the two headline evidence values as text (never bars), "Open case →", and "GitHub ↗" as a sibling link, never nested.
+  - **Right, about 62% wide:** the Sable canvas. The front case plays its Kling cover loop as a `VideoTexture` on the face only; the others show their poster texture.
+  - A cursor label "Open" over the front case, on fine pointers only.
+- **Opening a case:** unchanged from today. Click the front case, its title or "Open case", or press Enter. The shelf parts, the cover dives (`DIVE_AT 1.15`, `DIVE_LEN 1.0`) and the hole opens onto `/work/<slug>`. Esc or Back runs the close (`CLOSE_END 1.75`) and lands on the same front object at the same runway point. **The archive constants in `src/engine/Archive.ts` and the checker stay as they are.**
+- **Allowed shelf changes:** face-out angle and neighbour tilt, so two neighbours show about 55% of their covers; colours and labels to match the print; the video texture on the front face; and the scroll binding. **Not allowed:** the dive constants, `RING`, `PULL` or the spring.
+- **Phones below 640 px, and reduced motion:** no WebGL shelf. The index row becomes a list. Each specimen becomes a stacked plate (the v3 draft plate): cover loop paused on its poster at 4:5, then the sheet. Links go straight to the case, with no dive.
+- **Cost:** one extra WebGL context while the section is on screen. Pause its render loop and the cover videos when the section is out of view.
+
 
 ### 3.5 Specimens → Roles (Vesper dock)
 
-- As the last plate leaves, its window shrinks and travels to the walker slot on the Roles rail. The figure fades back in there as a small print.
+- As the runway ends, the sheet's figure stamp grows and travels to the Experience rail. The shelf stays where it is and scrolls away with the page.
 - Damping: position and scale use λ 14; rotation uses λ 9, because the rotation lag reads as weight. When the regime changes, it snaps rather than eases.
 
-### 3.6 Roles and Study (ledger and walker)
+### 3.6 Experience, Education and Aside
 
-- **Layout:** a two-column ledger on paper. Dates in mono, then organisation, title and bullets, always fully visible.
-- **The walker:** the right rail holds the small figure, sticky. It turns a few degrees toward each role as that role passes mid-viewport, and its caption reads `Fig. 2 — passing Signalor`.
-  - With the scan, it is the same bust at a small size.
-  - With Kling clip D, it is a frame-sequence head turn scrubbed by which role is current.
-- Education follows in the same ledger. Aside follows with its three rooms empty, showing only their `empty` strings.
+Three different rooms, each built from Scrolltide components that are plain DOM and CSS (no WebGL apart from the shared figure). **Text is ink on paper at rest, everywhere.** Hover and scroll only add colour and motion; they never reveal text.
+
+**Experience: a ledger beside the specimen (Team Roster, with a Step Path margin rule)**
+- **Desktop:**
+  - Left, about 62%: a numbered ledger, one row per role: index `01–07`, org (Newsreader 28 px), title, and dates (mono, right-aligned).
+  - Bullets are always shown under the row. The S. Leutgeb row keeps its inline "Read the ImageJ case" link. Mentor Collective has a header row only.
+  - Right, about 38%: the halftone figure sits sticky on the rail (top = bar + 24 px), with a plate caption `PLATE 0N / 07 — <org>`.
+  - A 1 px dashed rule (7 px dash, 7 px gap, kept in px) runs down the margin between ledger and rail.
+- **Active row:** chosen by scroll, as the row nearest 40% of the viewport height. Hover and focus also set it. When it changes:
+  - the org name rolls letter by letter from ink to bottle green: a duplicate glyph in an `overflow:hidden` box, 0.018 s stagger, 0.5 s, `cubic-bezier(.65,0,.35,1)`. The full name keeps an `aria-label` and the letter spans are `aria-hidden`;
+  - one 7 px lime square marks the row;
+  - the figure turns about 5° on its spring, and the print briefly coarsens (`uCell` +40% for 0.25 s) and settles.
+- **Entrance:** rows rise 12 px with a 0.035 s stagger, but only after hydration and only with motion allowed. Without JS or with reduced motion, rows are simply there.
+- **390 px:** the figure becomes an 88 px sticky stamp in the top-right of the section header, clear of the text. Index and dates go on one mono line above the org. No column is dropped.
+- **In:** the figure leaves the archive's sheet stamp and travels to the rail (Vesper dock: λ 14 for position and scale, λ 9 for rotation). **Out:** it shrinks into the Education seal.
+
+**Education: a diploma plate (a pause)**
+- One static plate. The figure appears as a small frontal seal, about 96 px, that does not turn. This is the one quiet beat between two busy sections.
+- A dashed line draws once from a `2023` dot to a lime `2027` dot (Step Path: draw 1.8 s, dot pop 0.45 s `cubic-bezier(.34,1.56,.64,1)`).
+- Plain list: school, dates, the two degrees, Provost Honors (with 7 small squares beside the real text "seven quarters"), the three IBM certificates and languages.
+- **Out:** the seal fades and the Aside rooms rise on the same sheet.
+
+**Aside: three rooms as plates (Photo Stack for Pictures; plain DOM for Notes and Lines)**
+- Desktop has three columns; 390 px stacks them. The figure stays out of the rooms, as a 24 px mark in the section label, so the page keeps one WebGL canvas.
+- **Pictures:** Photo Stack.
+  - A tilted pile of prints. Clicking or Space throws the top print aside and tucks it under (0.72 s, `cubic-bezier(.45,0,.25,1)`). Caption, count (`03 / 09`) and prev/next buttons always sit below the pile.
+  - **Empty state:** three blank, tilted print backs stamped `NO PRINTS FILED YET`, which cannot be clicked, plus the existing `empty` line.
+- **Notes:** an always-readable list of note cards (title, date, a dek of 140 characters max, a faint fold line). Each opens a plain article.
+  - **Empty state:** one blank ruled sheet with the existing `empty` line.
+  - Crumple Reveal was rejected here because it hides text inside WebGL.
+- **Lines:** a commonplace book of static quotes, each with its source (author, work, year, link). No carousel, no autoplay.
+  - **Empty state:** two blank ruled quote slots with the existing `empty` line.
+- Rooms fill only from owner material (§6 / `docs/OWNER-MATERIALS.md`). Never invent items.
+
+**What breaks "always readable" (avoid all of these):** content shown only on hover, faint grey resting text, text that starts at opacity 0 without a no-JS and reduced-motion fallback, text drawn inside a canvas, autoplay carousels, white labels over photos, lime text on paper (about 1.1:1 contrast), dates dropped on mobile, and the sticky figure covering text at 390 px.
+
 
 ### 3.7 Letter (Macaw handoff)
 
@@ -134,7 +178,7 @@ Scroll budgets are for a wide screen with motion allowed. Section 7 covers phone
   | --- | --- |
   | `bust.bin` | ≤ 1.8 MB gzipped |
   | Each frame sequence | ≤ 6 MB |
-  | Each cover loop | ≤ 1.8 MB desktop, ≤ 0.9 MB phone |
+  | Each cover loop | ≤ 1.2 MB (1024², 5 s), ≤ 0.7 MB phone crop |
   | All motion media | ≤ 25 MB |
   | First load before interaction | ≤ 4 MB (bust plus fonts plus JS) |
 
@@ -196,7 +240,7 @@ Our print shader makes any likeness two-tone, so the source still decides the *c
 | --- | --- | --- | --- | --- | --- |
 | A | `arrive.mp4` | 16:9 · 5 s | start = source still | `The man sits perfectly still, then slowly lifts his chin a few degrees and settles his gaze into the camera, a calm half-breath, subtle natural blink once. Locked-off camera, plain flat bottle-green background, even soft studio light, no camera movement.` | Paint-back under the sheet (§3.3); arrival scrub if wanted |
 | C | `walk.mp4` | 16:9 · 5–8 s | start = source still | `The man turns from the camera and walks calmly to the right edge of frame, the plain background slowly darkening to deep green, steady locked-off camera, smooth natural gait, waist-up framing.` | Optional, between Specimens and Roles |
-| D | `turn.mp4` | 1:1 · 5 s | start = still looking left (3/4 left) · end = 3/4 right | `The man slowly turns his head from his left to his right in one smooth continuous motion, shoulders and body completely still, eyes leading the turn slightly, neutral expression, locked-off camera, plain flat bottle-green background.` | Walker head turn (§3.6); Letter gaze |
+| D | `turn.mp4` | 1:1 · 5 s | start = still looking left (3/4 left) · end = 3/4 right | `The man slowly turns his head from his left to his right in one smooth continuous motion, shoulders and body completely still, eyes leading the turn slightly, neutral expression, locked-off camera, plain flat bottle-green background.` | Only if the scan is not ready: Experience figure turn (§3.6) and Letter gaze |
 | E | `contact.mp4` | 16:9 · 5 s | start = source still | `The man looks at the camera and gives a small, warm, closed-mouth smile and a slight nod, then holds perfectly still for the final second, locked-off camera, plain flat bottle-green background, even soft light.` | Letter (§3.7): last frame plus cutout |
 
 - If your Kling version lacks an end-frame option for D, run it with the start frame only, and pick the take whose last second faces three-quarter right.
@@ -210,7 +254,7 @@ Our print shader makes any likeness two-tone, so the source still decides the *c
 
 ### 6.3 Specimen cover loops (independent of D1)
 
-Start each one from **the existing canvas schematic** for that specimen, which we export to `materials/stills/cover-<name>.png` at 1600×1000. That keeps the loops on-palette and truthful. Run image-to-video at 16:9, 5 s, start frame = that PNG.
+Start each one from **the existing canvas schematic** for that specimen, which we export to `materials/stills/cover-<name>.png` at 1024×1024. That keeps the loops on-palette and truthful. Run image-to-video at **1:1**, 5 s, start frame = that PNG. Square suits the Sable front face, and the phone plate crops it to 4:5.
 
 | File | Kling prompt (append the shared negative prompt) |
 | --- | --- |
@@ -222,7 +266,7 @@ Start each one from **the existing canvas schematic** for that specimen, which w
 | `cover-syllabus.mp4` | `Abstract document diagram on deep green: a page of cream text bars dissolves into a tidy ranked list of bars, the top bar highlighted lime, flat graphic style, no readable words, seamless loop, static camera.` |
 
 - The Signalor footage must show no customer data, names or readable text. The ImageJ footage must show no real slide photograph.
-- **Phone versions:** we crop 9:16 from the 16:9 output, so keep the motion centred in the prompt.
+- **Phone versions:** we crop 4:5 from the square output, so keep the motion centred in the prompt.
 
 ### 6.4 Where files go and what we produce
 
@@ -261,7 +305,7 @@ The draft implements this as `.still`.
 - **In that layout:**
   - Name, then figure poster, then the six readings as a 2- or 3-column list, then lede, CTAs and caption.
   - The index row, then each plate stacked with its window above its sheet.
-  - The ledger without the walker.
+  - The ledger with the figure as a small stamp, which never covers text.
   - The wordmark, poster and links.
 - Nothing is pinned, scrubbed or dissolved, and loops stay paused on their posters. Keyboard order follows the DOM.
 - On phones the WebGL bust is allowed (one context, dpr ≤ 2) but has no pointer parallax.
@@ -272,15 +316,15 @@ The draft implements this as `.still`.
 - **New:**
   - `src/stage/` (Stage canvas, print shader, pose regimes, anchor projection, frame chaser);
   - `src/stage/deform.ts` (shared constants);
-  - `src/components/SpecimenIndex.tsx`;
+  - `src/components/SpecimenIndex.tsx` (index row, sheet, runway);
   - `scripts/pack-bust.mjs`;
   - `scripts/media.mjs` (the ffmpeg wrappers above).
 - **Changed:**
   - `src/router.tsx`: the registry stays `arrive, measure, shelf, roles, study, letter`; Arrive and Measure share one pinned section.
   - `Proof.tsx` becomes the pin layer.
-  - `Specimens.tsx` is replaced by the index.
+  - `Specimens.tsx` hosts the index, sheet and runway around the existing canvas.
   - `Film.ts` folds into the stage.
-- **Removed (after D3):** `src/engine/Archive.ts`, `src/lib/covers.ts` (once the cover PNGs exist), and the archive rule in `scripts/template-check.mjs`.
+- **Kept:** `src/engine/Archive.ts` with its constants and the checker's archive rule. `src/lib/covers.ts` stays as the poster and fallback source, and exports the cover PNGs.
 - **Checker updates in the same commits:**
   - the six scene ids in order;
   - one stage canvas with `aria-hidden` and a text equivalent;
@@ -296,23 +340,23 @@ The draft implements this as `.still`.
 2. Build the stage with the **current still** through the print shader. The draft's hero, pins, sheet, index, ledger and Letter all work without any new media. Browser-check desktop, 390 px and reduced motion; open a case and come back to the same plate; read `/cv`.
 3. Owner captures the scan (§5.1). We prepare and pack it (§5.2), swap it into the stage, place the anchors and tune the yaw limits.
 4. Export the cover schematics to PNG. The owner runs the six cover loops (§6.3); we encode them and drop them in.
-5. After D1 approval: the owner runs Kling A, D and E (§6.2); we track, encode and wire the paint-back, walker and Letter handoff.
+5. After D1 approval: the owner runs Kling A, D and E (§6.2); we track, encode and wire the paint-back and the Letter handoff.
 6. Final pass: budgets, Lighthouse, contrast, keyboard, print CSS and the frozen-film check.
 
 ## 10. Done when
 
 - On desktop with motion, the figure is on screen from the name to contact, and every boundary is one of the authored beats in §3, not a fade-up.
 - The six readings are links whose leaders ride points on the head.
-- The index shows all six projects with a number before any interaction. Each plate opens its case and Back returns to the same plate.
+- The index shows all six projects with a number before any interaction. Scrolling turns the Sable shelf; opening dives into the case; Back returns to the same front object.
 - Phones, reduced motion and missing media all show the full landing as text plus posters.
 - `npm run lint` and `npm run build` exit 0. Motion media stays within budget. No GSAP, Lenis or `next`. No case numbers rewritten. No Scrolltide source in git.
 
 ## 11. Owner decisions
 
 - **D1 — source still:** photo-real reference (recommended) or cartoon. See §6.1.
-- **D2 — Arrive figure:** live scan bust (recommended; Heliotrope), or Kling clip A scrubbed (Threshold), or both (scan live, clip only for the paint-back).
-- **D3 — archive:** replace the Sable shelf with the Scroll-Index plates (recommended), retiring the locked dive constants. Or keep the shelf and only restyle it.
-- **D4 — optional beats:** walk clip C between Specimens and Roles (adds about 4 – 6 MB), and a head-turn walker from clip D, or the scan bust at small size.
+- **D2 — Arrive figure: decided.** The live scan bust (Heliotrope). Kling clip A is optional, for the paint-back only.
+- **D3 — archive: decided.** Keep the Sable shelf and dive, and add the index row, data sheet and scroll runway (§3.4).
+- **D4 — optional beats:** walk clip C between Specimens and Experience (adds about 4 – 6 MB). The Experience figure is the scan bust by default; Kling clip D is only needed if the scan is not ready.
 - **Email:** supply `person.email` via `materials/inbox/contact-email.txt`, or leave it off.
 
 ## 12. Open items

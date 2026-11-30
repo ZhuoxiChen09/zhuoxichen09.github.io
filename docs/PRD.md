@@ -1,5 +1,8 @@
 # PRD — Zhuoxi (Derrick) Chen personal site
 
+> **Superseded for the landing, motion and media by [`PRD-v3.md`](PRD-v3.md)**, on 30 Nov 2026. Agents: read [`../AGENTS.md`](../AGENTS.md) first. This file is kept for history and for the parts PRD-v3 says still stand.
+
+
 **Repo:** `ZhuoxiChen09/zhuoxichen09.github.io`  
 **Public URL:** `https://zhuoxichen09.github.io`  
 **Owner:** Zhuoxi Chen (Derrick)  
