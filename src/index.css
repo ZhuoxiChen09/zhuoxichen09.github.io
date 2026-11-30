@@ -989,7 +989,9 @@ h3 {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-/* The portrait shares the right-hand field across the six scenes. */
+/* One figure, one stage. Each scene holds a dock: the box the figure stands in
+   for that scene. With the stage on, #portrait-mount is fixed and Film.ts moves
+   it between docks. With the stage off, each dock shows the poster in flow. */
 [data-scene='arrive'],
 #contact {
   background: var(--color-ink);
@@ -1000,6 +1002,21 @@ h3 {
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   align-items: center;
   column-gap: clamp(32px, 6vw, 100px);
+}
+.dock {
+  --fig: min(100%, 432px, 58svh);
+  width: var(--fig);
+  aspect-ratio: 432 / 560;
+  justify-self: center;
+  position: relative;
+  pointer-events: none;
+}
+.dock > img,
+#portrait-mount {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .hero {
   min-height: 100svh;
@@ -1024,17 +1041,12 @@ h3 {
   max-width: none;
   margin: 0;
 }
-#portrait-mount,
-.film-still {
-  width: min(100%, 432px, 58svh);
-  aspect-ratio: 432 / 560;
-  justify-self: center;
-  object-fit: cover;
-  pointer-events: none;
+.hero > .dock {
+  margin-top: var(--bar);
 }
 #portrait-mount {
   position: relative;
-  margin-top: var(--bar);
+  pointer-events: none;
 }
 #portrait-mount > * {
   width: 100%;
@@ -1046,110 +1058,189 @@ h3 {
   inset: 0;
   visibility: hidden;
 }
-#proof .film-layout,
+
+/* Measure: six readings pinned to the figure with leaders. */
+.proof-frame,
 #contact .film-layout {
   min-height: 82svh;
   padding-block: clamp(48px, 7vw, 96px);
 }
-.metrics {
-  margin-top: 32px;
+.pin-plate {
+  --fig: clamp(220px, 26vw, 340px);
+  --gap: clamp(28px, 5vw, 88px);
+  margin-top: clamp(28px, 4vw, 48px);
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px clamp(16px, 3vw, 42px);
+  grid-template-columns: minmax(0, 1fr) var(--fig) minmax(0, 1fr);
+  column-gap: var(--gap);
+  align-items: stretch;
 }
-.metric {
+.pin-plate > .dock {
+  grid-column: 2;
+  grid-row: 1;
+  width: var(--fig);
+}
+.pins {
+  grid-row: 1;
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.pins-left {
+  grid-column: 1;
+  text-align: right;
+}
+.pins-right {
+  grid-column: 3;
+}
+.pin {
   position: relative;
-  border-top: 1px solid var(--color-hair);
-  padding-top: 12px;
+  align-self: center;
 }
-.metric::before {
-  content: '';
-  position: absolute;
-  top: -3px;
-  left: 0;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--color-paper);
+.pin a {
+  display: inline-grid;
+  gap: 4px;
+  padding: 6px 0;
+  border-radius: 2px;
 }
-.metric a::after {
-  content: '';
-  position: absolute;
-  inset: 0;
+.pin-label {
+  font: 500 0.71rem/1.45 var(--font-mono);
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
 }
-.metric dd a {
-  font: 400 clamp(36px, 4.4vw, 64px) / 1.12 var(--font-display);
+.pin-value {
+  font: 400 clamp(36px, 4.2vw, 62px) / 1.02 var(--font-display);
   letter-spacing: -0.045em;
 }
-.metric dd small {
-  display: block;
+.pin small {
   font-size: 0.8rem;
+  color: var(--color-mist);
+}
+.pin a:is(:hover, :focus-visible) .pin-value,
+.pin:has(a:is(:hover, :focus-visible)) .leader::after {
+  color: var(--color-sun);
+  background: var(--color-sun);
+}
+.pin a:is(:hover, :focus-visible) .pin-value {
+  background: none;
+}
+/* The leader runs from the pin across the gap and onto the figure. */
+.leader {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  width: calc(var(--gap) - 14px + var(--reach) * var(--fig));
+  height: 1px;
+  background: var(--color-paper);
+  pointer-events: none;
+}
+.pins-left .leader {
+  left: calc(100% + 14px);
+}
+.pins-right .leader {
+  right: calc(100% + 14px);
+}
+.leader::after {
+  content: '';
+  position: absolute;
+  top: -3.5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-paper);
+  box-shadow: 0 0 0 3px var(--color-ink-deep);
+}
+.pins-left .leader::after {
+  right: -4px;
+}
+.pins-right .leader::after {
+  left: -4px;
 }
 .proof-case {
-  margin-top: 24px;
+  margin-top: 28px;
+  text-align: center;
 }
+
+/* Roles and Study: plates on the left, the figure's rail on the right. */
 [data-scene='shelf'] {
   padding-bottom: clamp(40px, 6vw, 80px);
 }
-.plates,
-#aside {
+.plates {
   padding-block: clamp(40px, 6vw, 88px);
   border-top: 1px solid var(--rule);
-}
-.plates {
-  align-items: start;
+  align-items: stretch;
 }
 .plates .split-section {
   display: block;
   border: 0;
 }
+.study-copy #aside {
+  margin-top: clamp(48px, 7vw, 96px);
+  padding-top: clamp(32px, 4vw, 56px);
+  border-top: 1px solid var(--rule);
+}
 .plates h2,
 #contact h2 {
   margin-bottom: 28px;
 }
-.plates .film-still {
-  width: min(64%, 280px);
+.rail {
+  position: relative;
+  border-left: 1px dashed var(--rule);
+}
+.rail > .dock {
+  --fig: min(64%, 280px);
+  position: sticky;
+  top: calc(var(--bar) + 24px);
+  margin-inline: auto;
 }
 #contact .contact-links {
   border-top: 1px solid var(--color-hair);
   padding-top: 18px;
   gap: 10px 22px;
 }
+.archive-stage > .dock {
+  --fig: clamp(96px, 9vw, 132px);
+  position: absolute;
+  top: calc(4% + 64px);
+  right: clamp(6px, 2vw, 28px);
+  visibility: hidden;
+}
+
+/* The stage: desktop, motion allowed. Runs on the still alone. */
 @media (min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference) {
+  .film[data-stage='on'] #portrait-mount {
+    position: fixed;
+    z-index: 2;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+    box-shadow: 0 18px 40px -24px rgb(13 53 35 / 0.6);
+  }
+  .film[data-stage='on'] .dock > img {
+    visibility: hidden;
+  }
+  main:not([data-archive-mode='shelf']) .film[data-stage='on'] #portrait-mount {
+    opacity: 0;
+    transition: opacity 160ms ease-out;
+  }
   .film[data-motion='on'] .hero {
     min-height: 250svh;
     align-items: start;
   }
-  .film[data-motion='on'] .hero-copy {
+  .film[data-motion='on'] .hero-copy,
+  .film[data-motion='on'] .hero > .dock {
     position: sticky;
     top: 0;
   }
-  .film[data-motion='on'] #portrait-mount {
-    position: fixed;
-    z-index: 2;
-    top: calc(50% + var(--bar) / 2);
-    right: max(5vw, calc((100vw - 1160px) / 2));
-    width: min(36vw, 432px, 58svh);
-    margin: 0;
-    transform: translate(var(--shift, 0%), calc(-50% + var(--drift, 0px))) scale(var(--scale, 1));
-    transform-origin: center right;
-    transition: transform 360ms var(--ease-out-soft), opacity 220ms ease-out;
-  }
-  .film[data-motion='on'] .film-still {
-    visibility: hidden;
+  .film[data-motion='on'] .hero > .dock {
+    top: calc(50svh - var(--fig) * 280 / 432 + var(--bar) / 2);
   }
   #portrait-mount[data-shot='arrive'] [data-film='arrive'],
   #portrait-mount[data-shot='cross'] [data-film='cross'],
   #portrait-mount[data-shot='still'] .final-frame {
     visibility: visible;
-  }
-  [data-active-scene='measure'] { --scale: 0.86; }
-  [data-active-scene='roles'],
-  [data-active-scene='study'] { --scale: 0.66; }
-  [data-offstage] #portrait-mount {
-    --shift: 65%;
-    --scale: 0.55;
-    opacity: 0;
   }
 }
 @media (max-width: 899px) {
@@ -1164,34 +1255,59 @@ h3 {
   }
   .hero-copy { display: contents; }
   .hero-title { grid-row: 1; }
-  #portrait-mount {
+  .hero > .dock {
     grid-row: 2;
     margin: 0;
-    width: min(65vw, 320px);
+    --fig: min(65vw, 320px);
   }
   .hero-intro { grid-row: 3; }
-  #proof .film-layout,
+  .proof-frame,
   #contact .film-layout { min-height: auto; }
-  #proof .film-still,
-  .plates .film-still {
+  /* The figure heads the plate; the pins stack beneath it with a short tick up. */
+  .pin-plate {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 18px;
+    row-gap: 8px;
+  }
+  .pin-plate > .dock {
+    grid-column: 1 / -1;
+    width: min(46vw, 200px);
+    margin-bottom: 18px;
+  }
+  .pins {
+    grid-row: 2;
+    gap: 18px;
+  }
+  .pins-left { grid-column: 1; text-align: left; }
+  .pins-right { grid-column: 2; }
+  .pin {
+    align-self: start;
+    border-top: 1px solid var(--color-hair);
+    padding-top: 6px;
+  }
+  .pin-value { font-size: clamp(32px, 9vw, 44px); }
+  .leader { display: none; }
+  .proof-case { text-align: left; }
+  .rail {
     grid-column: 1;
     grid-row: 1;
     justify-self: end;
-    width: clamp(44px, 12vw, 76px);
+    align-self: start;
+    border: 0;
   }
-  #proof .film-layout > div,
-  .plates .split-section {
+  .rail > .dock {
+    position: static;
+    --fig: clamp(44px, 12vw, 76px);
+  }
+  .plates > :first-child {
     grid-column: 1;
     grid-row: 1;
   }
-  #proof .film-still { align-self: start; }
-  #proof h2,
   .plates h2 {
     max-width: calc(100% - 84px);
     min-height: clamp(42px, 10vw, 84px);
   }
-  .metrics { margin-top: 36px; }
-  #contact .film-still { width: min(60vw, 260px); }
+  #contact .dock { --fig: min(60vw, 260px); }
 }
 .section-label::before {
   content: '';

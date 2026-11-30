@@ -15,22 +15,33 @@ import { mountFilm } from './engine/Film';
 function Shelf() {
   return <div className="frame"><Specimens /></div>;
 }
+// Roles and Study are one passage: text on the left, a rail on the right
+// that the figure travels down as the plates scroll past.
+function Rail({ scene }: { scene: 'roles' | 'study' }) {
+  return (
+    <div className="rail">
+      <div className="dock" data-dock={scene}>
+        <FilmStill />
+      </div>
+    </div>
+  );
+}
 function Roles() {
   return (
     <div className="frame film-layout plates">
       <Experience />
-      <FilmStill />
+      <Rail scene="roles" />
     </div>
   );
 }
 function Study() {
   return (
-    <div className="frame">
-      <div className="film-layout plates">
+    <div className="frame film-layout plates">
+      <div className="study-copy">
         <Education />
-        <FilmStill />
+        <Aside />
       </div>
-      <Aside />
+      <Rail scene="study" />
     </div>
   );
 }

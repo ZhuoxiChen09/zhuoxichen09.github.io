@@ -260,6 +260,7 @@ export default function Specimens() {
             )}
           </div>
         </div>
+        <div className="dock" data-dock="shelf" aria-hidden="true" />
         <ArchiveCursor
           canvas={canvas}
           kind={hover.kind}

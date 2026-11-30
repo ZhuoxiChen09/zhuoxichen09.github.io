@@ -35,6 +35,7 @@ export default function HeroSlot() {
           </div>
         </div>
       </div>
+      <div className="dock" data-dock="arrive">
       <div id="portrait-mount">
         <img src={arrivalPoster} alt={person.portraitAlt} fetchPriority="high" />
         {hasClips && (
@@ -53,6 +54,7 @@ export default function HeroSlot() {
             />
           </>
         )}
+      </div>
       </div>
     </section>
   );
