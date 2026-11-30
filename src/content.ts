@@ -2,6 +2,7 @@ export const origin = 'https://zhuoxichen09.github.io';
 export const person = {
   legalName: 'Zhuoxi Chen',
   preferredName: 'Derrick',
+  portraitAlt: 'Two-tone dotted portrait of Zhuoxi Chen',
   fullName: 'Zhuoxi (Derrick) Chen',
   eyebrow: 'UC San Diego · Class of 2027',
   affiliation: 'UC San Diego',
@@ -24,6 +25,7 @@ export const ui = {
   viewWork: 'View selected work',
   experience: 'Experience',
   education: 'Education',
+  aside: 'Aside',
   contact: 'Contact',
   cv: 'CV',
   print: 'Print CV',
@@ -70,6 +72,33 @@ export const nav = [
   { label: ui.cv, href: '/cv' },
   { label: ui.contact, href: '/#contact' },
 ];
+type RoomItems = {
+  pictures: { src: string; caption: string };
+  notes: { title: string; body: string };
+  lines: { text: string; source: string };
+};
+export type AsideRoom = {
+  [K in keyof RoomItems]: { id: K; title: string; empty: string; items?: RoomItems[K][] }
+}[keyof RoomItems];
+
+export const aside: { lede: string; rooms: AsideRoom[] } = {
+  lede: 'Photographs, notes, and lines worth keeping.',
+  rooms: [
+    { id: 'pictures', title: 'Pictures', empty: 'Photographs will sit here.', items: [] },
+    {
+      id: 'notes',
+      title: 'Notes',
+      items: [],
+      empty: 'Working notes and longer thoughts will sit here.',
+    },
+    {
+      id: 'lines',
+      title: 'Lines',
+      items: [],
+      empty: 'Quotes will sit here, with where they came from.',
+    },
+  ],
+};
 export const socials = [
   { label: ui.linkedin, href: person.linkedin },
   { label: ui.github, href: person.github },

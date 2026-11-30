@@ -1,20 +1,12 @@
-import { motion, useReducedMotion } from 'motion/react';
 import { Link } from 'react-router';
 import { person, socials, ui } from '../content';
+import { FilmStill } from './HeroSlot';
 export default function Contact() {
-  const reduced = useReducedMotion();
-  const enter = typeof window !== 'undefined' && !reduced;
   return (
     <section id="contact">
-      <motion.div
-        initial={enter && { opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.5 }}
-        className="frame split-section"
-      >
-        <h2 className="section-label">{ui.contact}</h2>
+      <div className="frame film-layout">
         <div>
+          <h2>{ui.contact}</h2>
           <p>{person.contact}</p>
           <div className="contact-links">
             {socials.map((s) => (
@@ -33,7 +25,8 @@ export default function Contact() {
             )}
           </div>
         </div>
-      </motion.div>
+        <FilmStill />
+      </div>
     </section>
   );
 }
