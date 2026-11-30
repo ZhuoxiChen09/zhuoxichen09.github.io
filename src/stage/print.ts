@@ -1,3 +1,4 @@
+import { yawScale } from './anchors';
 import type { Pose } from './scenes';
 
 // One point per CSS print cell. Sampling the mip chain averages the dots
@@ -21,7 +22,7 @@ void main(){
   float tone = clamp((dot(rgb,vec3(.30,.59,.11))-.262)/.586,0.,1.);
   float jitter = (bayer[(cell.x%4)+(cell.y%4)*4] / 16. - .47)*.035;
   float seed = fract(sin(dot(vec2(cell),vec2(12.9898,78.233)))*43758.5453);
-  local.x += uYaw * uRect.z * .038 * sin(3.14159*uv.y);
+  local.x += uYaw * uRect.z * ${yawScale} * sin(3.14159*uv.y);
   local -= uRect.zw*.5;
   local = mat2(cos(uAngle),sin(uAngle),-sin(uAngle),cos(uAngle))*local;
   vec2 pos = uRect.xy + uRect.zw*.5 + local;
