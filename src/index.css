@@ -989,9 +989,6 @@ h3 {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-/* One figure, one stage. Each scene holds a dock: the box the figure stands in
-   for that scene. With the stage on, #portrait-mount is fixed and Film.ts moves
-   it between docks. With the stage off, each dock shows the poster in flow. */
 [data-scene='arrive'],
 #contact {
   background: var(--color-ink);
@@ -1018,47 +1015,6 @@ h3 {
   height: 100%;
   object-fit: cover;
 }
-.hero {
-  min-height: 100svh;
-}
-.hero-copy {
-  min-height: 100svh;
-  padding-block: calc(var(--bar) + 28px) 40px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: clamp(20px, 3.5vh, 40px);
-}
-.hero .eyebrow {
-  color: var(--color-sun);
-}
-.hero h1 {
-  font-size: clamp(58px, 7.6vw, 112px);
-  line-height: 0.92;
-  margin: 18px 0;
-}
-.hero .headline {
-  max-width: none;
-  margin: 0;
-}
-.hero > .dock {
-  margin-top: var(--bar);
-}
-#portrait-mount {
-  position: relative;
-  pointer-events: none;
-}
-#portrait-mount > * {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-#portrait-mount :is(video, .final-frame) {
-  position: absolute;
-  inset: 0;
-  visibility: hidden;
-}
-
 /* Measure: six readings pinned to the figure with leaders. */
 .proof-frame,
 #contact .film-layout {
@@ -1207,60 +1163,11 @@ h3 {
   visibility: hidden;
 }
 
-/* The stage: desktop, motion allowed. Runs on the still alone. */
-@media (min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference) {
-  .film[data-stage='on'] #portrait-mount {
-    position: fixed;
-    z-index: 2;
-    top: 0;
-    left: 0;
-    transform-origin: 0 0;
-    will-change: transform;
-    box-shadow: 0 18px 40px -24px rgb(13 53 35 / 0.6);
-  }
-  .film[data-stage='on'] .dock > img {
-    visibility: hidden;
-  }
-  main:not([data-archive-mode='shelf']) .film[data-stage='on'] #portrait-mount {
-    opacity: 0;
-    transition: opacity 160ms ease-out;
-  }
-  .film[data-motion='on'] .hero {
-    min-height: 250svh;
-    align-items: start;
-  }
-  .film[data-motion='on'] .hero-copy,
-  .film[data-motion='on'] .hero > .dock {
-    position: sticky;
-    top: 0;
-  }
-  .film[data-motion='on'] .hero > .dock {
-    top: calc(50svh - var(--fig) * 280 / 432 + var(--bar) / 2);
-  }
-  #portrait-mount[data-shot='arrive'] [data-film='arrive'],
-  #portrait-mount[data-shot='cross'] [data-film='cross'],
-  #portrait-mount[data-shot='still'] .final-frame {
-    visibility: visible;
-  }
-}
 @media (max-width: 899px) {
   .film-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
   }
-  .hero {
-    min-height: auto;
-    padding-block: calc(var(--bar) + 22px) 36px;
-    gap: 18px;
-  }
-  .hero-copy { display: contents; }
-  .hero-title { grid-row: 1; }
-  .hero > .dock {
-    grid-row: 2;
-    margin: 0;
-    --fig: min(65vw, 320px);
-  }
-  .hero-intro { grid-row: 3; }
   .proof-frame,
   #contact .film-layout { min-height: auto; }
   /* The figure heads the plate; the pins stack beneath it with a short tick up. */

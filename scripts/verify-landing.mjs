@@ -10,7 +10,7 @@
 //  3. Specimen round trip: open the front specimen and come back to the same front object.
 //  4. /cv renders text and no canvas or video.
 // Values come from src/content.ts, so the check follows the content.
-import { spawn } from 'node:child_process';
+import { preview } from 'vite';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
@@ -29,12 +29,8 @@ try {
 
 const port = 4179;
 const base = 'http://localhost:' + port;
-const server = spawn('npx', ['vite', 'preview', '--port', String(port), '--strictPort'], {
-  stdio: 'ignore',
-  shell: process.platform === 'win32',
-});
-const stop = () => server.kill();
-process.on('exit', stop);
+const server = await preview({ preview: { port, strictPort: true } });
+const stop = () => new Promise((resolve) => server.httpServer.close(resolve));
 
 async function waitForServer() {
   for (let i = 0; i < 60; i++) {
@@ -149,7 +145,7 @@ try {
   check(cvState.text > 1000 && cvState.media === 0, `/cv: ${cvState.text} chars, ${cvState.media} canvas/video`);
   await browser.close();
 } finally {
-  stop();
+  await stop();
 }
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll landing checks passed');
 process.exit(failures ? 1 : 0);

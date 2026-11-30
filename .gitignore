@@ -12,7 +12,9 @@ vendor/scrolltide/**
 !vendor/scrolltide/README.md
 
 # Owner drop-off (tracked README + empty folder markers only)
-materials/inbox/**
+materials/**
+!materials/README.md
+!materials/inbox/
+!materials/kling/
 !materials/inbox/.gitkeep
-materials/kling/**
 !materials/kling/.gitkeep
