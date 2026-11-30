@@ -19,7 +19,7 @@ const hero = component('HeroSlot'),
   header = component('Header'),
   stage = component('Specimens');
 const router = read('src/router.tsx');
-const film = read('src/engine/Film.ts');
+const film = read('src/stage/Stage.ts');
 const manifest = read('package.json');
 const range = JSON.parse(manifest).dependencies.three;
 function check(ok, message) {
@@ -64,12 +64,12 @@ check(contains(tree, (node) => ts.isJsxElement(node) &&
     child.tagName.getText() === 'video' && /\bdata-film="arrive"/.test(child.attributes.getText()))),
   'Arrival video belongs to #portrait-mount');
 
-const scrub = film.match(/function scrubArrival\([^)]*\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? '';
-check(/matchMedia\('\(prefers-reduced-motion: reduce\)'\)/.test(film) &&
-  /if \(reduced\.matches\) return;[\s\S]*?arrive\.currentTime\s*=\s*progress\s*\*\s*arrive\.duration/.test(scrub) &&
-  /scrubArrival\(arrive, clamp\(-bounds\[0\]\.top \/ travel\), reduced\)/.test(film) &&
-  (film.match(/\.currentTime\s*=(?!=)/g) ?? []).length === 1,
-  'Only arrival seeks from scroll progress after the reduced-motion guard');
+// P1 uses the still texture. The clip hooks stay inert until the identity phase.
+check(/<canvas className="print-stage" aria-hidden="true"/.test(router) &&
+  /prefers-reduced-motion: no-preference/.test(film) &&
+  /if \(!motion.matches\) return/.test(film) && /webglcontextlost/.test(film) &&
+  /await still.load\(\)/.test(film) && !/\.currentTime\s*=(?!=)/.test(all),
+  'One accessible stage prints the still with a motion guard and a context-loss fallback');
 check(!/gsap|lenis/i.test(all + manifest), 'src/ and package.json animation dependency boundary');
 check(
   /scrollY\s*>\s*20\b/.test(header) &&

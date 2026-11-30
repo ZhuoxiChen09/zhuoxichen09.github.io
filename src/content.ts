@@ -66,6 +66,15 @@ export const ui = {
   cvTitle: 'Zhuoxi Chen — CV',
   missingTitle: 'Zhuoxi Chen — Not found',
 };
+export const arrival = {
+  first: 'Zhuoxi', last: 'Chen', field: 'Machine learning', measurement: 'and measurement.',
+  word: 'meas·ure·ment', part: 'N.',
+  gloss: 'Machine learning and checks where the answer depends on how it was measured.',
+  caption: 'Fig. 1 — Zhuoxi Chen, head study', source: 'Halftone still · scan pending',
+  workLink: ui.viewWork + ' ↓',
+  heading: (degrees: number, idle: boolean) =>
+    'Heading ' + (degrees < 0 ? '−' : '') + String(Math.abs(degrees)).padStart(3,'0') + '° · ' + (idle ? 'drifting' : 'following you'),
+};
 export const nav = [
   { label: 'Work', href: '/#specimens' },
   { label: ui.experience, href: '/#experience' },
