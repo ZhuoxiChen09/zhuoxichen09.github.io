@@ -1,0 +1,30 @@
+# Finish the syllabus sleeve and the empty Aside
+
+You are the implementer. Do not sign into Scrolltide or Google. Do not call the Scrolltide MCP. Do not add another template, shader, or component from the library. The owner connects that separately.
+
+Uncommitted work is already in the tree:
+
+- `src/lib/covers.ts` has a `syllabus-tasks` drawing.
+- `src/content.ts` exports `aside` with three empty rooms: Pictures, Notes, Lines.
+- `src/components/Aside.tsx`, `src/router.tsx`, and `src/index.css` place that section after Education.
+
+Keep those. Do not invent photographs, hobbies, quotes, or notes. Empty rooms stay empty. The only sentence in a room is the `empty` string already in `aside`.
+
+## Syllabus sleeve
+
+The first screenshot is the Syllabus parser case on the archive shelf. The old drawing was seven faint checklist bars. The new drawing must read, at sleeve size, as a page becoming a ranked list:
+
+- Left: a page outline, a header band, and lines that get shorter and fainter down the page.
+- Right: four numbered rows. Each row has a checked box, a bar that is shorter than the row above it, and a short date tick.
+- The existing title line under the art stays `item.short` (`Syllabus parser`).
+- Colors stay `item.color`. Do not add a second palette.
+
+Open the local site, scroll to Selected work, and bring Syllabus parser to the front. The sleeve must show both the page and the four rows. If the rows are clipped by the cover’s clip rect, move them inside it. Do not change the other five covers.
+
+## Aside
+
+`#aside` sits on the landing page after Education and before Contact. Three columns from 740px up, one column below that. Heading “Aside”. No photographs, no quotes, no links to pages that do not exist.
+
+## Stop
+
+`npm run lint` and `npm run build` exit 0. Do not commit. Do not push. Do not enable GitHub Pages. Do not edit `C:\Users\chenz\.cursor\mcp.json`.

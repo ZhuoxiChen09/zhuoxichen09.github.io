@@ -6,7 +6,7 @@
 **Audiences:** (1) 2027 new-grad ML / data / backend recruiters (2) MS/PhD admissions readers  
 **Executor:** Codex (or equivalent agent), using the supplied local Scrolltide source.
 
-**Status:** personal portrait direction selected. The [interactive design draft](design-review/index.html) is awaiting Derrick’s visual and motion sign-off. Start §11 implementation only after explicit approval. Exclude the former Astro pages, particle portrait, case copy and CSS.
+The landing follows the [scroll-film brief](prompts/scroll-film.prompt.md) and §5. The [design study](design-review/index.html) supplies the existing two-tone still. Sections 0 and 11 describe the original scaffold workflow.
 
 ---
 
@@ -61,13 +61,13 @@ Scrolltide is a **hero / motion library**, not a career-site CMS. No single temp
 
 ### Primary — Heliotrope (hero / art direction)
 
-[Heliotrope](https://www.scrolltide.co/templates/heliotrope) supplies the two-ink rendering, pin geometry and pointer-follow motion. The subject is Zhuoxi (Derrick) Chen. Use his supplied frontal portrait and three-view study as the likeness references. See §5.2 for motion and fallback behavior.
+[Heliotrope](https://www.scrolltide.co/templates/heliotrope) supplies the two-ink rendering and pin geometry. The subject is Zhuoxi (Derrick) Chen. Use his supplied frontal portrait and three-view study as the likeness references. See §5.2 for motion and fallback behavior.
 
 **Why this one, not the rest of the 166:**
 
 - Vertical is scientific / instrument / specimen, which matches cognitive science, neural computation, ImageJ histology, Allen Cell Types, and evaluation-heavy ML. A committee should read “lab,” not “streetwear drop.”
 - Labels-on-a-bust is the interaction for this person: each pin is a live claim (composer ID, pipeline check, region measurement), not a decorative hotspot.
-- Cursor-tracked bust is one memorable device. Recruiters remember it; faculty can ignore it and still read the type.
+- The same figure accompanies the reader from the name through the contact links.
 - Stack: React + Vite + raw WebGL2. Fits GitHub Pages.
 
 **Do not use Valente.** Particle-cloud designer portrait is the wrong register (fashion-house identity) and is the failure mode of the old site.  
@@ -110,13 +110,14 @@ If Sable’s 3D shelf is too heavy for Pages/mobile, keep the **interaction cont
 - **Cortex** — “data pulses through a neural interface… mapping what’s happening inside the machine.” Use on Experience / Signalor, not as a second hero competing with the bust.
 - **Helix** — precision / biology. Optional thin motif on research cases (ImageJ, Allen).
 - **Camera** (exploded precision) — optional diagram language on method sections (model stack comes apart). Do not put an unexplained camera on the homepage.
-- **Kling AI** — owner can generate short clips. Use as **cover loops and one hero atmosphere plate**, not as the site’s only identity (Threshold/Sanctum-style video films read as fashion, not a CV).
+- **Kling AI** — the owner supplies optional local footage for the arrival, the crossing and the specimen covers.
 
 ### Kling shot list (owner produces, Codex wires)
 
 | File | Length | Use | Brief |
 | --- | --- | --- | --- |
-| `public/media/hero-grain.mp4` | 6–8s seamless | Optional atmospheric layer behind the portrait when motion is enabled | Subtle two-tone grain, clear facial features and text |
+| `arrive.mp4` | 5–8s | Scroll seeks through the clip in either direction | Derrick arrives on plain bottle green. Keep the swept hair and direct gaze. Supply the last frame as `arrive.webp`. |
+| `cross.mp4` | One short take | Plays once at the crossing into Measure | Begin on the arrival pose. Settle beside the proof pins. Supply the held pose as `cross.webp`. |
 | `public/media/cover-midi.mp4` | 4s loop | Work cover | Piano roll notes advancing, dark, no UI chrome |
 | `public/media/cover-imagej.mp4` | 4s loop | Work cover | Coronal section, four ROIs drawing on, then CSV numbers ticking |
 | `public/media/cover-leadsheet.mp4` | 4s loop | Work cover | Single melody line gaining inner voices, then a waveform |
@@ -124,7 +125,7 @@ If Sable’s 3D shelf is too heavy for Pages/mobile, keep the **interaction cont
 | `public/media/cover-cells.mp4` | 4s loop | Work cover | Electrophysiology traces clustering |
 | `public/media/cover-syllabus.mp4` | 4s loop | Work cover | PDF page dissolving into a ranked task list |
 
-If clips are missing at build time, use stills with the same filenames (`.webp`) and do not block launch.
+For each named file, check `public/media/` first and `materials/kling/` second. Both film clips must be available to enable motion. With either clip missing, use a supplied WebP or the existing design-study portrait throughout the landing. Specimen cover loops and stills are resolved independently.
 
 ---
 
@@ -144,12 +145,13 @@ Implementation: every interactive 3D control has a **text equivalent** in the DO
 
 ```
 /
-  #hero            Heliotrope bust + identity + primary CTAs
-  #specimens       Sable-style archive (selected work)
-  #proof           metric chips
+  #hero            Arrive — portrait, identity and primary CTAs
+  #proof           Measure — six linked metrics
+  #specimens       Shelf — interactive work archive
   #experience      roles (LinkedIn)
   #education       degrees, honors, certs
-  #contact         email, LinkedIn, GitHub, résumé
+  #aside           empty rooms after education
+  #contact         Letter — email, LinkedIn, GitHub, résumé
 
 /work                          redirects to /#specimens
 /work/midi-composer            case
@@ -187,37 +189,19 @@ Secondary text links: LinkedIn, GitHub, email.
 - Skip link to `#main`.
 - Header does not hide the specimen labels.
 
-### 5.2 Hero (Heliotrope remap)
+### 5.2 Arrive (`#hero`)
 
-**Left/type (or overlay, follow Heliotrope zones):**
+One registry in `src/router.tsx` orders Arrive, Measure, Shelf, Roles, Study and Letter. Document scroll sets the scene. The portrait carries through the sequence. All text and links remain in reading and keyboard order.
 
-- Eyebrow: `UC San Diego · Class of 2027`
-- H1: `Zhuoxi Chen`
-- Sub: `Machine learning and measurement. Cognitive science and applied math.`
-- One supporting line (≤ 2 sentences):  
-  `I build models and checks where the answer depends on how you measure it — composer from notes, signal from a brain slice, pipeline progress without exposing customer text.`
-- CTAs: View selected work, CV.
+Keep Zhuoxi Chen, UC San Diego · Class of 2027, the headline, supporting copy and both existing CTAs in view throughout arrival. Use the visitor-facing strings in `src/content.ts`. The supplied figure is a head-and-shoulders portrait with swept hair and a direct gaze. Its alternative text is “Two-tone dotted portrait of Zhuoxi Chen”.
 
-**Two portrait pins.** Each label is an HTML link. A hairline runs outside the face from Composer ID to the temple and from TH intensity to the jaw. Below 960 px both labels share a row under the portrait, with their leaders still attached. All six cases are available on the archive shelf.
+On a wide viewport with both clips available, hold the identity and figure for about 1.5 viewport heights of scroll. Map that distance from zero to the full duration of `arrive.mp4`, including reverse scroll. At the boundary into Measure, play `cross.mp4` once and hold its last frame. Subsequent scenes move or fade the figure. Pause media when the figure is off screen or the tab is hidden.
 
-| Label | Goes to |
-| --- | --- |
-| Composer ID · 66.3% holdout | `/work/midi-composer` |
-| Four ROIs → CSV | `/work/th-intensity` |
+Reduced motion, a narrow viewport or either missing clip gives a still portrait and normal document flow throughout. A reader can reach any section by anchor or keyboard. The archive handles its own input.
 
-Hovering a label lights the corresponding pin. Click is navigation, not a ripple toy. Bust click must not trap the user.
+### 5.3 Measure (`#proof`)
 
-**Portrait and composition.** Show one recognizable head-and-shoulders portrait of Derrick beside his name. Preserve his swept hair, eye shape, face proportions and direct gaze. Use regular printed dots for tonal shading, smooth skin and a clean-shaven upper lip and chin. Omit acne, visible pores and stubble. Set short labels outside the facial features. The draft gives MIDI and ImageJ the two visible pins to demonstrate a recruiter and a research entry point. The §5.2 destinations remain available through the work archive. Use “Two-tone dotted portrait of Zhuoxi Chen” as the portrait alternative.
-
-**Motion.** Start facing front. On a fine-pointer desktop, horizontal movement inside the portrait controls head yaw up to 18° either side. Use a dead zone of 4% of the field width on each side of center. Ease toward the pointer and back to center on leave with a 200 ms time constant. The draft quantizes the eased angle in 3° increments and crossfades over 80 ms. Eyes move with the head. Collar and shoulders stay registered. Mobile, coarse-pointer and reduced-motion views load the frontal still. On a phone, place the portrait directly below the name, above the intro, with a field at least 70vw tall. Use a tighter head crop, a soft deep-green field and stationary low-opacity grain. The interaction is pointer-driven, without an automatic sweep, demo control, caption or face video.
-
-**Review and production assets.** The owner’s local references are `materials/inbox/portrait/derrick-halftone-preview.png` and `derrick-three-view-concept.png` in the same folder. Keep raw photos and private references in the ignored materials area. The draft uses one horizontal strip with 13 depth-projected poses derived from the same still. Its center frame reproduces the decoded still exactly. A continuously rotating WebGL version requires a fitted likeness mesh or scan with calibrated pins. Until then, use the personal still as the production fallback.
-
-**Visual review.** Open [the local draft](design-review/index.html), [desktop pointer recording](design-review/review/desktop-pointer.mp4) or [phone still](design-review/review/phone-still.png). Review the likeness during the turn and return, pin placement and the path from a work cover to evidence and limits. The case and CV views are representative layouts. Derrick’s explicit green light authorizes the agreed implementation scope.
-
-### 5.3 Proof strip (`#proof`)
-
-Horizontal definition list, not icons.
+Place the six linked readings beside the figure in a definition list. Keep each value, label and qualifier readable when motion is frozen.
 
 | dt | dd |
 | --- | --- |
@@ -230,9 +214,9 @@ Horizontal definition list, not icons.
 
 Each metric is a link to the relevant case or to `#experience` for Signalor/honors.
 
-### 5.4 Specimens (`#specimens`) — Sable remap
+### 5.4 Shelf (`#specimens`)
 
-Six covers in one archive (shelf, platter, or equivalent). Order:
+The figure steps aside. The Three.js shelf occupies the stage in normal document flow. Pointer, wheel, drag and keyboard continue to select covers on the canvas. The archive contains six covers in this order.
 
 1. MIDI & audio classification (featured)
 2. Leadsheet → audio
@@ -247,13 +231,13 @@ Six covers in one archive (shelf, platter, or equivalent). Order:
 - Keyboard: focusable, Enter/Space
 - Visible title + one-line question on focus/hover
 - GitHub icon is a **nested** link (`target=_blank`, `rel=noopener`) and must not trigger the dive
-- Opening a schematic cover moves that cover once over 440 ms into its place on a full case page. Keep the rest of the shelf still. Reduced motion goes directly to the case.
+- Keep the existing archive dive and spring timing. Closing the case returns to the same front object. Reduced motion goes directly to the case.
 
 Spotify KNN and mini-rag do **not** get covers. They appear as one-line “also” links at the bottom of this section (honesty: course-scale, useful as method evidence, not flagship).
 
-### 5.5 Experience (`#experience`)
+### 5.5 Roles (`#experience`)
 
-Vertical timeline. Each role is a row: org, title, dates, 2–3 bullets max. **No** animated timeline gimmick that hides text.
+The figure passes a series of short reading plates. Each plate keeps the organization, title, dates and bullets visible.
 
 Data (from LinkedIn + GitHub profile README, Nov 2026):
 
@@ -267,7 +251,9 @@ Data (from LinkedIn + GitHub profile README, Nov 2026):
 
 Clickables: org name is text; “Read the ImageJ case” is the only in-row case link. Do not invent company websites.
 
-### 5.6 Education (`#education`)
+### 5.6 Study (`#education`)
+
+Use a shorter plate in the same layout as Roles. Aside follows education. Each empty room displays the existing `empty` string from `aside.rooms`.
 
 - UC San Diego, 2023–2027 (expected June 2027)
 - B.S. Cognitive Science — Machine Learning and Neural Computation
@@ -278,7 +264,9 @@ Clickables: org name is text; “Read the ImageJ case” is the only in-row case
 
 High school (2019–2023) and NHS: **omit on the landing**. They may appear on `/cv` in a compact education block if space allows; they are not homepage material.
 
-### 5.7 Contact (`#contact`)
+### 5.7 Letter (`#contact`)
+
+The figure holds its final pose beside the contact links.
 
 - Email: use the address the owner supplies in `content.ts` (`CONTACT_EMAIL`). Placeholder until supplied: do not invent one.
 - [LinkedIn](https://www.linkedin.com/in/zhuoxi-chen09/)
@@ -434,8 +422,8 @@ Override Verge’s meadow palette. Follow Scrolltide’s own anti-average rules:
 | Routing | `/`, `/work/:slug`, `/cv`, 404. Client router or Vite plugin; GitHub Pages must not 404 on refresh — use `404.html` copy of index **or** hash-free with a Pages SPA fallback. |
 | Hosting | GitHub Pages from this repo, Actions build of `dist/`. Site at `/` (user site). |
 | Node | Current LTS; pin in `package.json` engines. |
-| 3D | Render the personal portrait poster at first paint. Lazy-load Heliotrope WebGL2 only for an eligible pointer and a fitted portrait asset. Sable’s three.js archive loads separately as it approaches the viewport. Skip the hero mesh on mobile, coarse-pointer and reduced-motion devices. |
-| Video | `muted` `loop` `playsinline` `preload="none"`; IntersectionObserver start/stop. |
+| 3D | Render the portrait still at first paint. Load the Three.js archive separately as it approaches the viewport. |
+| Video | Film playback follows §5. Only specimen covers loop. Use muted inline video and pause it outside the viewport or in a hidden tab. |
 | SEO | Unique title/description per route. Canonical. OG image 1200×630 committed (`public/og.jpg`). `sitemap.xml`. `robots.txt` allow. |
 | Analytics | None unless owner later adds a privacy-respecting option. |
 | A11y | Visible focus, keyboard archive, labels as real links, canvas `aria-hidden`, reduced motion, skip link. |
@@ -448,7 +436,7 @@ Override Verge’s meadow palette. Follow Scrolltide’s own anti-average rules:
 
 ## 11. Codex execution order
 
-Begin after the owner approves the design and motion draft. The first build turn covers steps 1–3 unless the owner specifies otherwise.
+This sequence describes the original scaffold. For landing work on the existing app, use the six scenes and media rules in §5.
 
 1. **Ingest.** Confirm `vendor/scrolltide/*` exists. If missing, stop and ask the human. Do not substitute a generic site.
 2. **Scaffold.** Empty Vite React TS app in repo root (replace old app). Copy Heliotrope source as the hero implementation.

@@ -43,7 +43,10 @@ export function Cover({
         if (!entries.some((e) => e.isIntersecting)) return;
         artwork.disconnect();
         import('../lib/covers').then(async ({ drawCover }) => {
-          await document.fonts.load('400 47px "Newsreader Variable"');
+          await Promise.all([
+            document.fonts.load('400 47px "Newsreader Variable"'),
+            item.slug === 'syllabus-tasks' && document.fonts.load('500 28px "Geist Mono Variable"', '1234'),
+          ]);
           if (!cancelled) drawCover(target, item);
         });
       },
@@ -129,6 +132,7 @@ export default function Specimens() {
           const [{ Archive }] = await Promise.all([
             import('../engine/Archive'),
             document.fonts.load('400 48px "Newsreader Variable"'),
+            document.fonts.load('500 28px "Geist Mono Variable"', '1234'),
           ]);
           if (disposed || !canvas.current) return;
           archive = new Archive(canvas.current, {

@@ -6,9 +6,9 @@ import { resolve } from 'node:path';
 import { metadata, origin, specimens } from './src/content';
 const media = new Map<string, string>();
 const staged = new Map<string, string>();
-for (const item of specimens) {
+for (const basename of ['arrive', 'cross', ...specimens.map((item) => item.media)]) {
   for (const extension of ['webp', 'mp4']) {
-    const name = item.media + '.' + extension;
+    const name = basename + '.' + extension;
     const url = '/media/' + name;
     const publicFile = resolve('public/media', name);
     const supplied = resolve('materials/kling', name);
@@ -58,7 +58,7 @@ export default defineConfig({
     react(),
     tailwind(),
     {
-      name: 'supplied-cover-media',
+      name: 'supplied-media',
       configureServer(server) {
         server.middlewares.use((request, _response, next) => {
           const source = staged.get((request.url || '').split('?')[0]);

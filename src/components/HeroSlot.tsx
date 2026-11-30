@@ -1,52 +1,59 @@
-import { motion, useReducedMotion } from 'motion/react';
 import { Link } from 'react-router';
 import { person, ui } from '../content';
 
+const hasClips = ['/media/arrive.mp4', '/media/cross.mp4'].every((url) =>
+  __MEDIA__.includes(url)
+);
+const arrivalPoster = ['/media/arrive.webp', '/media/cross.webp'].find((url) =>
+  __MEDIA__.includes(url)
+) ?? '/media/portrait-still.webp';
+const finalPoster = __MEDIA__.includes('/media/cross.webp')
+  ? '/media/cross.webp'
+  : arrivalPoster;
+
+export function FilmStill() {
+  return <img className="film-still" src={finalPoster} alt="" loading="lazy" />;
+}
+
 export default function HeroSlot() {
-  const reduced = useReducedMotion();
-  const animate = typeof window !== 'undefined' && !reduced;
   return (
-    <section id="hero" className="frame hero" aria-labelledby="identity">
-      <div className="hero-row">
-        <motion.div
-          initial={animate && { opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-        >
+    <section id="hero" className="frame film-layout hero" aria-labelledby="identity">
+      <div className="hero-copy">
+        <div className="hero-title">
           <p className="eyebrow">{person.eyebrow}</p>
           <h1 id="identity">{person.legalName}</h1>
           <p className="headline">
-            {person.headline}
-            <br />
-            {person.subhead}
+            {person.headline}<br />{person.subhead}
           </p>
-        </motion.div>
-        <motion.div
-          className="hero-intro"
-          initial={animate && { opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.15 }}
-        >
+        </div>
+        <div className="hero-intro">
           <p className="support">{person.support}</p>
           <p className="seeking">{person.seeking}</p>
           <div className="actions">
-            <a className="primary" href="#specimens">
-              {ui.viewWork} ↓
-            </a>
-            <Link className="textlink" to="/cv">
-              {ui.cv}
-            </Link>
+            <a className="primary" href="#specimens">{ui.viewWork} ↓</a>
+            <Link className="textlink" to="/cv">{ui.cv}</Link>
           </div>
-        </motion.div>
+        </div>
       </div>
-      {/* The personalized head mounts here in a separate implementation. */}
-      <motion.div
-        id="portrait-mount"
-        data-portrait="pending"
-        initial={animate && { opacity: 0, scale: 0.98 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.7, delay: 0.2 }}
-      />
+      <div id="portrait-mount">
+        <img src={arrivalPoster} alt={person.portraitAlt} fetchPriority="high" />
+        {hasClips && (
+          <>
+            <img className="final-frame" src={finalPoster} alt="" />
+            <video
+              data-film="arrive"
+              data-src="/media/arrive.mp4"
+              muted playsInline preload="none" aria-hidden="true"
+            />
+            <video
+              data-film="cross"
+              data-src="/media/cross.mp4"
+              poster={finalPoster}
+              muted playsInline preload="none" aria-hidden="true"
+            />
+          </>
+        )}
+      </div>
     </section>
   );
 }

@@ -126,6 +126,29 @@ export function drawCover(canvas: HTMLCanvasElement, item: Specimen) {
           0.38 + j * 0.05
         );
       break;
+    case 'syllabus-tasks':
+      ctx.lineWidth = 1.5;
+      ctx.globalAlpha = 0.85;
+      ctx.strokeRect(48, 36, 292, 364);
+      ctx.globalAlpha = 0.22;
+      ctx.fillRect(48, 36, 292, 34);
+      for (let i = 0; i < 8; i++) {
+        ctx.globalAlpha = 0.62 - i * 0.06;
+        ctx.fillRect(68, 92 + i * 36, 228 - i * 19, 7);
+      }
+      for (let i = 0; i < 4; i++) {
+        const y = 58 + i * 82;
+        ctx.globalAlpha = 1;
+        ctx.font = '500 28px "Geist Mono Variable", ui-monospace, monospace';
+        ctx.fillText(String(i + 1), 372, y + 28);
+        ctx.strokeRect(418, y + 4, 22, 22);
+        stroke([[422, y + 15], [427, y + 20], [437, y + 9]], 1, 2);
+        ctx.globalAlpha = 0.9;
+        ctx.fillRect(458, y + 12, 280 - i * 48, 9);
+        ctx.globalAlpha = 0.35;
+        ctx.fillRect(458, y + 32, 32, 5);
+      }
+      break;
     case 'signalor-diagnostics':
       for (let i = 0; i < 6; i++) {
         const y = 68 + i * 56;

@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { satisfies } from 'semver';
+import ts from 'typescript';
 
 const read = (path) => readFileSync(path, 'utf8');
 function sources(dir) {
@@ -9,7 +10,7 @@ function sources(dir) {
     return entry.isDirectory() ? sources(path) : [path];
   });
 }
-const files = sources('src').filter((p) => /\.(?:ts|tsx|css|js|jsx)$/.test(p));
+const files = sources('src');
 const all = files.map(read).join('\n');
 const css = read('src/index.css'),
   engine = read('src/engine/Archive.ts');
@@ -17,9 +18,10 @@ const component = (name) => read('src/components/' + name + '.tsx');
 const hero = component('HeroSlot'),
   header = component('Header'),
   stage = component('Specimens');
-const frame =
-  hero.match(/<motion\.div\b[^>]*\bid="portrait-mount"[^>]*>/g) ?? [];
-const range = JSON.parse(read('package.json')).dependencies.three;
+const router = read('src/router.tsx');
+const film = read('src/engine/Film.ts');
+const manifest = read('package.json');
+const range = JSON.parse(manifest).dependencies.three;
 function check(ok, message) {
   console.log((ok ? 'PASS ' : 'FAIL ') + message);
   if (!ok) process.exitCode = 1;
@@ -47,47 +49,33 @@ check(
 );
 const legacy = all.match(/\bduration\s*:\s*440\b/g) ?? [];
 check(!legacy.length, 'src/ duration: 440 matches ' + legacy.length);
-check(
-  frame.length === 1 &&
-    /scale:\s*0\.98\b/.test(frame[0]) &&
-    /duration:\s*0\.7\b/.test(frame[0]) &&
-    (/#portrait-mount\s*{[^}]*border-radius:\s*36px/.test(css) ||
-      /rounded-\[36px\]/.test(frame[0])),
-  'HeroSlot.tsx + index.css frame 36px / scale 0.98 / 0.7s'
-);
-check(
-  /<motion\.div\b[^>]*y:\s*15\b[^>]*duration:\s*0\.6\b[^>]*>\s*<p[^>]*>[\s\S]*?<\/p>\s*<h1\b/.test(
-    hero
-  ),
-  'HeroSlot.tsx title y: 15 / 0.6s'
-);
-const reveals = ['Proof', 'Experience', 'Education', 'Contact'].filter((name) =>
-  (component(name).match(/<motion\.\w+[^>]*>/g) ?? []).some(
-    (tag) =>
-      /whileInView=/.test(tag) &&
-      /y:\s*20\b/.test(tag) &&
-      /duration:\s*0\.5\b/.test(tag) &&
-      /once:\s*true/.test(tag)
-  )
-);
-check(
-  reveals.length === 4,
-  'src/components/ ' +
-    reveals.length +
-    ' qualifying section reveals: ' +
-    reveals.join(', ')
-);
+const registry = router.match(/const scenes\s*=\s*\[([^\]]+)\]/)?.[1] ?? '';
+const ids = Array.from(registry.matchAll(/\bid:\s*'([^']+)'/g), (m) => m[1]);
+check(ids.join(',') === 'arrive,measure,shelf,roles,study,letter' && /scenes\.map\(/.test(router),
+  'Landing renders six ordered scenes from the registry');
+
+const tree = ts.createSourceFile('HeroSlot.tsx', hero, ts.ScriptTarget.Latest, true);
+function contains(node, matches) {
+  return matches(node) || !!ts.forEachChild(node, (child) => contains(child, matches) || undefined);
+}
+check(contains(tree, (node) => ts.isJsxElement(node) &&
+  /\bid="portrait-mount"/.test(node.openingElement.getText()) &&
+  contains(node, (child) => (ts.isJsxSelfClosingElement(child) || ts.isJsxOpeningElement(child)) &&
+    child.tagName.getText() === 'video' && /\bdata-film="arrive"/.test(child.attributes.getText()))),
+  'Arrival video belongs to #portrait-mount');
+
+const scrub = film.match(/function scrubArrival\([^)]*\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? '';
+check(/matchMedia\('\(prefers-reduced-motion: reduce\)'\)/.test(film) &&
+  /if \(reduced\.matches\) return;[\s\S]*?arrive\.currentTime\s*=\s*progress\s*\*\s*arrive\.duration/.test(scrub) &&
+  /scrubArrival\(arrive, clamp\(-bounds\[0\]\.top \/ travel\), reduced\)/.test(film) &&
+  (film.match(/\.currentTime\s*=(?!=)/g) ?? []).length === 1,
+  'Only arrival seeks from scroll progress after the reduced-motion guard');
+check(!/gsap|lenis/i.test(all + manifest), 'src/ and package.json animation dependency boundary');
 check(
   /scrollY\s*>\s*20\b/.test(header) &&
     /\bfixed\b/.test(header) &&
     /rounded-full/.test(header),
   'Header.tsx scrollY > 20 / fixed / rounded-full'
-);
-check(
-  frame.length === 1 &&
-    /\/>$/.test(frame[0]) &&
-    !/\bchildren=|dangerouslySetInnerHTML/.test(frame[0]),
-  'HeroSlot.tsx self-closing #portrait-mount'
 );
 const forbidden =
   all.match(
