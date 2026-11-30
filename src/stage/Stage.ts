@@ -33,8 +33,17 @@ export function mountStage(root: HTMLElement) {
     velocity = (velocity-4.6*spring*dt)*decay;
     wake *= Math.pow(.5,dt/.55);
     const bounds = sections.map(s => s.getBoundingClientRect());
-    const pose = dockPose(docks,bounds);
-    const p = progress(opening.getBoundingClientRect());
+    const openingRect = opening.getBoundingClientRect();
+    const p = progress(openingRect);
+    const seam = beat(p,.70,1);
+    const docked = bounds[2].top <= 0;
+    const dissolve = docked ? 1-beat(-bounds[2].top,0,innerHeight*.28) : seam;
+    const pose = docked ? dockPose(docks,bounds) : dockPose([heroDock],[openingRect]);
+    const shrink = .06*dissolve;
+    pose.x += pose.w*shrink/2; pose.y += pose.h*shrink/2;
+    pose.w *= 1-shrink; pose.h *= 1-shrink;
+    root.dataset.docked = String(docked);
+    opening.style.setProperty('--sheet-shade', String(.35*seam));
     const exit = beat(p,.08,.28);
     const turn = yaw*(1-exit);
     root.style.setProperty('--intro-opacity', String(1-exit));
@@ -42,7 +51,7 @@ export function mountStage(root: HTMLElement) {
     root.style.setProperty('--name-travel', exit * innerWidth*.15 + 'px');
     root.style.setProperty('--readout-opacity', String(beat(p,.43,.60)*(1-beat(p,.65,.70))));
     syncPins(p,pose,turn);
-    print.draw(pose,turn,pointer,wake);
+    print.draw(pose,turn,pointer,wake,dissolve,3.6*(1+3*dissolve));
     const degrees = Math.round(yaw*35);
     needle.style.transform = 'rotate('+degrees+'deg)';
     const heading = arrival.heading(degrees,idle);
