@@ -1,0 +1,22 @@
+.film[data-stage=on] [data-scene=shelf] {
+  position:relative;
+  z-index:3;
+  margin-top:-100svh;
+  padding-top:clamp(32px,5svh,68px);
+  border-radius:28px 28px 0 0;
+  background:var(--color-paper);
+  box-shadow:0 -18px 44px -16px rgb(13 53 35 / .38);
+}
+.film[data-stage=on] .opening-pin::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  background:black;
+  opacity:var(--sheet-shade,0);
+  pointer-events:none;
+}
+.film[data-docked=true] .print-stage { z-index:4; }
+
+main:is([data-archive-mode=opening],[data-archive-mode=closing]) .film[data-stage=on] [data-scene=shelf] {
+  z-index:22; background:transparent; box-shadow:none;
+}
