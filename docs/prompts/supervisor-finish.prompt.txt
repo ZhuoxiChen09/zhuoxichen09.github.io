@@ -1,0 +1,35 @@
+# Supervisor handoff — finish, then commit and merge
+
+You are the implementer. The supervisor has already inspected the running site at `http://localhost:5173/` (Vite is up). Do the work below. Do not redesign the site, do not add another Scrolltide template, and do not refill `#portrait-mount`.
+
+`docs/review/template-check.md` ends with `ACCEPTANCE: PASSED`. Keep that. L1–M7 and C1, H1, A1, F1, X1 already passed on the build before the three local edits below. Do not weaken `scripts/template-check.mjs`.
+
+## What the supervisor saw
+
+At 1280×800 the header pill does contain Work, Experience, CV, and Contact (code point 8226), and the hero intro sits to the right of the name. That is fine.
+
+The MIDI method is not fine. `src/components/MethodStack.tsx` now prints each task description inside `.task-tile` so the method can be read without exploding the stack. On the case page those lines are clipped by the green tile. Task 1 ends mid-sentence (“to identify on”). The exploded column still has a second copy of the same paragraph.
+
+The ImageJ plate in `src/components/RegionPlate.tsx` was pointed at existing copy: Calibrate uses `method[0]`, Place uses `inquiry`, Adjust uses `method[1]`, Export uses `method[2]`. Confirm those four notes on `/work/th-intensity`. Do not invent measurements.
+
+## Fix
+
+1. On `/work/midi-composer`, every method sentence is fully visible in the assembled state. No clipping, no horizontal scroll, no second visible copy of the same sentence. Explode still separates the three rows by 18px over about 520ms and shows the leader plus the sentence once. Reduced motion still changes state with no travel. The other five cases still have no stack.
+2. On `/work/th-intensity`, the four pin notes match the mapping above, Isolate / Section / Reset still behave as in the passing F1 check, and Escape on an open note does not leave the case.
+3. `npm run lint` and `npm run build` exit 0.
+
+## Commit and merge
+
+The repo is on `main`, which tracks `origin/main`. Today’s work is uncommitted. That includes the Vite app, `src/`, `public/`, `scripts/`, `package.json`, `package-lock.json`, `index.html`, `vite.config.ts`, `tsconfig.json`, `.github/workflows/pages.yml`, `README.md`, `.gitignore`, `docs/`, and `materials/` README plus the `.gitkeep` files.
+
+Do not commit `node_modules/`, `dist/`, `vendor/scrolltide/*.prompt.txt`, template source, `materials/inbox/**` other than `.gitkeep`, or `materials/kling/**` other than `.gitkeep`. `vendor/scrolltide/README.md` may be committed. The prompt files are gitignored.
+
+Create branch `site-rebuild` from the current `main`, commit there, then merge `site-rebuild` into `main` with a merge commit. Do not push. Do not amend. Do not update git config. Do not add a Cursor trailer.
+
+Commit subject, matching the existing log style:
+
+```
+Rebuild the site from the Scrolltide stack so the work can be read without the head mesh.
+```
+
+After the merge, `git status` on `main` is clean except for ignored vendor prompts, and `git log --oneline -3` shows the merge.

@@ -1,0 +1,447 @@
+# Zhuoxi Chen site — build the page around the head
+
+One-shot prompt for an implementation agent. Paste this whole file. It builds the personal site in `ZhuoxiChen09/zhuoxichen09.github.io` except the personalized 3D head.
+
+Product law is `docs/PRD.md`. This prompt is the execution order for everything that is not the bust. When this prompt and the PRD disagree about the head, this prompt wins: do not build the head. When they disagree about copy, routes, metrics, or honesty rules, the PRD wins. When a public GitHub README disagrees with a number in the PRD, the README wins and `src/content.ts` is updated to match. Do not invent a metric to fill a gap.
+
+## Out of scope — do not build, stub, or “improve”
+
+Leave these for a later prompt. Do not open them except to avoid colliding with the slot named below.
+
+- Heliotrope WebGL2 bust, `src/gl/**`, `bust.json`, dither shader, dust settle, pointer yaw, 18° head turn, 3° quantization, 80 ms crossfade, 13-frame `portrait-turn.webp` atlas, leaders that track a moving face, fitted mesh, scan, or any new portrait rendering.
+- `vendor/scrolltide/heliotrope/**` as an app to copy into the repo. Read it only if you need the ink hex values, and those values are already repeated below.
+- Valente, either., particle portraits, meadow video, agency testimonials, record-label vinyl, WebAudio previews.
+- A contact form, a CMS, a blog, Chinese locale, live model demos, Signalor screenshots, animal-identifying photos, API keys.
+- Scrolltide marketing downloads. Do not `curl` the Verge meadow mp4, the Verge photographs, or the Sable `covers.zip`. Do not hotlink `r2.dev` or Unsplash.
+
+The design-review draft at `docs/design-review/` is a visual study, not the app. It abbreviates proof to three chips and experience to three jobs. Do not copy that abbreviation. Do not copy `draft.js` turntable logic.
+
+## What you are building
+
+One Vite + React + TypeScript site a recruiter can scan in under a minute and a committee can read for fifteen. Long scroll on `/`. Real routes for six cases, `/cv`, and a 404. All visitor-facing sentences live in `src/content.ts`.
+
+Homepage order:
+
+1. `#hero` — identity type plus a single empty mount for the later head. See “Hero slot”.
+2. `#proof` — six-metric definition list.
+3. `#specimens` — interactive archive of six cases. See “Interactive work”.
+4. `#experience` — seven roles.
+5. `#education`
+6. `#contact`
+
+Also: `/work` redirects to `/#specimens`. `/work/:slug` is one shared case template. `/cv` prints. GitHub Pages serves `dist/` and does not 404 on refresh.
+
+## Read these before writing files
+
+Read them. Do not paste them into the repo, and do not commit `vendor/`.
+
+| Input | Use |
+| --- | --- |
+| `docs/PRD.md` §3–§10, §12 | Routes, copy, honesty, non-goals |
+| `vendor/scrolltide/verge.prompt.txt` | How a long page is split into section components that map a typed data file. Stack pins. |
+| `vendor/scrolltide/sable.prompt.txt` | Archive open/close contract and the timings quoted below. `src/engine/Archive.ts` constants, `DetailPage` under the moving cover, keyboard. |
+| `vendor/scrolltide/heliotrope.prompt.txt` file `src/index.css` | Ink, type, easing, focus, reduced motion. Do not take its `overflow: hidden` one-screen body. |
+| `docs/design-review/index.html` and `draft.css` | Spacing mood for header, proof, paper sections. Content there is incomplete. |
+| `materials/inbox/contact-email.txt` | If the file exists and contains one address, that is `person.email`. If it does not, leave `email` as `""`. |
+| `materials/kling/` | If a listed clip exists, wire it. If it does not, use a still or a drawn schematic. Never block the build on a missing clip. |
+
+`vendor/scrolltide/verge/` and `vendor/scrolltide/sable/` are empty directories. The prompts are the source. Prefer lifting a mechanism from the prompt’s `## File:` block over regenerating it from the prose summary.
+
+## Stack — pin these, do not float to latest
+
+Start from Verge’s manifest, then add only the packages this prompt names.
+
+- Vite 6 (`^6.2.3`), `@vitejs/plugin-react` `^5.0.4`, React 19 (`^19.0.1`), TypeScript `~5.8.2`
+- Tailwind CSS v4 (`^4.1.14`) via `@tailwindcss/vite`. No `tailwind.config.js`. Tokens live in `src/index.css` under `@theme`.
+- `motion` `^12.23.24`, imported as `import { motion } from 'motion/react'`. Do not install `framer-motion`.
+- `lucide-react` `^0.546.0` only for the external-link glyph on the nested GitHub control. Do not build an icon skills wall.
+- Fontsource, self-hosted by the bundler, no Google Fonts `<link>`: `@fontsource-variable/newsreader`, `@fontsource-variable/geist`, `@fontsource-variable/geist-mono`. Display is Newsreader. UI is Geist. Labels are Geist Mono.
+- `react-router` 7 for `BrowserRouter`, `Routes`, `Route`, `Link`, `useParams`, `Navigate`. Neither template ships a router; this is the one added dependency. User site, so Vite `base` is `'/'`.
+- Do not add three.js in this prompt. The platter engine stays in the vendor prompt as the reference for the state machine. This page is a document, and Sable’s renderer assumes a single full-viewport stage (`overflow: hidden`, FOV 26, ring radius 3.6). Putting that stage in the scroll fights the rest of the page.
+
+`package.json` name: `zhuoxi-chen`. `"type": "module"`. Scripts: `dev`, `build`, `preview`, `lint` (`tsc --noEmit`). `"engines": { "node": ">=22" }`.
+
+Scaffold at the repo root. Delete Vite starter `App.css`, SVGs, and the generated README body. Replace `README.md` with install, `npm run dev`, `npm run build`, how GitHub Pages is deployed, and “edit `src/content.ts` to change copy.” Keep `.git`. Do not revive Astro.
+
+`site/` is the old holding page. After `npm run build` is green, stop deploying it. Until the Actions change lands, leave the files in place so `main` does not go blank mid-work. Do not import `site/` into the new app.
+
+## Visual system
+
+Replace Verge’s cream / acid-green `@theme` entirely. Use these and no second palette:
+
+```css
+--color-ink: #175236;
+--color-ink-deep: #0d3523;
+--color-paper: #e9e3d0;
+--color-sun: #d7f264;
+--color-mist: rgb(233 227 208 / 0.62);
+--color-hair: rgb(233 227 208 / 0.22);
+--font-display: 'Newsreader Variable', 'Iowan Old Style', Georgia, serif;
+--font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+--font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+--ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+```
+
+- Hero band and header sit on `--color-ink` with `--color-paper` type. `#proof` sits on `--color-ink-deep`. From `#specimens` through education, the ground is `--color-paper` and the type is `--color-ink-deep`. Contact returns to ink.
+- One accent, `--color-sun`, on the primary CTA, the selection color, and at most two other elements in a viewport. No gradient text, no purple, no glass cards, no Inter, no Syne, no Plus Jakarta, no Satoshi.
+- Selection: background sun, color ink.
+- `:focus-visible`: 1.5px solid sun, offset 3px. Do not remove it on dark or paper grounds.
+- Body measure on case pages and on the CV reading column: `max-width: 62ch`. Do not center a paragraph longer than two lines.
+- Display headings use Newsreader weight 400, tight tracking (about `-0.035em` to `-0.05em`). Do not set a hero headline in all caps.
+- Motion: transform and opacity only. Easing `--ease-out-soft`. Every transition is disabled under `prefers-reduced-motion: reduce`.
+- Heliotrope’s `.navlink` underline (scaleX from the left, 0.45s) and `.rise` (10px, 0.9s) may be reused. Do not reuse the one-screen `overflow: hidden` rule. The document scrolls.
+
+## File map
+
+```
+index.html
+package.json
+tsconfig.json
+vite.config.ts
+.github/workflows/pages.yml
+public/robots.txt
+public/sitemap.xml
+public/og.jpg
+public/favicon.svg
+src/main.tsx
+src/vite-env.d.ts
+src/index.css
+src/content.ts
+src/App.tsx
+src/router.tsx
+src/components/SkipLink.tsx
+src/components/Header.tsx
+src/components/HeroSlot.tsx
+src/components/Proof.tsx
+src/components/Specimens.tsx
+src/components/Experience.tsx
+src/components/Education.tsx
+src/components/Contact.tsx
+src/components/CasePage.tsx
+src/components/CvPage.tsx
+src/components/NotFound.tsx
+src/lib/covers.ts
+```
+
+`src/lib/covers.ts` draws a schematic cover to a canvas from the specimen’s two colors and its title. It is not Sable’s vinyl `covers.ts`. If a still or mp4 exists for that specimen, the canvas is the fallback behind it.
+
+No other section components. Do not keep Verge’s `AboutSection`, `ServicesSection`, `ProcessSection`, `TestimonialsSection`, `ContactModal`, `ProjectDetailModal`, `Navbar` pill, or `agencyData.ts`.
+
+## Routing and Pages
+
+`src/router.tsx` exports the route tree:
+
+- `/` → landing
+- `/work` → `<Navigate to="/#specimens" replace />`
+- `/work/:slug` → `CasePage`. Unknown slug → `NotFound`
+- `/cv` → `CvPage`
+- `*` → `NotFound`
+
+Header is on every route. On case pages the header stays, and the case adds “All work” and “Next case”.
+
+GitHub Pages: `vite.config.ts` writes `base: '/'`. The build script copies `dist/index.html` to `dist/404.html` after `vite build` (a small node script or `cp` in the npm `build` script). That is the refresh fallback. Do not use hash routing.
+
+Replace `.github/workflows/pages.yml`. Keep the trigger (`push` to `main`, `workflow_dispatch`), permissions, concurrency group `pages`, and the deploy job’s `actions/deploy-pages@v4` environment. Change the build job to: checkout, `actions/setup-node` with Node 22 and npm cache, `npm ci`, `npm run build`, upload the artifact from `path: dist` (not `site`). Rename the workflow to “Deploy site to GitHub Pages”.
+
+## Hero slot
+
+`HeroSlot` is a landmark `<section id="hero">` on the ink ground. It contains the identity column and one mount.
+
+Identity, from content, in this order:
+
+- Eyebrow, mono, with a 7px sun lamp: `UC San Diego · Class of 2027`
+- H1: `Zhuoxi Chen`. `Derrick` is not in the H1. It lives in the header wordmark as a smaller mono alias.
+- Sub: `Machine learning and measurement. Cognitive science and applied math.`
+- Supporting paragraph, the PRD sentence about models and checks. Max two sentences. Left aligned. Measure under 62ch.
+- Seeking line, quieter: 2027 roles in ML engineering, data engineering, and applied backend.
+- Two actions only: `View selected work` → `#specimens` (sun button), `CV` → `/cv` (text link). LinkedIn, GitHub, and email are not buttons here.
+
+The mount is `<div id="portrait-mount" data-portrait="pending" />`. It is empty. Minimum size: on desktop, the right column of a two-column hero; below 740px, a block at least `70vw` tall directly under the name and above the supporting paragraph. Background `#0d3523`. No `<canvas>`, no `<img>` of a generated face, no pins, no leader SVG, no pointer listeners. A visually hidden note is unnecessary. An HTML comment in `HeroSlot.tsx` says the fitted head is a separate prompt and must be mounted into `#portrait-mount` without rewriting this section.
+
+The two PRD pin destinations (`/work/midi-composer`, `/work/th-intensity`) are ordinary links inside the archive and the proof strip. Do not fake them as bust labels.
+
+Copy the responsive type sizes from `docs/design-review/draft.css` for the H1 and the header (clamp 80px–140px on the name, 72px header). Do not copy the portrait, leader, or pin rules.
+
+## Header
+
+Not Verge’s floating pill. A full-width bar inside the ink band, 72px tall, bottom border `--color-hair`.
+
+- Wordmark link to `/`: `Zhuoxi Chen` in Newsreader, and `Derrick` in mono at about 12px, color mist, same baseline. The alias is text, not a logo.
+- Desktop links: Work (`/#specimens`), Experience (`/#experience`), CV (`/cv`), Contact (`/#contact`).
+- Below 740px: hide the row. One `Menu` button (`aria-expanded`) opens a panel with those four plus LinkedIn and GitHub. Escape and a second activation close it. Moving to a route closes it.
+- Skip link first in `body`: “Skip to content” → `#main`. Off-screen until focused, then paper chip on ink.
+
+## Proof — `#proof`
+
+A definition list, not cards, not lucide icons, not Verge’s bento. Six items, equal columns from 960px up, two columns from 740–959, one column below. Each `dt` is the label, each `dd` is the number with a short qualifier. The whole item is one link.
+
+| label | value | qualifier | href |
+| --- | --- | --- | --- |
+| MIDI composer ID | 66.3% | holdout accuracy, 8 classes | `/work/midi-composer` |
+| Audio tagging | 0.637 | holdout mAP, 10 labels | `/work/midi-composer` |
+| Harmonizer | ~58% | top-1 chord acc; ~91% top-5 | `/work/leadsheet-to-audio` |
+| Spotify rank KNN | 796 | test RMSE; R² 0.65 | `https://github.com/ZhuoxiChen09/spotify-popularity-prediction` |
+| Signalor | 6 | Kafka topics; read-only tenant-isolation sample | `/#experience` |
+| Honors | 7 | quarters, Provost Honors | `/#education` |
+
+Do not round 0.663 to ~70%. The visible “66.3%” is the same quantity as evidence `0.663` on the case page; show both forms as specified, do not “fix” them into one style.
+
+## Interactive work — `#specimens`
+
+This is the Sable contract rebuilt as a section, not a second site.
+
+**Keep, from `sable.prompt.txt`:**
+
+- One archive object is current. The others stay put.
+- Modes: `shelf | opening | detail | closing`. Illegal jumps are ignored.
+- Open: the chosen cover is the only thing that moves. It travels once into the cover slot of the case view. Sable’s engine uses `DIVE_AT = 1.15` and `DIVE_LEN = 1.0` (seconds) because a disc rolls, then dives at a camera. There is no disc and no camera here. Use a single move of **440ms**, easing `--ease-out-soft`, transform only. That is the PRD schematic timing. Do not also run the 1.15s + 1.0s dive.
+- The case view is a real route, not a modal and not Sable’s in-page `DetailPage`. Sequence: start `opening` → after 440ms commit `navigate(/work/${slug})` → the case page shows the same cover already in its final rectangle (no second animation). Back runs `closing` only when the user arrived from the archive in the same session; otherwise “All work” is an instant jump to `/#specimens`. Reverse duration 440ms. Esc on a case page does the same as “All work”.
+- Keyboard: each cover is a link (or a button that navigates) with a visible name. Enter activates. Arrow keys move focus along the six covers and do not trap focus. Home/End move to the ends.
+- Reduced motion: skip `opening` and `closing`. Navigate immediately. Covers do not translate.
+- A nested GitHub control (`target="_blank"`, `rel="noopener noreferrer"`) sits on the cover. Its click and Enter do not start `opening`. Signalor has no GitHub control.
+- Hover and focus show the title and the one-line question. They are in the DOM the whole time, not canvas text. On touch, the question is visible without hover.
+- Lazy: do not import cover-drawing code in the hero path. `Specimens` may draw canvases when the section is near the viewport (`IntersectionObserver`, root margin ~200px). Videos use `muted playsInline loop preload="none"` and play only while intersecting.
+
+**Throw away, from Sable:** sixteen albums, catalogue years 1994–2009, aluminium platter, lathe, strobe, spine pool `K = 15`, WebAudio `sound.ts`, “OPEN / SPIN” cursor, vinyl grooves, `PLAY PREVIEW`, track durations, `covers.zip`, per-release page colors as a rainbow. Page color stays paper and ink. Sun is the only accent.
+
+**Layout:** six covers in one horizontal row, scroll-snap, previous/next buttons with `aria-label`s. Order is fixed:
+
+1. `midi-composer` — MIDI & audio classification — featured
+2. `leadsheet-to-audio`
+3. `th-intensity`
+4. `allen-cell-types`
+5. `signalor-diagnostics`
+6. `syllabus-tasks` — supporting; the eyebrow says so
+
+Cover media, first file that exists wins, otherwise the canvas schematic. Caption on the case page states when the image is a schematic:
+
+| slug | video | still |
+| --- | --- | --- |
+| midi-composer | `public/media/cover-midi.mp4` | `public/media/cover-midi.webp` |
+| th-intensity | `public/media/cover-imagej.mp4` | `public/media/cover-imagej.webp` |
+| leadsheet-to-audio | `public/media/cover-leadsheet.mp4` | `public/media/cover-leadsheet.webp` |
+| signalor-diagnostics | `public/media/cover-signalor.mp4` | `public/media/cover-signalor.webp` |
+| allen-cell-types | `public/media/cover-cells.mp4` | `public/media/cover-cells.webp` |
+| syllabus-tasks | `public/media/cover-syllabus.mp4` | `public/media/cover-syllabus.webp` |
+
+Do not generate footage. Missing media is a drawn cover: two flat colors from the specimen record, the short title set in Newsreader, no fake screenshot chrome.
+
+Under the row, one line of also-links, not covers:
+
+- Spotify rank prediction → the GitHub repo. Adjacent text: test RMSE 796, R² 0.6536, individual rank prediction is weak.
+- mini-rag → `https://github.com/ZhuoxiChen09/mini-rag`. Adjacent text: local embeddings and a small LLM. No metric.
+
+## Experience — `#experience`
+
+Vertical list. Each role is an article: dates (mono), org (heading), title, at most three bullets. No animated spine that hides text. Orgs are not links. Do not invent company URLs.
+
+Only the Leutgeb row has an in-row case link: “Read the ImageJ case” → `/work/th-intensity`.
+
+1. **Backend Intern, Signalor** — Jul 2026–present. Read-only TypeScript checks across six Kafka topics. PostgreSQL tenant-isolation sampling. Diagnostics are counts and reason codes, without customer text. Collector validation shared across Python and TypeScript. (Four facts, three bullets: merge the last two if you must stay at three.)
+2. **AI Agent & Workflow Engineer Intern, Washon MedData** — Jun–Sep 2026. PostgreSQL persistence for a FastAPI campaign pipeline. Execution verification that distinguishes live, mock, fallback, and failed tasks.
+3. **Computer Science Intern, Millenia Ventures** — Jan–Jun 2026. Python founder–investor matching on eight weighted criteria. Five-component readiness score. Six financial calculations.
+4. **Research Assistant, S. Leutgeb Lab, UC San Diego** — Apr 2025–Mar 2026. Semi-automated Java/ImageJ measurements. Standardized ROIs. Quantitative CSV. Case link as above.
+5. **R&D Intern, EnCureGen Pharmaceuticals** — Aug–Sep 2025. IEDB peptide cleaning, deduplication, and validation in Python and pandas.
+6. **Undergraduate Instructional Apprentice, UCSD Cognitive Science** — Sep 2024–Aug 2025. Intro Python. Sensation and Perception.
+7. **Mentor, UC San Diego Mentor Collective** — Sep 2024–Jun 2026.
+
+## Education — `#education`
+
+- UC San Diego, 2023–2027, expected June 2027
+- B.S. Cognitive Science — Machine Learning and Neural Computation
+- B.S. Mathematics–Applied Science
+- Provost Honors, 7 quarters
+- IBM certificates, labeled as coursework-level, not a skills wall: Machine Learning with Python (Mar 2025); Deep Learning & Neural Networks with Keras (Mar 2025); HTML/CSS/JS (Apr 2025)
+- Languages: English, Mandarin, Cantonese — native/bilingual
+
+High school and NHS do not appear on the landing page. They may appear on `/cv` as one compact line.
+
+## Contact — `#contact`
+
+No form and no modal. If `person.email` is non-empty, show a `mailto:` link. If it is empty, omit the email control. Do not invent an address.
+
+- LinkedIn `https://www.linkedin.com/in/zhuoxi-chen09/`
+- GitHub `https://github.com/ZhuoxiChen09`
+- Download CV → `/cv`, and a second control that downloads `/cv.pdf` with `download="Zhuoxi-Chen-CV.pdf"` only after that file exists. Until a PDF exists, the CV page’s print button is the download path (`window.print()`), and the label says “Print CV”.
+- One line: `For roles: ML engineering, data engineering, applied backend. For programs: ML, computational neuroscience-adjacent, music information retrieval, research software.`
+
+## Limits strip
+
+Verge’s testimonials become three short notes under contact or at the foot of `#specimens`, mapped from data, not quotes, no avatars, no company logos:
+
+- Holdout numbers are not validation numbers. The MIDI page says which split is which.
+- Signalor is described only as counts, topic cardinality, and the read-only constraint.
+- Course projects (Spotify KNN, mini-rag, syllabus parser) are method evidence. They are not flagship claims.
+
+## Case page — one component, six records
+
+`CasePage` reads `:slug` from `specimens`. Missing slug renders `NotFound`.
+
+Chrome:
+
+- `All work` → `/#specimens`
+- On-page nav: Question, Method, Evidence, Limits, Source. Real `href="#question"` etc.
+- Footer of the article: next specimen in the order above, wrapping from syllabus back to MIDI, plus a contact link.
+
+Scroll order inside the article:
+
+1. Title, one-sentence question, stack chips, context (course / lab / intern) and dates.
+2. Cover. Same component as the archive cover. If the pixels are drawn or a stand-in still, the caption says “Schematic.”
+3. `#question` — one or two short paragraphs.
+4. `#method` — what was built, data, models, checks. A numbered list is enough. An exploded stack is optional and must be CSS, not a second WebGL scene. No README paste.
+5. `#evidence` — a `dl` or table of the numbers below. Blank evidence is not allowed; if the only honest evidence is “no score is published”, that sentence is the evidence.
+6. `#limits` — required. What is absent, what would be needed to reproduce.
+7. `#source` — links listed per case.
+
+Shared next-order is the specimen array order.
+
+### midi-composer
+
+- Repo `https://github.com/ZhuoxiChen09/midi-audio-music-classification`
+- Question: Can a model identify a composer from MIDI notes alone? Can a 10s clip carry multiple tags?
+- Method: Task 1, 280-d handcrafted features, HistGradientBoosting combined with a 5-layer Transformer, 8 composers. Task 2, next-sequence pair models, trees combined with a Transformer. Task 3, ResNet34 combined with AudioSet AST, 10 tags.
+- Evidence: composer holdout accuracy `0.663`. Tagging holdout mAP `0.637`.
+- Limits: dataset and checkpoints are not in the repo. Tagging Transformer vs ensemble on different splits cannot prove the ensemble gain.
+- Links: GitHub, and the repo paths `writeup.txt`, `RUNBOOK.md`. Prediction JSON only if you confirm the filenames in the repo; otherwise omit the JSON links rather than guessing paths.
+
+### leadsheet-to-audio
+
+- Repo `https://github.com/ZhuoxiChen09/leadsheet-to-audio`
+- Question: Can a from-scratch Transformer harmonize a melody, and can a DDSP-style synth render it?
+- Method: 4-layer d=256 Transformer on Nottingham. Harmonic plus filtered-noise synth on a MAESTRO subset. Stages are decoupled.
+- Evidence: validation perplexity ~4.0. Top-1 chord ~58%. Top-5 ~91%. Multi-scale STFT loss ~9 from an init of 22.
+- Limits: laptop-scale training, 16 kHz, demo is Twinkle Twinkle, no published listening test.
+- Links: GitHub. Inline `<audio controls preload="none">` for `continuous_conditioned.mp3` only if that file is publicly reachable from the repo; if the URL 404s, link the path as text and do not embed a broken player. Same rule for `symbolic_conditioned.mid` and the notebook: link, do not vendor the binaries into this site.
+
+### th-intensity
+
+- Repo `https://github.com/ZhuoxiChen09/th-intensity-measurement`
+- Question: How can a lab measure the same four TH regions across slices, with calibration and CSV export?
+- Method: Java ImageJ plugin, standardized ROIs, manual adjust, area and intensity to CSV. Context: S. Leutgeb Lab research assistant, Apr 2025–Mar 2026.
+- Evidence: the workflow place → adjust → export. Not a model score. Schematic of four regions is allowed. No photographs of animals or slices that identify a subject.
+- Limits: research software for one lab protocol. Not a published methods paper unless a citation is later added to `content.ts`.
+
+### allen-cell-types
+
+- Repo `https://github.com/ZhuoxiChen09/allen-cell-types-analysis`
+- Question: How do electrophysiological features separate neuronal types in the Allen Cell Types dataset?
+- Method and evidence: read the repo README and notebooks at build time. Transcribe only figures and numbers that are actually there. If the README is thin, say so in Evidence and list the analysis steps that exist. Do not borrow a metric from memory or from a paper you did not open.
+- Limits: exploratory course or lab analysis unless a writeup exists in the repo.
+
+### signalor-diagnostics
+
+- No repository link. No private URL. No screenshot.
+- Question: How do engineers tell whether data moved through a pipeline, and whether one tenant’s records stayed isolated, without reading customer text?
+- Method: read-only TypeScript, six Kafka topics, a PostgreSQL sample for isolation, counts and reason codes, Python and TypeScript collector validation.
+- Evidence: topic count 6, read-only constraint, output shape is counts and codes.
+- Limits: internship system. Code is not public. Internal tools, tenant names, and payloads are out of scope.
+- Source: a link back to `/#experience` labeled as role context. Nothing else.
+
+### syllabus-tasks
+
+- Repo `https://github.com/ZhuoxiChen09/calendar_mvp`
+- Question: Can syllabus text or a PDF become a task list ranked by due date and weight?
+- Method: Node/TypeScript API, OpenAI parse, React/Vite client, tests for scoring and routes that do not call a live key.
+- Evidence: the test suite and the API contract. Do not write an accuracy percentage.
+- Limits: depends on an API key. PDF fixtures are not committed.
+
+## `/cv`
+
+Paper ground, black-capable type. `@media print`: hide header nav, skip link, archive, video, and any canvas. Black text, white paper, no sun-filled buttons required to understand the page.
+
+Sections, all from `content.ts`: identity (name, alias, affiliation, class year, location, seeking, links), education (landing block plus one compact high-school line only if you keep it to a single row: 2019–2023), experience with the full bullets, selected projects with the same numbers as the cases, skills, languages, certificates.
+
+Skills, as a plain list, not a tag cloud of logos: Python, TypeScript/JavaScript, Java, SQL, MATLAB; FastAPI, Node, PostgreSQL, SQLite, REST, Kafka; PyTorch, scikit-learn, pandas, NumPy, ImageJ/Fiji; React, Streamlit, Git, tests.
+
+A “Print CV” button calls `window.print()`. If you generate `public/cv.pdf`, it must be produced from this same HTML (browser print to PDF committed by the owner, or a build step the repo can run headless). Do not maintain a second CV in a word processor inside the repo. Download filename: `Zhuoxi-Chen-CV.pdf`. If PDF generation is not available in the environment, ship the printable HTML and say so in the README. Do not check in an empty PDF.
+
+## `src/content.ts`
+
+Every string a visitor reads is exported from this module, except the words Skip and Menu. Components receive data by import. Suggested shape:
+
+```ts
+export const person = {
+  legalName: "Zhuoxi Chen",
+  preferredName: "Derrick",
+  eyebrow: "UC San Diego · Class of 2027",
+  headline: "Machine learning and measurement.",
+  subhead: "Cognitive science and applied math.",
+  support:
+    "I build models and checks where the answer depends on how you measure it — composer from notes, signal from a brain slice, pipeline progress without exposing customer text.",
+  seeking:
+    "Seeking 2027 roles in ML engineering, data engineering, and applied backend.",
+  affiliation: "UC San Diego",
+  classYear: 2027,
+  location: "La Jolla, CA",
+  rolesSought: ["ML engineering", "data engineering", "applied backend"],
+  programsSought: [
+    "ML",
+    "computational neuroscience-adjacent",
+    "music information retrieval",
+    "research software",
+  ],
+  linkedin: "https://www.linkedin.com/in/zhuoxi-chen09/",
+  github: "https://github.com/ZhuoxiChen09",
+  email: "",
+};
+
+export const nav = [
+  { label: "Work", href: "/#specimens" },
+  { label: "Experience", href: "/#experience" },
+  { label: "CV", href: "/cv" },
+  { label: "Contact", href: "/#contact" },
+];
+```
+
+Add `proof`, `specimens`, `experience`, `education`, `limits`, `skills` with the fields the sections above require. Specimen type includes `slug`, `title`, `question`, `context`, `dates`, `stack`, `method` paragraphs, `evidence` pairs, `limits` paragraphs, `links` `{ label, href }[]`, `schematic`, `featured` or `supporting`, `cover` color pair, `repo` optional. No `any`.
+
+## SEO
+
+Per route, set `document.title` and a meta description from content.
+
+- `/` — `Zhuoxi Chen — Machine learning and measurement`
+- case — `Zhuoxi Chen — ${title}`
+- `/cv` — `Zhuoxi Chen — CV`
+- 404 — `Zhuoxi Chen — Not found`
+
+Canonical `https://zhuoxichen09.github.io` plus the path. `public/robots.txt` allows all. `public/sitemap.xml` lists `/`, the six case paths, and `/cv`. `public/og.jpg` is a 1200×630 image of type on ink: the name and the headline, no face, no third-party art. A generated SVG rasterized in the build is fine; a solid ink JPEG with the name set in Newsreader is fine. `theme-color` is `#175236`. No analytics.
+
+## Motion checklist
+
+- Archive open/close: 440ms, one cover, transform only, disabled when reduced.
+- Header menu: opacity/transform under 200ms, disabled when reduced.
+- Proof and sections may use `.rise` once on first intersection. They must be visible with JavaScript paused and with reduced motion (no opacity:0 as a resting state without a reduced-motion override that sets opacity to 1).
+- Do not autoplay motion in the hero slot. There is nothing there to play.
+- `scroll-behavior` may be smooth for in-page anchors, and must be `auto` under reduced motion.
+
+## Build order
+
+1. Confirm the three `*.prompt.txt` files exist and are not placeholders. If `verge.prompt.txt` or `sable.prompt.txt` is missing, stop. Do not invent a generic portfolio.
+2. Scaffold, pin versions, tokens, fonts, router, empty routes that render the section names.
+3. `content.ts` complete, including all seven jobs and six specimens.
+4. Header, hero slot, proof, experience, education, contact, limits. No archive yet. Check keyboard and the empty `#portrait-mount`.
+5. Specimens and the 440ms handoff to `/work/:slug`, including the nested GitHub control and reduced motion.
+6. Case template bound to data. Evidence and Limits present on every slug.
+7. CV and print CSS.
+8. `404.html` copy, sitemap, robots, og image, workflow pointed at `dist/`.
+9. `npm run lint` and `npm run build` clean. Fix types. Do not suppress with `any` or `@ts-ignore`.
+
+## Done when
+
+- With the portrait mount empty, the name, the six proof figures, two case pages, and the CV are readable and reachable by keyboard alone.
+- MIDI and ImageJ cases show Question, Method, Evidence, and Limits.
+- Opening a cover moves that cover once and lands on its route. Reduced motion skips the move. The GitHub control does not navigate to the case.
+- Signalor’s case has no private link and no fabricated dashboard.
+- Allen’s case contains no number you did not read from that repository.
+- `npm run build` exits 0. The workflow uploads `dist/`.
+- No Astro files, no Verge meadow copy, no Sable record-label copy, no WebGL import in the bundle.
+- `#portrait-mount` is still empty and still the only place a later head prompt needs to attach.
+
+## Do not
+
+- Restyle toward “more academic” with purple, three feature cards, or a centered screenshot hero.
+- Fill the portrait mount with a stock bust, a circle crop, initials, or a CSS face.
+- Add a seventh cover for Spotify or mini-rag.
+- Ship Verge’s contact modal, project modal, partner logo row, or testimonial avatars.
+- Commit `vendor/scrolltide`, `node_modules`, or Scrolltide preview videos.
+- Widen scope into the head mesh because the hero “looks unfinished.” It is unfinished on purpose.

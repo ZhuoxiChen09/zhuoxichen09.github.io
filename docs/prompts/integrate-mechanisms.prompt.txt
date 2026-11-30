@@ -1,0 +1,85 @@
+# Integrate four mechanisms — after the rejected check passes
+
+One Codex turn. The site stays the Vite + React + TypeScript app already in the repo. This prompt does not rebuild it from a Scrolltide file.
+
+The four local prompts correspond to the slots. Confirmed from their first headings:
+
+| File | Heading in the file | What the file actually is |
+| --- | --- | --- |
+| `vendor/scrolltide/cortex.prompt.txt` | Cortex | “Braix”, a 300-frame scroll-scrubbed film (`frames.zip`, JSX, `framer-motion`). Glass readout cards live in `HeroPanel.jsx` and `src/components/cards/`. |
+| `vendor/scrolltide/helix.prompt.txt` | Helix | A 192-frame pinned DNA film, 600svh, amber on navy, JSX. The sequence is `FrameSequence.jsx`. |
+| `vendor/scrolltide/camera.prompt.txt` | Camera | “Aperture”, a Next.js 15 site. Fifty-seven glass parts. HTML callouts are welded in `components/camera/AnnotationRig.tsx`. |
+| `vendor/scrolltide/fabrica.prompt.txt` | Fabrica | A nine-organ atlas on Three.js 0.170. The tools that matter are pin, Isolate, and Section. |
+
+They match the slot names. They do not match as apps to drop in. Do not `curl` any `r2.dev` URL. Do not unzip `frames.zip`. Do not add Next.js, `framer-motion`, `gsap`, `lenis`, or `@react-three/fiber`. Do not change the installed `three` version. Do not set `body { overflow: hidden }`. Visitor numbers in `src/content.ts` stay.
+
+`docs/review/template-check.md` still ends with `ACCEPTANCE: REJECTED`. L4 failed because `Header.tsx` renders `?` instead of a bullet. L5 and M1–M7 were skipped. Finish that check before any graft. If you cannot make it pass, stop and do not start the grafts.
+
+## Part A — close the rejection
+
+In `src/components/Header.tsx` write the separator as `'\u2022'` in both the visible span and the nav accessible name.
+
+In `src/components/Specimens.tsx` write the pager labels as `'\u2190'` and `'\u2192'`. Join the canvas and GitHub `aria-label` strings with `'\u00b7'`.
+
+Search `src/` for a `?` that is visible text or an accessible name. Leave real ternaries alone.
+
+Run `npm run check`, `npm run lint`, and `npm run build`. They must exit 0. Rewrite `docs/review/template-check.md` from the running page at 1280×800. Every row from L1 through M7 needs a measured number. L4 passes only when the first separator’s `codePointAt(0)` is 8226 and the accessible name contains 8226. Code point 63 fails. M2, pointerup to the case title, must land between 2.0s and 2.4s. The last line is `ACCEPTANCE: PASSED` or `ACCEPTANCE: REJECTED`.
+
+If the last line is not `ACCEPTANCE: PASSED`, stop. Do not edit case pages or experience for the grafts below.
+
+## Part B — one mechanism each
+
+Read the named source blocks inside the prompt files. Port the behavior. Replace the brand, the footage, and the palette with this site’s ink `#175236`, ink-deep `#0d3523`, paper `#e9e3d0`, and sun `#d7f264`. Type stays Newsreader, Geist, and Geist Mono.
+
+### Cortex — Signalor readout, not the film
+
+From `HeroPanel.jsx` and the card components: a stack of glass readout cards, each a label plus a value, entering with a short delay. Do not port the visor film, the red-orange ground, Anton, Playfair, the brain glyph, or “Let’s Connect”.
+
+Put three cards on the Signalor experience row and the same three at the top of `/work/signalor-diagnostics`:
+
+- Topics — `6`
+- Access — `read-only`
+- Output — `counts and reason codes`
+
+They are DOM. No canvas frames. Reduced motion shows them in place, with no delay.
+
+### Helix — a drawn helix, not the 192 stills
+
+`FrameSequence.jsx` scrubs a filmed helix by scroll. There is no film in this repo, and you must not download one. On `/work/th-intensity` and `/work/allen-cell-types`, in the Method section, draw a double helix on a small canvas (about 120×280 CSS pixels, beside the method text on wide screens, above it on narrow). Two sine strands, rungs between them, ink on paper, sun on the rungs. Scroll progress through that Method section advances the phase. Reduced motion holds one frame. No email field, no ancestry bento, no amber, no 600svh pin.
+
+### Camera — callouts on one exploded stack, not the crystal camera
+
+From `AnnotationRig.tsx`: real HTML labels, leader lines, anchors that stay attached while the subject changes state. Do not port the camera geometry, the glass shader, the aurora, or Next.js.
+
+Use this on `/work/midi-composer` Method only. Three stacked rows, in order, from `content.ts` Task 1, Task 2, and Task 3. A control cycles `assembled | exploded`. Assembled, the rows sit flush. Exploded, they separate on the Y axis over the template’s kind of ease (`cubic-bezier(0.22, 1, 0.36, 1)`, under 700ms) and each row shows its one-line method. Leaders are SVG lines from the row to that line. Other cases do not get this control. Reduced motion switches state with no travel.
+
+### Fabrica — four regions, not nine organs
+
+From the atlas tools: pins open a note, Isolate hides the other parts, Section shows one part alone. Do not port SDF organs, mesh workers, the quiz, the watercolour plates, Caveat, or Three.js 0.170.
+
+On `/work/th-intensity` only, under the helix, draw four regions as a flat schematic (four marked areas on a coronal outline). Each pin is a button. Activating it opens a note whose text is the method already in `content.ts` (place, adjust, export) split across the four regions without inventing measurements. Isolate hides the other three. Section shows the chosen region enlarged. Reset restores all four. No animal photo, no organ names, no plinth. Keyboard: the pins are in tab order, Enter activates, Escape closes the note.
+
+## Files
+
+You may add:
+
+- `src/components/SignalReadout.tsx`
+- `src/components/HelixMark.tsx`
+- `src/components/MethodStack.tsx`
+- `src/components/RegionPlate.tsx`
+
+Wire them from `Experience.tsx`, `CasePage.tsx`, and `content.ts` only by reading fields that already exist. You may add labels for the four regions if they are the words “place”, “adjust”, “export”, and “calibrate” already implied by the ImageJ method. Do not add new metrics.
+
+## Self-check
+
+Append these rows to `docs/review/template-check.md` after the existing table. Measure them. Do not delete the L and M rows.
+
+| # | Check | Pass when |
+| --- | --- | --- |
+| C1 | Signalor cards | Three cards, values 6 / read-only / counts and reason codes, on the experience row and on the Signalor case. No `frames.zip` request in the network log. |
+| H1 | Helix | A canvas helix is in the Method of ImageJ and Allen only. Scroll changes its phase. Reduced motion does not. |
+| A1 | Method stack | MIDI case has assembled and exploded states. Three tasks. Labels are HTML. No `next` import in `src/`. |
+| F1 | Region plate | ImageJ case has four pins, Isolate, Section, and Reset. No heart, brain, or other organ mesh. |
+| X1 | Stack | `package.json` has no `next`, `framer-motion`, `gsap`, `lenis`, or `@react-three/fiber`. `npm run build` exits 0. |
+
+The file’s last line remains exactly one of `ACCEPTANCE: PASSED` or `ACCEPTANCE: REJECTED`. `PASSED` requires Part A and every new row. A graft that required a frame download, a second hero, or a Next app is `REJECTED`.
