@@ -6,6 +6,6 @@ dist/
 Thumbs.db
 .env
 .env.*
-mockups/
-wireframes/
-*.docx
+
+# Paid Scrolltide prompts and source — keep local, never publish
+vendor/scrolltide/
