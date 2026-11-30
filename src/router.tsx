@@ -12,6 +12,7 @@ import Aside from './components/Aside';
 import Contact from './components/Contact';
 import './stage/stage.css';
 import './stage/measure.css';
+import './stage/sheet.css';
 import { mountStage } from './stage/Stage';
 
 function Shelf() {

@@ -34,6 +34,7 @@ void main(){
   gl_Position = vec4(pos/uViewport*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
   ink = mix(vec3(.051,.208,.137),vec3(.914,.890,.816),smoothstep(.08,.17,tone));
   if(tone>.62 && seed>.986-wake*.045) ink=vec3(.843,.949,.392);
+  ink *= 1.-.35*uDissolve;
 }`;
 const fragment = `#version 300 es
 precision highp float;
