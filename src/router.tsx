@@ -10,7 +10,8 @@ import Experience from './components/Experience';
 import Education from './components/Education';
 import Aside from './components/Aside';
 import Contact from './components/Contact';
-import { mountFilm } from './engine/Film';
+import './stage/stage.css';
+import { mountStage } from './stage/Stage';
 
 function Shelf() {
   return <div className="frame"><Specimens /></div>;
@@ -57,9 +58,10 @@ const scenes = [
 
 function Landing() {
   const film = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => mountFilm(film.current!), []);
+  useLayoutEffect(() => mountStage(film.current!), []);
   return (
     <div className="film" ref={film}>
+      <canvas className="print-stage" aria-hidden="true" />
       {scenes.map(({ id, View }) => (
         <div key={id} data-scene={id}><View /></div>
       ))}
