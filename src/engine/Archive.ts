@@ -1,3 +1,4 @@
+import { nextFrame, cancelFrame } from '../stage/clock';
 import * as THREE from 'three';
 import { specimens } from '../content';
 import { drawCover } from '../lib/covers';
@@ -234,10 +235,10 @@ export class Archive {
     }
     if (running && !this.raf) {
       this.last = performance.now();
-      this.raf = requestAnimationFrame(this.frame);
+      this.raf = nextFrame(this.frame);
     }
     if (!running && this.raf) {
-      cancelAnimationFrame(this.raf);
+      cancelFrame(this.raf);
       this.raf = 0;
     }
   };
@@ -307,7 +308,7 @@ export class Archive {
     }
   };
   private frame = (now: number) => {
-    this.raf = requestAnimationFrame(this.frame);
+    this.raf = nextFrame(this.frame);
     const dt = Math.max(0, (now - this.last) / 1000);
     this.last = now;
     const ease = 1 - Math.exp(-dt * 12);
@@ -413,7 +414,7 @@ export class Archive {
   }
   dispose() {
     this.disposed = true;
-    cancelAnimationFrame(this.raf);
+    cancelFrame(this.raf);
     this.abort.abort();
     this.observer.disconnect();
     this.resizeObserver.disconnect();
