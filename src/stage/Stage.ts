@@ -1,13 +1,17 @@
 import { arrival } from '../content';
 import { makePrint } from './print';
 import { still } from './sources';
-import { dockPose, progress } from './scenes';
+import { measurePins } from './anchors';
+import { dockPose, progress, beat } from './scenes';
 import { nextFrame, cancelFrame } from './clock';
 
 export function mountStage(root: HTMLElement) {
   const canvas = root.querySelector<HTMLCanvasElement>('.print-stage')!;
   const sections = Array.from(root.querySelectorAll<HTMLElement>('[data-scene]'));
-  const docks = sections.map(s => s.querySelector<HTMLElement>('[data-dock]')!);
+  const opening = root.querySelector<HTMLElement>('.opening')!;
+  const heroDock = opening.querySelector<HTMLElement>('[data-dock=arrive]')!;
+  const docks = sections.map(s => s.querySelector<HTMLElement>('[data-dock]') ?? heroDock);
+  const syncPins = measurePins(root);
   const readout = root.querySelector<HTMLElement>('[data-heading]')!;
   const needle = root.querySelector<HTMLElement>('.heading-needle')!;
   const motion = matchMedia('(min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference)');
@@ -30,8 +34,15 @@ export function mountStage(root: HTMLElement) {
     wake *= Math.pow(.5,dt/.55);
     const bounds = sections.map(s => s.getBoundingClientRect());
     const pose = dockPose(docks,bounds);
-    root.style.setProperty('--arrival-progress', String(progress(bounds[0])));
-    print.draw(pose,yaw,pointer,wake);
+    const p = progress(opening.getBoundingClientRect());
+    const exit = beat(p,.08,.28);
+    const turn = yaw*(1-exit);
+    root.style.setProperty('--intro-opacity', String(1-exit));
+    root.style.setProperty('--intro-hit', exit < .9 ? 'auto' : 'none');
+    root.style.setProperty('--name-travel', exit * innerWidth*.15 + 'px');
+    root.style.setProperty('--readout-opacity', String(beat(p,.43,.60)*(1-beat(p,.65,.70))));
+    syncPins(p,pose,turn);
+    print.draw(pose,turn,pointer,wake);
     const degrees = Math.round(yaw*35);
     needle.style.transform = 'rotate('+degrees+'deg)';
     const heading = arrival.heading(degrees,idle);
@@ -43,6 +54,7 @@ export function mountStage(root: HTMLElement) {
     generation++;
     cancelFrame(frame); frame=0;
     root.dataset.stage='still';
+    root.querySelectorAll<HTMLElement>('.proof-pins li').forEach(li => li.style.removeProperty('pointer-events'));
     print?.dispose(); print=undefined;
   }
   async function configure() {
@@ -57,6 +69,14 @@ export function mountStage(root: HTMLElement) {
       root.dataset.stage='on'; schedule();
     } catch { stop(); }
   }
+  opening.addEventListener('focusin',e=>{
+    if (!print || !(e.target instanceof HTMLElement)) return;
+    const rect=opening.getBoundingClientRect();
+    const p=progress(rect);
+    const proof=!!e.target.closest('#proof');
+    if ((proof && (p<.60 || p>.65)) || (!proof && p>.08))
+      window.scrollTo(0,scrollY+rect.top+(proof ? .61 : 0)*(rect.height-innerHeight));
+  },opts);
   window.addEventListener('pointermove',e=>{
     pointer[0]=e.clientX; pointer[1]=e.clientY; wake=1; lastMove=performance.now();
   },opts);

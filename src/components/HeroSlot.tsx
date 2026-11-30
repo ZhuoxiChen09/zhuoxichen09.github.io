@@ -29,6 +29,13 @@ export default function HeroSlot() {
           {__MEDIA__.includes('/media/cross.mp4') && <video data-film="cross" data-src="/media/cross.mp4" muted playsInline preload="none" aria-hidden="true" />}
         </div>
       </div>
+    </section>
+  );
+}
+
+export function ArrivalNotes() {
+  return (
+    <div className="arrival arrival-notes">
       <div className="arrival-lede">
         <p>{person.support}</p><p className="seeking">{person.seeking}</p>
         <div className="actions">
@@ -41,6 +48,6 @@ export default function HeroSlot() {
         <div className="heading-dial" aria-hidden="true"><i className="heading-needle" /></div>
         <small data-heading="">{arrival.heading(0,true)}</small>
       </div>
-    </section>
+    </div>
   );
 }
