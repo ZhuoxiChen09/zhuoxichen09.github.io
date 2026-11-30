@@ -41,6 +41,7 @@ export const ui = {
   also: 'Also',
   limitsHeading: 'Reading the evidence',
   proof: 'Selected evidence',
+  proofReadout: 'Selected evidence · 6 readings · each pin opens its source',
   featured: 'Featured',
   supporting: 'Supporting',
   schematic: 'Schematic.',

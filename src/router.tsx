@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import CasePage from './components/CasePage';
 import CvPage from './components/CvPage';
 import NotFound from './components/NotFound';
-import HeroSlot, { FilmStill } from './components/HeroSlot';
+import HeroSlot, { ArrivalNotes, FilmStill } from './components/HeroSlot';
 import Proof from './components/Proof';
 import Specimens from './components/Specimens';
 import Experience from './components/Experience';
@@ -11,6 +11,7 @@ import Education from './components/Education';
 import Aside from './components/Aside';
 import Contact from './components/Contact';
 import './stage/stage.css';
+import './stage/measure.css';
 import { mountStage } from './stage/Stage';
 
 function Shelf() {
@@ -59,12 +60,12 @@ const scenes = [
 function Landing() {
   const film = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => mountStage(film.current!), []);
+  const blocks = scenes.map(({ id, View }) => <div key={id} data-scene={id}><View /></div>);
   return (
     <div className="film" ref={film}>
       <canvas className="print-stage" aria-hidden="true" />
-      {scenes.map(({ id, View }) => (
-        <div key={id} data-scene={id}><View /></div>
-      ))}
+      <div className="opening"><div className="opening-pin">{blocks.slice(0,2)}<ArrivalNotes /></div></div>
+      {blocks.slice(2)}
     </div>
   );
 }
