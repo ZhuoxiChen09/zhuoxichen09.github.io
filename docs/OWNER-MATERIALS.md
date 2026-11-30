@@ -1,0 +1,124 @@
+# What the owner provides
+
+Everything here goes into **`materials/`**, which is gitignored, so it stays on your PC. Agents turn it into web files in `public/media/`. Full specs and the reasons behind them are in `docs/PRD-v3.md` §5 – §6.
+
+**Shortest path to a finished site:**
+
+1. Decide D1.
+2. Do the scan.
+3. Run the six cover loops.
+4. After you approve a still, run Kling A and E.
+
+None of this blocks phases P1 – P6; those run on the current still.
+
+## 0. Decisions (reply in chat or edit `docs/PRD-v3.md` §11)
+
+- [ ] **D1 — source still for Kling:** **photo-real** (recommended: a clean photo of you, which the site prints as dots) or **cartoon**.
+- [ ] **D4 — optional beat:** a walk clip between Selected work and Experience (adds about 5 MB). Yes or no.
+- [ ] **Email on the site?** If yes, create `materials/inbox/contact-email.txt` containing just the address.
+
+## 1. Phone 3D head scan → `materials/scan/` (unlocks P7, the Heliotrope bust)
+
+**What you need:** a phone and a helper who walks around you. Use Scaniverse (free), Polycam or KIRI Engine, in object or photo mode (not room mode).
+
+**Setup**
+- Even, soft light: an overcast window, or two lamps either side. No hard shadows.
+- Sit on a stool, still, with a neutral face, eyes open and looking at one point.
+- Hair styled as you want it on the site. Clean-shaven. No glasses or hat. Plain crew-neck top. Ears visible if you can.
+
+**Capture**
+- The helper walks two slow full circles: one at eye height, one about 30° above looking down.
+- Get the crown, under the chin and the back of the head.
+- About 150 – 250 photos, or a 60 – 90 s pass in video mode.
+
+**Export:** the highest-quality mesh as GLB (or OBJ). The texture is optional.
+
+**Files**
+- [ ] `materials/scan/head-raw.glb`
+- [ ] `materials/scan/ref-front.jpg`, `ref-left.jpg`, `ref-right.jpg`: phone photos in the same light, front and both three-quarter views.
+
+**Tips**
+- Do two scans and keep the cleaner one. Hair will look like a soft blob, and that's fine; the print hides it.
+- If the back of the head has holes, say so. The agent limits how far the head turns toward that side.
+
+## 2. The source still → `materials/stills/` (needed before any identity clip)
+
+**Photo-real (D1-A, recommended)**
+- [ ] `materials/stills/source-front.png`: head and shoulders, frontal, eyes to camera, in the scan's lighting, against a plain wall.
+  - At least 2048 px on the long side, 3:4 framing, crown to mid-chest.
+  - The agent keys the wall to bottle green.
+
+**Cartoon (D1-B)**
+- Generate it in any image tool (Kling's image generator works) with one of your `ref-*.jpg` photos as the reference.
+- **Prompt:**
+  ```text
+  Head-and-shoulders portrait of the young man in the reference photo, editorial cartoon illustration, clean confident ink linework with flat two-tone shading, swept-back short black hair, same eye shape and face proportions as the reference, direct calm gaze at the viewer, clean-shaven, smooth skin with no pores or stubble, plain crew-neck t-shirt, centred, shoulders square to camera, solid flat bottle-green background #175236, character limited to cream #e9e3d0 and deep green #0d3523 tones, no text, no border, 3:4 portrait
+  ```
+- Make 6 – 8 and pick the best likeness.
+- For the side views, add `, head turned 35 degrees to his left` (and right), using the chosen image as the reference.
+- [ ] `materials/stills/cartoon-front.png`, `cartoon-left.png`, `cartoon-right.png`
+
+**Approval:** tell the agent "I approve `<file>` as the source still." Nothing goes to Kling before that.
+
+## 3. Kling clips → `materials/kling/`
+
+**Settings for every job**
+- Image-to-video, start frame = the image named below.
+- The newest image-to-video model on your plan, high-quality mode, 1080p.
+- Download the original MP4.
+- **Negative prompt for every job:**
+  ```text
+  text, watermark, logo, extra fingers, distorted face, morphing features, changing hairstyle, glasses, hat, camera shake, zoom, cut, second person, busy background, bokeh lights
+  ```
+
+### 3a. Six specimen cover loops (unlock P8; no approval needed, since these aren't your face)
+
+- **Start frames:** the agent exports the start frames to `materials/stills/cover-<name>.png` (1024×1024) during P4. If they're missing, ask for them.
+- **Settings:** ratio **1:1**, **5 s**.
+
+| Save as | Start frame | Prompt |
+| --- | --- | --- |
+| `cover-midi.mp4` | `cover-midi.png` | `Abstract piano-roll diagram on deep green: cream note bars scroll slowly from right to left in time, a few bars glow lime as they cross the centre line, flat graphic style, no keyboard, no text, seamless loop, static camera.` |
+| `cover-leadsheet.mp4` | `cover-leadsheet.png` | `Abstract music diagram on deep green: a single cream melody line gains two softer inner voices beneath it, then the three lines become a gently pulsing audio waveform, flat graphic style, no notation text, seamless loop, static camera.` |
+| `cover-imagej.mp4` | `cover-imagej.png` | `Abstract scientific diagram on deep green: concentric cream contour lines of a brain section breathe slightly, four small square regions of interest draw on one at a time with a lime outline, flat graphic style, no microscope photo, no text, seamless loop, static camera.` |
+| `cover-cells.mp4` | `cover-cells.png` | `Abstract data visualisation on deep green: hundreds of small cream points drift and slowly gather into three distinct clusters, one cluster lime, flat graphic style, no axes text, seamless loop, static camera.` |
+| `cover-signalor.mp4` | `cover-signalor.png` | `Abstract system diagram on deep green: six thin horizontal lanes with small cream blocks travelling along them at different speeds, one block briefly lime, flat graphic style, no words, no numbers, no logos, seamless loop, static camera.` |
+| `cover-syllabus.mp4` | `cover-syllabus.png` | `Abstract document diagram on deep green: a page of cream text bars dissolves into a tidy ranked list of bars, the top bar highlighted lime, flat graphic style, no readable words, seamless loop, static camera.` |
+
+- **Check before saving:** no readable text. Signalor shows no names or data. ImageJ shows no real slide photo.
+
+### 3b. Identity clips (unlock P9; only after you approve a source still)
+
+**Settings:** a locked-off camera and a flat **#175236** background in every clip.
+
+| Save as | Ratio · length | Start frame | End frame | Prompt |
+| --- | --- | --- | --- | --- |
+| `arrive.mp4` | 16:9 · 5 s | source still | — | `The man sits perfectly still, then slowly lifts his chin a few degrees and settles his gaze into the camera, a calm half-breath, subtle natural blink once. Locked-off camera, plain flat bottle-green background, even soft studio light, no camera movement.` |
+| `contact.mp4` | 16:9 · 5 s | source still | — | `The man looks at the camera and gives a small, warm, closed-mouth smile and a slight nod, then holds perfectly still for the final second, locked-off camera, plain flat bottle-green background, even soft light.` |
+| `walk.mp4` *(only if D4 = yes)* | 16:9 · 5–8 s | source still | — | `The man turns from the camera and walks calmly to the right edge of frame, the plain background slowly darkening to deep green, steady locked-off camera, smooth natural gait, waist-up framing.` |
+| `turn.mp4` *(only if the scan fails)* | 1:1 · 5 s | 3/4-left still | 3/4-right still | `The man slowly turns his head from his left to his right in one smooth continuous motion, shoulders and body completely still, eyes leading the turn slightly, neutral expression, locked-off camera, plain flat bottle-green background.` |
+
+- [ ] Also save **`contact-last.png`**: the exact last frame of `contact.mp4`, as a screenshot or export at full resolution. The agent cuts it out to alpha.
+- **Reject a take** if the face drifts from your likeness, the hair changes or the background moves. Regenerate rather than keep it.
+
+## 4. Aside rooms → `materials/aside/` (optional; the rooms stay empty without it)
+
+- **Pictures:** 6 – 12 photos, 1600 px on the long side, sRGB, 2:3 portrait preferred, plus `pictures.md` with one line each:
+  ```text
+  file — caption (≤60 characters) — alt text — focal point if landscape
+  ```
+  Only photos you own, with consent from anyone in them.
+- **Notes:** 6 – 12 Markdown files, each with a title, a date, a dek (≤140 characters) and optional tags, then the body.
+- **Lines:** `lines.md`, 6 – 12 entries of `quote (≤280 characters) — author, work, year, link`.
+
+## 5. Other optional inputs → `materials/inbox/`
+
+- `contact-email.txt`: the address to show on the site.
+- `resume.pdf` or `resume-bullets.md`: if any role or date changed.
+- `copy-nits.md`: wording fixes after you review a phase. This is for copy changes only; design changes go to the agent in chat.
+
+## 6. How to hand it over
+
+1. Put the files in the folders above, on the branch you work on locally.
+2. Tell the agent which phase to run, for example: "Run P7 from docs/UPGRADE-PLAN.md. The scan is in materials/scan/."
+3. `materials/` is gitignored. A **cloud** agent can't see it unless you attach your PC folder (Claude desktop app → Settings → Claude Code → Remote Control). Codex and Cursor running locally can see it directly.

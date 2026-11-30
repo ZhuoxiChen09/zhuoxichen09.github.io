@@ -1,5 +1,7 @@
 # Materials drop-off
 
+**Current checklist: [`docs/OWNER-MATERIALS.md`](../docs/OWNER-MATERIALS.md)** (scan, stills, Kling prompts, Aside). The table below is older.
+
 Use this folder (and `vendor/scrolltide/`) to stage files before an agent runs [`docs/PRD.md`](../docs/PRD.md). Nothing under the gitignored paths is committed or pushed.
 
 ## Quick map

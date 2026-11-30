@@ -1,0 +1,155 @@
+// Browser check for the landing. Run after `npm run build`:
+//   node scripts/verify-landing.mjs
+// Needs Playwright with a Chromium build:
+//   npm i -D playwright
+//   npx playwright install chromium
+// It serves dist/ with `vite preview`, then checks:
+//  1. Frozen film: with reduced motion and at 390 px, the name, every proof value,
+//     every specimen link, every role, education and contact are on the page.
+//  2. No horizontal scroll at 1440, 1024 or 390.
+//  3. Specimen round trip: open the front specimen and come back to the same front object.
+//  4. /cv renders text and no canvas or video.
+// Values come from src/content.ts, so the check follows the content.
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import ts from 'typescript';
+
+const source = ts.transpileModule(readFileSync('src/content.ts', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const content = await import('data:text/javascript,' + encodeURIComponent(source));
+
+let chromium;
+try {
+  ({ chromium } = await import('playwright'));
+} catch {
+  console.error('Playwright is missing. Run: npm i -D playwright && npx playwright install chromium');
+  process.exit(2);
+}
+
+const port = 4179;
+const base = 'http://localhost:' + port;
+const server = spawn('npx', ['vite', 'preview', '--port', String(port), '--strictPort'], {
+  stdio: 'ignore',
+  shell: process.platform === 'win32',
+});
+const stop = () => server.kill();
+process.on('exit', stop);
+
+async function waitForServer() {
+  for (let i = 0; i < 60; i++) {
+    try {
+      if ((await fetch(base + '/')).ok) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error('vite preview did not start on ' + base);
+}
+
+let failures = 0;
+function check(ok, message) {
+  console.log((ok ? 'PASS ' : 'FAIL ') + message);
+  if (!ok) failures++;
+}
+
+async function frozen(browser, label, options) {
+  const page = await browser.newPage(options);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(base + '/', { waitUntil: 'networkidle' });
+  const found = await page.evaluate(() => {
+    const visible = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+    const main = document.querySelector('main');
+    return {
+      text: main.innerText,
+      links: [...main.querySelectorAll('a')].filter(visible).map((a) => a.getAttribute('href')),
+      allLinks: [...main.querySelectorAll('a')].map((a) => a.getAttribute('href')),
+      h1: [...document.querySelectorAll('h1')].map((h) => h.textContent),
+      overflow: document.documentElement.scrollWidth - innerWidth,
+    };
+  });
+  // innerText reflects CSS text-transform, so compare case-insensitively.
+  const text = found.text.toLowerCase();
+  const has = (s) => text.includes(String(s).toLowerCase());
+  check(found.h1.some((h) => h.includes(content.person.legalName)), `${label}: name in an h1`);
+  const proofMissing = content.proof.filter((p) => !has(p.value) || !found.links.includes(p.href));
+  check(!proofMissing.length, `${label}: six proof values shown as links` + (proofMissing.length ? ' · missing ' + proofMissing.map((p) => p.value).join(', ') : ''));
+  const specMissing = content.specimens.filter((s) => !found.allLinks.includes('/work/' + s.slug));
+  check(!specMissing.length, `${label}: six specimen links` + (specMissing.length ? ' · missing ' + specMissing.map((s) => s.slug).join(', ') : ''));
+  const roleMissing = content.experience.filter((r) => !has(r.org) || !has(r.dates));
+  check(!roleMissing.length, `${label}: every role with its dates` + (roleMissing.length ? ' · missing ' + roleMissing.map((r) => r.org).join(', ') : ''));
+  check(has(content.education.school), `${label}: education`);
+  check(content.socials.every((s) => found.links.includes(s.href)), `${label}: contact links`);
+  check(found.overflow <= 0, `${label}: no horizontal scroll (${found.overflow}px)`);
+  check(!errors.length, `${label}: no page errors` + (errors.length ? ' · ' + errors[0] : ''));
+  await page.close();
+}
+
+async function overflow(browser, width, height) {
+  const page = await browser.newPage({ viewport: { width, height } });
+  await page.goto(base + '/', { waitUntil: 'networkidle' });
+  const total = await page.evaluate(() => document.documentElement.scrollHeight);
+  let worst = 0;
+  for (let y = 0; y < total; y += height) {
+    await page.evaluate((y) => scrollTo(0, y), y);
+    await page.waitForTimeout(60);
+    worst = Math.max(worst, await page.evaluate(() => document.documentElement.scrollWidth - innerWidth));
+  }
+  check(worst <= 0, `${width}px: no horizontal scroll anywhere (${worst}px)`);
+  await page.close();
+}
+
+async function roundTrip(browser, reducedMotion) {
+  const label = 'round trip (' + reducedMotion + ')';
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion });
+  await page.goto(base + '/', { waitUntil: 'networkidle' });
+  const canvas = page.locator('.archive-canvas');
+  if (!(await canvas.count())) {
+    check(false, label + ': .archive-canvas not found');
+    return page.close();
+  }
+  await page.evaluate(() => document.querySelector('#specimens')?.scrollIntoView());
+  await page.waitForTimeout(800);
+  await canvas.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(900);
+  const front = await page.getAttribute('.archive-stage', 'data-front');
+  await page.keyboard.press('Enter');
+  try {
+    await page.waitForURL(/\/work\//, { timeout: 8000 });
+  } catch {
+    check(false, label + ': Enter did not open a case');
+    return page.close();
+  }
+  const opened = new URL(page.url()).pathname;
+  await page.waitForTimeout(1200);
+  await page.keyboard.press('Escape');
+  await page.waitForURL((u) => !/\/work\//.test(u.toString()), { timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(2000);
+  const back = await page.getAttribute('.archive-stage', 'data-front');
+  check(opened === '/work/' + front && back === front, `${label}: opened ${opened}, returned to ${back}`);
+  await page.close();
+}
+
+try {
+  await waitForServer();
+  const browser = await chromium.launch();
+  await frozen(browser, 'reduced motion 1440', { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  await frozen(browser, 'phone 390', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await frozen(browser, 'desktop 1440', { viewport: { width: 1440, height: 900 } });
+  for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) await overflow(browser, w, h);
+  await roundTrip(browser, 'no-preference');
+  await roundTrip(browser, 'reduce');
+  const cv = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await cv.goto(base + '/cv', { waitUntil: 'networkidle' });
+  const cvState = await cv.evaluate(() => ({
+    text: document.querySelector('main')?.innerText.length ?? 0,
+    media: document.querySelectorAll('canvas, video').length,
+  }));
+  check(cvState.text > 1000 && cvState.media === 0, `/cv: ${cvState.text} chars, ${cvState.media} canvas/video`);
+  await browser.close();
+} finally {
+  stop();
+}
+console.log(failures ? `\n${failures} check(s) failed` : '\nAll landing checks passed');
+process.exit(failures ? 1 : 0);
