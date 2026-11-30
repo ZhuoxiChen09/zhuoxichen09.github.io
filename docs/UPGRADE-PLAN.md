@@ -30,7 +30,7 @@ Run P1 → P2 → P3 → P4 in order. P5 and P6 can follow P1 in parallel, on se
 Done in the cloud session on 30 November 2026:
 
 - `claude/funny-einstein-porfec` was merged into `main`. It contains:
-  - the step-1 persistent figure, already live on Pages;
+  - the step-1 persistent figure (not deployed yet: the Pages workflow is disabled in GitHub Actions; the owner re-enables it when ready);
   - `docs/PRD-v3.md`;
   - the v3 design draft.
 - Added `AGENTS.md` and `CLAUDE.md`.
