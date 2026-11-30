@@ -1,0 +1,120 @@
+import { build, createServer } from 'vite';
+import { existsSync } from 'node:fs';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+  copyFile,
+} from 'node:fs/promises';
+import { createServer as httpServer } from 'node:http';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { tmpdir } from 'node:os';
+import { dirname, extname, join, resolve, sep } from 'node:path';
+const run = promisify(execFile);
+const browser = [
+  process.env.CHROME_PATH,
+  process.env.ProgramFiles &&
+    join(process.env.ProgramFiles, 'Google/Chrome/Application/chrome.exe'),
+  process.env['ProgramFiles(x86)'] &&
+    join(
+      process.env['ProgramFiles(x86)'],
+      'Microsoft/Edge/Application/msedge.exe'
+    ),
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+].find((p) => p && existsSync(p));
+process.env.CV_PRINT = browser ? '1' : '0';
+await build();
+const template = await readFile('dist/index.html', 'utf8');
+const loader = await createServer({
+  server: { middlewareMode: true, hmr: false },
+  appType: 'custom',
+});
+try {
+  const { pages, render } = await loader.ssrLoadModule('/src/prerender.tsx');
+  const { metaTags } = await loader.ssrLoadModule('/vite.config.ts');
+  for (const path of [...pages, '/404']) {
+    const html = template
+      .replace(/<!--meta-start-->[\s\S]*?<!--meta-end-->/, () => metaTags(path))
+      .replace(
+        '<div id="root"></div>',
+        () => '<div id="root">' + render(path) + '</div>'
+      );
+    const destination = join('dist', path.slice(1), 'index.html');
+    await mkdir(dirname(destination), { recursive: true });
+    await writeFile(destination, html);
+  }
+  await copyFile('dist/index.html', 'dist/404.html');
+} finally {
+  await loader.close();
+}
+
+if (browser) {
+  // Print the actual built page, including its local fonts, with a disposable browser profile.
+  const root = resolve('dist');
+  const types = {
+    '.html': 'text/html',
+    '.js': 'text/javascript',
+    '.css': 'text/css',
+    '.woff2': 'font/woff2',
+    '.svg': 'image/svg+xml',
+  };
+  const server = httpServer(async (req, res) => {
+    try {
+      const path = new URL(req.url, 'http://localhost').pathname;
+      const file = resolve(
+        root,
+        '.' + (path === '/cv' ? '/cv/index.html' : path)
+      );
+      if (!file.startsWith(root + sep)) throw Error('outside output');
+      const data = await readFile(file);
+      res.writeHead(200, {
+        'Content-Type': types[extname(file)] ?? 'application/octet-stream',
+      });
+      res.end(data);
+    } catch {
+      res.writeHead(404);
+      res.end();
+    }
+  });
+  const profile = await mkdtemp(join(tmpdir(), 'zhuoxi-cv-'));
+  try {
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    await run(
+      browser,
+      [
+        '--headless',
+        '--disable-gpu',
+        '--no-first-run',
+        '--disable-extensions',
+        '--user-data-dir=' + profile,
+        '--no-pdf-header-footer',
+        '--virtual-time-budget=4000',
+        '--print-to-pdf=' + join(root, 'cv.pdf'),
+        'http://127.0.0.1:' + server.address().port + '/cv',
+      ],
+      { windowsHide: true, timeout: 60000 }
+    );
+    if (
+      !(await readFile(join(root, 'cv.pdf')))
+        .subarray(0, 5)
+        .equals(Buffer.from('%PDF-'))
+    )
+      throw Error('CV export failed');
+    console.log('Printed /cv to dist/cv.pdf');
+  } finally {
+    server.close();
+    await rm(profile, {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 250,
+    });
+  }
+} else {
+  console.log('CV available through the print stylesheet at /cv.');
+}
