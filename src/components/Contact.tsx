@@ -25,7 +25,9 @@ export default function Contact() {
             )}
           </div>
         </div>
-        <FilmStill />
+        <div className="dock" data-dock="letter">
+          <FilmStill />
+        </div>
       </div>
     </section>
   );
