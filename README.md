@@ -1,13 +1,13 @@
-# Zhuoxi (Derrick) Chen — portfolio
+# zhuoxichen09.github.io
 
-The English portfolio includes the homepage, MIDI & Audio Music Classification, and ImageJ Intensity Tool. It uses Astro to generate static HTML. The project artwork, fonts and particle portrait are served locally.
+Personal site for Zhuoxi (Derrick) Chen. The previous Astro portfolio was removed so this repo can be rebuilt from the PRD.
 
-## Local preview
+## Now
 
-Use Node.js 24 LTS. Install dependencies with `npm ci` and start the development server with `npm run dev`. For the production version, run `npm run build`, then `npm run preview`.
+- Spec: [`docs/PRD.md`](docs/PRD.md)
+- Live holding page: GitHub Pages deploys `site/`
+- Next: paste Scrolltide Heliotrope, Verge, and Sable prompts/source into local `vendor/scrolltide/` (gitignored), then implement the PRD
 
-## GitHub Pages
+## Local Pages preview
 
-The Pages workflow builds and uploads only `dist/`. Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** in the target repository. A push to `main` publishes the site. The workflow also supports manual runs.
-
-In `ZhuoxiChen09/ZhuoxiChen09.github.io`, the site builds at `/`. In another repository, the build automatically uses `/<repository-name>/` for internal URLs, assets, canonicals and the sitemap. Set `SITE_BASE` to preview a specific prefix locally or `SITE_URL` to override the public origin.
+Open `site/index.html` in a browser. There is no Node app until the rebuild lands.
