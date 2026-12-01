@@ -77,8 +77,9 @@ function print(context: CanvasRenderingContext2D, intro: boolean) {
   canvas.hidden = false;
 }
 let frame = 0;
-if (ctx) {
-  await portrait.decode().then(() => {
+try {
+  if (ctx) {
+    await portrait.decode();
     print(ctx, animate.matches);
     const redraw = () => {
       cancelAnimationFrame(frame);
@@ -86,5 +87,9 @@ if (ctx) {
     };
     window.addEventListener('resize', redraw);
     animate.addEventListener('change', redraw);
-  }).catch(() => { canvas.hidden = true; });
+  }
+} catch {
+  canvas.hidden = true;
+} finally {
+  document.documentElement.classList.remove('preparing');
 }
