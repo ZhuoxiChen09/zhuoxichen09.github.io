@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
-import { specimens, ui } from '../content';
+import { glyph, specimens, ui } from '../content';
 import { ordinary, useArchive } from '../lib/archive';
 import NotFound from './NotFound';
 import { Cover, mediaFor } from './Specimens';
@@ -53,7 +53,7 @@ export default function CasePage() {
           }
         }}
       >
-        ← {ui.allWork}
+        {glyph.back} {ui.allWork}
       </Link>
       <div className="case-title">
         <p className="eyebrow">
@@ -133,7 +133,7 @@ export default function CasePage() {
                   {l.href.startsWith('/') ? (
                     <Link to={l.href}>{l.label}</Link>
                   ) : (
-                    <a href={l.href}>{l.label} ↗</a>
+                    <a href={l.href}>{l.label} {glyph.outbound}</a>
                   )}
                 </li>
               ))}
@@ -155,7 +155,7 @@ export default function CasePage() {
       <footer className="case-footer">
         <Link to={'/work/' + next.slug}>
           <small className="eyebrow">{ui.nextCase}</small>
-          {next.title} →
+          {next.title} {glyph.forward}
         </Link>
         <Link to="/#contact">{ui.contact}</Link>
       </footer>

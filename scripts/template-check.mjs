@@ -54,6 +54,23 @@ const ids = Array.from(registry.matchAll(/\bid:\s*'([^']+)'/g), (m) => m[1]);
 check(ids.join(',') === 'arrive,measure,shelf,roles,study,letter' && /scenes\.map\(/.test(router),
   'Landing renders six ordered scenes from the registry');
 
+const glyphs = [];
+for (const path of sources('src/components').filter(path => path.endsWith('.tsx'))) {
+  const tree = ts.createSourceFile(path, read(path), ts.ScriptTarget.Latest, true);
+  function visit(node) {
+    if (ts.isImportDeclaration(node) || ts.isImportEqualsDeclaration(node)) return;
+    if (ts.isJsxText(node) || ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node) || ts.isRegularExpressionLiteral(node)) {
+      if (/[←→↗↓]/u.test(node.getText(tree))) {
+        const {line} = tree.getLineAndCharacterOfPosition(node.getStart(tree));
+        glyphs.push(path + ':' + (line + 1));
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(tree);
+}
+check(!glyphs.length, 'Component arrow glyphs outside content.ts: ' + (glyphs.join(', ') || '0'));
+
 const tree = ts.createSourceFile('HeroSlot.tsx', hero, ts.ScriptTarget.Latest, true);
 function contains(node, matches) {
   return matches(node) || !!ts.forEachChild(node, (child) => contains(child, matches) || undefined);
@@ -70,6 +87,67 @@ check(/<canvas className="print-stage" aria-hidden="true"/.test(router) &&
   /if \(!motion.matches\) return/.test(film) && /webglcontextlost/.test(film) &&
   /await still.load\(\)/.test(film) && !/\.currentTime\s*=(?!=)/.test(all),
   'One accessible stage prints the still with a motion guard and a context-loss fallback');
+// A seek must be dominated by a motion guard in its own function. A return
+// inside an unrelated branch or callback cannot protect the assignment.
+const program = ts.createProgram(files.filter(path => /\.[cm]?[jt]sx?$/.test(path)), {
+  allowJs: true, noLib: true, noResolve: true, jsx: ts.JsxEmit.Preserve,
+});
+const symbols = program.getTypeChecker();
+function initializer(node) {
+  if (!ts.isIdentifier(node)) return;
+  const decl = symbols.getSymbolAtLocation(node)?.valueDeclaration;
+  if (decl && ts.isVariableDeclaration(decl) && (decl.parent.flags & ts.NodeFlags.Const)) return decl.initializer;
+}
+function motionQuery(node) {
+  const expression = initializer(node) ?? node;
+  if (!ts.isCallExpression(expression) || !['matchMedia','window.matchMedia'].includes(expression.expression.getText())) return;
+  const arg = expression.arguments[0];
+  if (arg && ts.isStringLiteralLike(arg)) return arg.text.replace(/\s+/g,'');
+}
+function skipsReducedMotion(node) {
+  if (ts.isParenthesizedExpression(node)) return skipsReducedMotion(node.expression);
+  const negated = ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken;
+  const expression = negated ? node.operand : node;
+  const matches = initializer(expression) ?? expression;
+  if (!ts.isPropertyAccessExpression(matches) || matches.name.text !== 'matches') return false;
+  const query = motionQuery(matches.expression);
+  return negated
+    ? !!query && query.split(',').every(part => part.split('and').includes('(prefers-reduced-motion:no-preference)'))
+    : query === '(prefers-reduced-motion:reduce)';
+}
+function earlyReturn(statement) {
+  if (!ts.isIfStatement(statement) || !skipsReducedMotion(statement.expression)) return false;
+  const branch = statement.thenStatement;
+  return ts.isReturnStatement(branch) ||
+    (ts.isBlock(branch) && branch.statements.length === 1 && ts.isReturnStatement(branch.statements[0]));
+}
+function guardedSeek(node) {
+  let guarded = false;
+  for (let child = node; child.parent; child = child.parent) {
+    const parent = child.parent;
+    if (ts.isFunctionLike(parent)) return guarded;
+    if (ts.isBlock(parent)) {
+      const index = parent.statements.indexOf(child);
+      if (index >= 0 && parent.statements.slice(0, index).some(earlyReturn)) guarded = true;
+    }
+  }
+  return false;
+}
+const seeks = [];
+for (const file of program.getSourceFiles()) {
+  function visit(node) {
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+        ts.isPropertyAccessExpression(node.left) && node.left.name.text === 'currentTime') {
+      const {line} = file.getLineAndCharacterOfPosition(node.getStart(file));
+      seeks.push({site:file.fileName + ':' + (line + 1), guarded:guardedSeek(node)});
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(file);
+}
+check(seeks.length === 0 || (seeks.length === 1 && seeks[0].guarded),
+  'Scroll seek sites: ' + seeks.length + (seeks.length ? ' · ' + seeks.map(s => s.site + (s.guarded ? ' guarded' : ' UNGUARDED')).join(', ') : ' (still)'));
+
 check(!/gsap|lenis/i.test(all + manifest), 'src/ and package.json animation dependency boundary');
 check(
   /scrollY\s*>\s*20\b/.test(header) &&
@@ -89,7 +167,8 @@ check(
   /<canvas\b[^>]*ref={canvas}/.test(stage) &&
     /import\(['"]\.\.\/engine\/Archive['"]\)/.test(stage) &&
     /new Archive\(\s*canvas\.current/.test(stage) &&
-    /new THREE\.WebGLRenderer\(\{\s*canvas\b/.test(engine) &&
+    /import\s*\{[^}]*\bWebGLRenderer\b[^}]*\}\s*from 'three'/.test(engine) &&
+    /new WebGLRenderer\(\{\s*canvas\b/.test(engine) &&
     !/\.shelf\s*{[^}]*overflow-x:\s*auto/.test(css),
   'Specimens.tsx canvas → Archive.ts WebGLRenderer; index.css legacy shelf removed'
 );

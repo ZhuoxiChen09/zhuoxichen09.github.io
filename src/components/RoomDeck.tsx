@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { rooms, type AsideRoom } from '../content';
+import { glyph, rooms, type AsideRoom } from '../content';
 
 type Pictures = Extract<AsideRoom, { id: 'pictures' }>;
 
@@ -64,7 +64,7 @@ function PhotoStack({ items }: { items: NonNullable<Pictures['items']> }) {
           aria-label={rooms.previousPhoto}
           onClick={() => void turn(-1)}
         >
-          ←
+          {glyph.back}
         </button>
         <button
           type="button"
@@ -72,7 +72,7 @@ function PhotoStack({ items }: { items: NonNullable<Pictures['items']> }) {
           aria-label={rooms.nextPhoto}
           onClick={() => void turn(1)}
         >
-          →
+          {glyph.forward}
         </button>
       </div>
     </div>

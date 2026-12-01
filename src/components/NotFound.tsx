@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { ui } from '../content';
+import { glyph, ui } from '../content';
 export default function NotFound() {
   return (
     <section className="frame missing">
@@ -7,7 +7,7 @@ export default function NotFound() {
       <h1>{ui.missing}</h1>
       <p>{ui.missingBody}</p>
       <Link className="textlink" to="/#specimens">
-        {ui.viewWork} →
+        {ui.viewWork} {glyph.forward}
       </Link>
     </section>
   );
