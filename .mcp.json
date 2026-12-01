@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "scrolltide": {
+      "type": "http",
+      "url": "https://www.scrolltide.co/api/mcp"
+    }
+  }
+}
