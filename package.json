@@ -14,6 +14,7 @@
     "build:holding": "node scripts/build-holding.mjs",
     "check": "node scripts/template-check.mjs",
     "verify": "node scripts/verify.mjs",
+    "scrolltide:sync": "node scripts/scrolltide-sync.mjs",
     "prepare": "node scripts/prepare.mjs"
   },
   "dependencies": {
@@ -28,6 +29,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@tailwindcss/vite": "^4.1.14",
     "@types/node": "^22.14.0",
     "@types/react": "^19.0.0",
