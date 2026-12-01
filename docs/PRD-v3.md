@@ -349,7 +349,22 @@ The draft implements this as `.still`.
 - The six readings are links whose leaders ride points on the head.
 - The index shows all six projects with a number before any interaction. Scrolling turns the Sable shelf; opening dives into the case; Back returns to the same front object.
 - Phones, reduced motion and missing media all show the full landing as text plus posters.
-- `npm run lint` and `npm run build` exit 0. Motion media stays within budget. No GSAP, Lenis or `next`. No case numbers rewritten. No Scrolltide source in git.
+- `npm run verify` checks the full build, frozen film, shelf round trip, rooms, Archive bundle and holding page. The existing dependency, case-number and licensed-source rules still apply.
+
+### Phase C audit · 1 Dec 2026
+
+Lighthouse 12.8.2 measured the locally previewed production pages with a fresh Chrome profile per route and device. Scores below run from the pre-audit build to the audited build.
+
+| Route | Mobile performance | Desktop performance | Accessibility, both | Best practices, both |
+| --- | ---: | ---: | ---: | ---: |
+| `/` | 84 → 93 | 99 → 100 | 100 → 100 | 100 → 100 |
+| `/work/midi-composer` | 90 → 91 | 100 → 100 | 100 → 100 | 100 → 100 |
+| `/cv` | 91 → 95 | 100 → 100 | 100 → 100 | 100 → 100 |
+
+- Keyboard navigation reaches the skip link, header, six proof links, index, shelf and case. Escape returns focus to the same shelf control and restores its position. NVDA in Chrome reads the portrait as “Two-tone dotted portrait of Zhuoxi Chen” and announces all six pins as links. Decorative canvases stay out of the accessibility tree.
+- Resting text was checked against the rendered backgrounds, including the translucent header. The lowest measured ratio after the fixes was 4.62:1. The CV prints in black on white (21:1) and downloads as `Zhuoxi-Chen-CV.pdf`.
+- The gate limits all of `public/media/` to 25,000,000 bytes and each file to 6,000,000. The audited tree contains 197,134 bytes. The largest file is the 91,528-byte portrait.
+- In the Rollup module audit the entry fell from 460,493 to 320,824 bytes (150,823 to 104,253 gzip). Case figures, populated room decks and the Signalor readout load on demand. Three stays in the lazy Archive chunk.
 
 ## 11. Owner decisions
 
