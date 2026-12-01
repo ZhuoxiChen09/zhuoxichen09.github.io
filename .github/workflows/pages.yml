@@ -1,9 +1,17 @@
+# site = launch. Only the owner runs it.
 name: Deploy site to GitHub Pages
 
-# Manual only. The site is not public until the owner launches it.
-# Phase H adds a choice between the holding page and the full site.
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: Pages build to deploy
+        type: choice
+        required: true
+        default: holding
+        options:
+          - holding
+          - site
 
 permissions:
   contents: read
@@ -22,11 +30,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
+      - if: inputs.target == 'holding'
+        run: npm run build:holding
+      - if: inputs.target == 'site'
+        run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: ${{ inputs.target == 'site' && 'dist' || 'dist-holding' }}
 
   deploy:
     needs: build
