@@ -1,4 +1,5 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, lstatSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { satisfies } from 'semver';
 import ts from 'typescript';
@@ -25,6 +26,35 @@ const range = JSON.parse(manifest).dependencies.three;
 function check(ok, message) {
   console.log((ok ? 'PASS ' : 'FAIL ') + message);
   if (!ok) process.exitCode = 1;
+}
+const vendor = 'vendor/scrolltide/';
+const gitPaths = args => execFileSync('git', args, { encoding: 'utf8' }).split('\0').filter(Boolean);
+const tracked = gitPaths(['ls-files', '-z']);
+const allowed = new Set([vendor + 'README.md', vendor + 'manifest.json']);
+const forbiddenVendor = tracked.filter(path => path.startsWith(vendor) && !allowed.has(path));
+check(!forbiddenVendor.length, 'Scrolltide tracked-file allowlist' +
+  (forbiddenVendor.length ? ' · ' + forbiddenVendor.join(', ') : ''));
+
+const licensedLines = new Set();
+for (const file of readdirSync(vendor).filter(name => name.endsWith('.prompt.md'))) {
+  for (const line of read(vendor + file).split(/\r?\n/)) {
+    if (line.length >= 80) licensedLines.add(line);
+  }
+}
+if (licensedLines.size) {
+  const matches = [];
+  const modified = new Set(gitPaths(['diff', '--name-only', '-z']));
+  function inspect(bytes, path) {
+    if (bytes.includes(0)) return;
+    const index = bytes.toString('utf8').split(/\r?\n/).findIndex(line => licensedLines.has(line));
+    if (index !== -1) matches.push(path + ':' + (index + 1));
+  }
+  for (const path of tracked.filter(path => !path.startsWith('vendor/'))) {
+    if (lstatSync(path, { throwIfNoEntry: false })?.isFile()) inspect(readFileSync(path), path);
+    // Also catch a staged copy that has since been edited or deleted in the working tree.
+    if (modified.has(path)) inspect(execFileSync('git', ['show', ':' + path], { maxBuffer: 64 * 1024 * 1024 }), path + ' (index)');
+  }
+  check(!matches.length, 'Local Scrolltide prompt lines in tracked files: ' + (matches.join(', ') || '0'));
 }
 check(!!range && satisfies('0.187.0', range), 'package.json three ' + range);
 const constants = {
