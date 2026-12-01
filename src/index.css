@@ -1,6 +1,18 @@
 @import 'tailwindcss' source(none);
 @source "./";
 
+/* The display face uses regular weight across the site. The FontTools
+   instancer pins wght=400 in Fontsource's Latin opsz file, retaining the
+   optical-size axis. Other scripts fall back to Fontsource's full face. */
+@font-face {
+  font-family: 'Newsreader Regular';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/newsreader-latin-regular.woff2') format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
 .signal-readout {
   display: grid;
   gap: 5px;
@@ -212,7 +224,7 @@
   --color-sun: #d7f264;
   --color-mist: rgb(233 227 208 / 0.62);
   --color-hair: rgb(233 227 208 / 0.22);
-  --font-display: 'Newsreader Variable', 'Iowan Old Style', Georgia, serif;
+  --font-display: 'Newsreader Regular', 'Newsreader Variable', 'Iowan Old Style', Georgia, serif;
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
