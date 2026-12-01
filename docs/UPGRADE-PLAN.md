@@ -21,8 +21,8 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **B** | The gate: `npm run verify`, pre-push hook, GitHub checks | Codex | **done** (1 Dec 2026, reviewed: gate 63 s, hook blocks a type error, checks green) |
 | **H** | High-end holding page; deploy switch (holding or full site) | Codex | **done** (1 Dec 2026, reviewed; holding page is live; three small fixes moved into A) |
 | **A** | Housekeeping: docs, README, email decision, H review fixes | Codex | **done** (1 Dec 2026, reviewed; email removed at the owner's request) |
-| **S** | Scrolltide on every machine: MCP configs, manifest, `scrolltide:sync` | Codex **on the owner's PC** (the first sync opens a browser login) | next |
-| **C** | QA pass (Lighthouse, keyboard, screen reader, contrast, budgets, bundle size) | Codex | after B |
+| **S** | Scrolltide on every machine: MCP configs, manifest, `scrolltide:sync` | Codex on the owner's PC | **done** (1 Dec 2026, reviewed: both guards fail as they should, OAuth flow matches Scrolltide's server; owner to confirm the sync summary) |
+| **C** | QA pass (Lighthouse, keyboard, screen reader, contrast, budgets, bundle size) | Codex | next (before P11a: both touch the case page) |
 | **P11a** | Case pages: cover pill opens to full bleed, evidence rail, Question read-along | Codex | after S |
 | **P11b** | Letter: dot-matrix wordmark that lights under the cursor | Codex | after S |
 | **P11c** | 404: dots that the pointer pushes aside | Codex | after P11b |
