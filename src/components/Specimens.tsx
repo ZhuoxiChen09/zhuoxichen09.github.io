@@ -14,6 +14,8 @@ import { ArchiveBridge, ordinary } from '../lib/archive';
 import type { Archive, Hover, Mode } from '../engine/Archive';
 import ArchiveCursor from './ArchiveCursor';
 
+import { pendingLanding } from '../lib/landing-reload';
+
 export function mediaFor(item: Specimen) {
   const base = '/media/' + item.media;
   return {
@@ -114,9 +116,9 @@ export default function Specimens() {
   const runway = useRef<HTMLDivElement>(null);
   const sticky = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [enhanced, setEnhanced] = useState(false);
+  const [enhanced, setEnhanced] = useState(() => !!pendingLanding?.shelf);
   const [failed, setFailed] = useState(false);
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(() => enhanced ? Math.max(0, specimens.findIndex(s => s.slug === pendingLanding?.front)) : 0);
   const [dir, setDir] = useState(1);
   const [mode, setMode] = useState<Mode>('shelf');
   const [hover, setHover] = useState<{ kind: Hover; i: number }>({
@@ -163,13 +165,8 @@ export default function Specimens() {
     let disposed = false,
       archive: Archive | undefined;
     const abort = new AbortController();
-    const sync = () => {
-      if (
-        !archive ||
-        archive.mode !== 'shelf' ||
-        !runway.current?.getClientRects().length
-      )
-        return;
+    const runwayIndex = () => {
+      if (!runway.current) return 0;
       const rect = runway.current.getBoundingClientRect();
       const bar = parseFloat(getComputedStyle(sticky.current!).top);
       const p = Math.max(
@@ -180,7 +177,10 @@ export default function Specimens() {
             Math.max(1, rect.height - sticky.current!.offsetHeight)
         )
       );
-      archive.select(Math.round(p * (specimens.length - 1)));
+      return Math.round(p * (specimens.length - 1));
+    };
+    const sync = () => {
+      if (archive?.mode === 'shelf' && runway.current?.getClientRects().length) archive.select(runwayIndex());
     };
     const observer = new IntersectionObserver(
       async (entries) => {
@@ -193,6 +193,8 @@ export default function Specimens() {
             document.fonts.load('500 28px "Geist Mono Variable"', '1234'),
           ]);
           if (disposed || !canvas.current) return;
+          const index = runwayIndex();
+          setActive(index);
           archive = new Archive(canvas.current, {
             index: (i, d) => {
               setActive(i);
@@ -204,7 +206,8 @@ export default function Specimens() {
               setMode(next);
               notify.current(next, i);
             },
-          });
+          }, index);
+          canvas.current.parentElement!.style.removeProperty('background-image');
           engine.current = archive;
           sync();
         } catch {

@@ -2,6 +2,8 @@ import { renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router';
 import App from './App';
 import { specimens, origin, metadata, ui } from './content';
+import { readLandingPosition, restoreLandingShell } from './lib/landing-reload';
+export const reloadScript = '<script>(' + restoreLandingShell.toString() + ')((' + readLandingPosition.toString() + ')(), true)</script>';
 export const pages = [
   '/',
   '/work',

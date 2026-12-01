@@ -213,6 +213,86 @@ async function hoverHoldsScroll(browser) {
   await page.close();
 }
 
+async function asidePrint(browser) {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const locate = gl.getUniformLocation;
+    const write = gl.uniform4f;
+    const rectangles = new WeakSet();
+    gl.getUniformLocation = function(program, name) {
+      const location = locate.call(this, program, name);
+      if (name === 'uRect' && location && this.canvas.classList.contains('print-stage')) rectangles.add(location);
+      return location;
+    };
+    gl.uniform4f = function(location, x, y, w, h) {
+      if (rectangles.has(location)) window.printRect = {x,y,w,h};
+      return write.call(this,location,x,y,w,h);
+    };
+  });
+  await page.goto(base, {waitUntil:'networkidle'});
+  await page.locator('#aside').evaluate(el => el.scrollIntoView());
+  await page.waitForTimeout(1100);
+  const bounds = await page.evaluate(() => {
+    const box = s => document.querySelector(s).getBoundingClientRect();
+    const dock = box('[data-dock="aside"]');
+    const print = window.printRect;
+    return {
+      error: Math.max(Math.abs(dock.x-print.x),Math.abs(dock.y-print.y),Math.abs(dock.width-print.w),Math.abs(dock.height-print.h)),
+      header: print.y-box('.topbar').bottom, heading: box('#aside h2').left-print.x-print.w,
+    };
+  });
+  check(bounds.error < 2 && bounds.header >= 0 && bounds.heading >= 0,
+    'Aside print: dock error ' + bounds.error.toFixed(2) + 'px, header clearance ' + bounds.header.toFixed(2) +
+    'px, heading clearance ' + bounds.heading.toFixed(2) + 'px');
+  await page.close();
+}
+
+async function restoredLanding(browser) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.addInitScript(() => {
+    window.landingFrames = [];
+    function sample() {
+      const film = document.querySelector('.film');
+      const shelf = document.querySelector('.archive-stage');
+      if (shelf && film) window.landingFrames.push({
+        y: scrollY, front: shelf.dataset.front, stage: film.dataset.stage, docked: film.dataset.docked,
+        pin: Number(getComputedStyle(document.querySelector('.proof-pins li')).opacity),
+        opening: document.querySelector('.opening').getBoundingClientRect().bottom > 0,
+      });
+      if (window.landingFrames.length < 120) requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  });
+  await page.goto(base, {waitUntil:'networkidle'});
+  for (const scene of ['measure','shelf','experience']) {
+    const y = await page.evaluate(scene => {
+      if (scene === 'measure') {
+        const opening = document.querySelector('.opening');
+        return Math.round((opening.offsetHeight - innerHeight) * .61);
+      }
+      const selector = scene === 'shelf' ? '.work-runway' : '#experience';
+      const r = document.querySelector(selector).getBoundingClientRect();
+      const stick = document.querySelector('.work-stick');
+      const offset = scene === 'shelf' ? .62 * (r.height - stick.offsetHeight) - parseFloat(getComputedStyle(stick).top) : r.height * .4;
+      return Math.round(scrollY + r.top + offset);
+    }, scene);
+    await page.evaluate(y => scrollTo(0, y), y);
+    await page.waitForTimeout(1200);
+    const front = await page.locator('.archive-stage').getAttribute('data-front');
+    const pin = await page.locator('.proof-pins li').first().evaluate(el => Number(getComputedStyle(el).opacity));
+    await page.reload({waitUntil:'networkidle'});
+    await page.waitForFunction(() => window.landingFrames.length >= 10);
+    const frames = await page.evaluate(() => window.landingFrames);
+    const opening = scene === 'measure';
+    const bad = frames.find(f => Math.abs(f.y-y) > 2 || f.opening !== opening || f.stage !== 'on' ||
+      f.docked !== String(!opening) || Math.abs(f.pin - pin) > .01 || (scene === 'shelf' && f.front !== front));
+    check(!bad, 'reload ' + scene + ': first frame at ' + frames[0].y + 'px; ' +
+      (bad ? 'unexpected ' + JSON.stringify(bad) : 'stage, pins and shelf restored'));
+  }
+  await page.close();
+}
+
 async function roundTrip(browser, reducedMotion) {
   const label = 'round trip (' + reducedMotion + ')';
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion });
@@ -277,6 +357,8 @@ try {
   await shelfTitles(browser);
   await limeBudget(browser, 1440, 900);
   await limeBudget(browser, 390, 844);
+  await asidePrint(browser);
+  await restoredLanding(browser);
   await hoverHoldsScroll(browser);
   await roundTrip(browser, 'no-preference');
   await roundTrip(browser, 'reduce');
