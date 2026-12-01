@@ -1,5 +1,6 @@
+import type { Archive, Mode } from '../engine/Archive';
 import { createContext, useContext } from 'react';
-import type { MouseEvent } from 'react';
+import type { MouseEvent, RefObject } from 'react';
 export interface ArchiveVisit {
   slug: string;
   windowY: number;
@@ -25,3 +26,8 @@ export function ordinary(event: MouseEvent) {
     !event.altKey
   );
 }
+
+export const ArchiveBridge = createContext<{
+  engine: RefObject<Archive | null>;
+  onMode: (mode: Mode, index: number) => void;
+} | null>(null);

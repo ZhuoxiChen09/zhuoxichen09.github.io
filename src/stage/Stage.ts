@@ -36,8 +36,8 @@ export function mountStage(root: HTMLElement) {
     const openingRect = opening.getBoundingClientRect();
     const p = progress(openingRect);
     const seam = beat(p,.70,1);
-    const docked = bounds[2].top <= 0;
-    const dissolve = docked ? 1-beat(-bounds[2].top,0,innerHeight*.28) : seam;
+    const docked = bounds[2].top <= innerHeight*.10;
+    const dissolve = docked ? 1-beat(innerHeight*.10-bounds[2].top,0,innerHeight*.06) : seam;
     const pose = docked ? dockPose(docks,bounds) : dockPose([heroDock],[openingRect]);
     const shrink = .06*dissolve;
     pose.x += pose.w*shrink/2; pose.y += pose.h*shrink/2;

@@ -13,6 +13,7 @@ import Contact from './components/Contact';
 import './stage/stage.css';
 import './stage/measure.css';
 import './stage/sheet.css';
+import './stage/shelf.css';
 import { mountStage } from './stage/Stage';
 
 function Shelf() {
