@@ -1,0 +1,22 @@
+[
+  {"slug": "heliotrope", "kind": "template", "usedIn": "P1, P2, P7"},
+  {"slug": "ondine", "kind": "template", "usedIn": "P9, P11a"},
+  {"slug": "katana", "kind": "template", "usedIn": "P2"},
+  {"slug": "grana", "kind": "template", "usedIn": "P3"},
+  {"slug": "cold-club", "kind": "template", "usedIn": "P3, P9"},
+  {"slug": "either", "kind": "template", "usedIn": "docs/PRD-v3.md"},
+  {"slug": "vesper", "kind": "template", "usedIn": "P4, P5"},
+  {"slug": "macaw", "kind": "template", "usedIn": "P6, P9"},
+  {"slug": "threshold", "kind": "template", "usedIn": "P9"},
+  {"slug": "sable", "kind": "template", "usedIn": "P4"},
+  {"slug": "clutch", "kind": "component", "usedIn": "P4"},
+  {"slug": "scroll-index", "kind": "component", "usedIn": "P4"},
+  {"slug": "team-roster", "kind": "component", "usedIn": "P5"},
+  {"slug": "step-path", "kind": "component", "usedIn": "P5, P11a"},
+  {"slug": "photo-stack", "kind": "component", "usedIn": "P5"},
+  {"slug": "zoom-reveal", "kind": "component", "usedIn": "P11a"},
+  {"slug": "umbra", "kind": "section", "usedIn": "P11b"},
+  {"slug": "particle-text", "kind": "component", "usedIn": "P11b, P11c"},
+  {"slug": "marlin", "kind": "template", "usedIn": "Phase S reference"},
+  {"slug": "ora", "kind": "template", "usedIn": "Phase S reference"}
+]
