@@ -18,8 +18,8 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | Phase | What | Who / needs | Status |
 | --- | --- | --- | --- |
 | P0 – P6, R1 | Stage, pins, sheet, shelf, rooms, letter, refinement | — | **done** (1 Dec 2026, PRs #1 – #8) |
-| **B** | The gate: `npm run verify`, pre-push hook, GitHub checks | Codex | next |
-| **H** | High-end holding page; deploy switch (holding or full site) | Codex, then the owner presses "Run workflow" once | after B |
+| **B** | The gate: `npm run verify`, pre-push hook, GitHub checks | Codex | **done** (1 Dec 2026, reviewed: gate 63 s, hook blocks a type error, checks green) |
+| **H** | High-end holding page; deploy switch (holding or full site) | Codex, then the owner presses "Run workflow" once | next |
 | **A** | Housekeeping: docs, README, email decision | Codex + owner's email answer | after H |
 | **S** | Scrolltide on every machine: MCP configs, manifest, `scrolltide:sync` | Codex; owner approves the browser login once per tool per machine | after B |
 | **C** | QA pass (Lighthouse, keyboard, screen reader, contrast, budgets, bundle size) | Codex | after B |
@@ -127,7 +127,8 @@ BUILD
    - no console errors.
    Append it to the list in scripts/verify.mjs.
 4. .github/workflows/pages.yml: keep workflow_dispatch only (no push trigger). Add an input `target` (type choice: holding, site; default holding). target=holding runs npm ci, npm run build:holding and uploads dist-holding. target=site runs today's npm run build and uploads dist. Add a comment at the top: "site = launch. Only the owner runs it."
-5. After the gate passes and you push, tell the owner to open GitHub → Actions → "Deploy site to GitHub Pages" → Run workflow → target: holding. (If you have gh access with workflow permission you may dispatch target=holding yourself. Never dispatch target=site.)
+5. Small fix from the phase B review: scripts/verify.mjs reads npm's path from npm_execpath, so `node scripts/verify.mjs` run directly crashes. When npm_execpath is unset, fall back to running `npm` (with shell: true on Windows). Keep `npm run verify` as the documented command.
+6. After the gate passes and you push, tell the owner to open GitHub → Actions → "Deploy site to GitHub Pages" → Run workflow → target: holding. (If you have gh access with workflow permission you may dispatch target=holding yourself. Never dispatch target=site.)
 
 ACCEPTANCE
 - npm run verify passes, including verify-holding.
