@@ -1,22 +1,15 @@
 import {
-  createContext,
   useLayoutEffect,
   useRef,
   useState,
-  type RefObject,
 } from 'react';
-import { useLocation, useNavigate } from 'react-router';
-import { ArchiveContext } from './lib/archive';
+import { useLocation, useNavigate, useNavigationType } from 'react-router';
+import { ArchiveBridge, ArchiveContext } from './lib/archive';
 import type { Archive, Mode } from './engine/Archive';
 import { metadata, origin, specimens } from './content';
 import { RouterView } from './router';
 import Header from './components/Header';
 import SkipLink from './components/SkipLink';
-
-export const ArchiveBridge = createContext<{
-  engine: RefObject<Archive | null>;
-  onMode: (mode: Mode, index: number) => void;
-} | null>(null);
 
 export default function App() {
   const location = useLocation(),
@@ -30,19 +23,28 @@ export default function App() {
     !!slug && location.pathname === casePath && !!location.state?.sable;
   const transit = phase === 'opening' || phase === 'closing';
   const closing = useRef(false);
+  const runwayY = useRef(0);
+  const departedPlate = useRef('');
+  const navigationType = useNavigationType();
   function onMode(mode: Mode, index: number) {
     const item = specimens[index];
+    if (mode === 'opening') runwayY.current = window.scrollY;
     setPhase(mode);
     setSlug(item.slug);
     if (mode === 'closing') closing.current = true;
     if (mode === 'detail')
-      navigate('/work/' + item.slug, { state: { sable: true } });
+      navigate('/work/' + item.slug, {
+        state: { sable: true, runwayY: runwayY.current },
+      });
     if (mode === 'shelf') {
       closing.current = false;
-      navigate('/#specimens', { replace: true });
+      navigate('/#specimens', {
+        replace: true,
+        state: { runwayY: runwayY.current },
+      });
       requestAnimationFrame(() =>
         document
-          .querySelector<HTMLCanvasElement>('.archive-canvas')
+          .querySelector<HTMLCanvasElement>('.archive-control')
           ?.focus({ preventScroll: true })
       );
     }
@@ -53,8 +55,24 @@ export default function App() {
       engine.current.close();
       return;
     }
-    navigate('/#specimens');
+    const plate = specimens.find((s) => s.slug === location.state?.plate);
+    navigate(plate ? '/#plate-' + plate.slug : '/#specimens', {
+      state: location.state?.sable
+        ? { runwayY: location.state.runwayY }
+        : undefined,
+    });
   }
+  useLayoutEffect(() => {
+    // Back can arrive between the history update and the case's React commit.
+    const returnFromCase = () => {
+      if (window.location.pathname === '/' && engine.current?.mode === 'detail') {
+        engine.current.close();
+        window.scrollTo(0, runwayY.current);
+      }
+    };
+    window.addEventListener('popstate', returnFromCase);
+    return () => window.removeEventListener('popstate', returnFromCase);
+  }, []);
   const prev = useRef(location.key);
   useLayoutEffect(() => {
     const path = location.pathname.replace(/\/$/, '') || '/';
@@ -75,11 +93,20 @@ export default function App() {
         .querySelector<HTMLElement>('#main')
         ?.focus({ preventScroll: true });
     prev.current = location.key;
-    if (path === '/' && engine.current?.mode === 'detail')
-      engine.current.close();
-    if (location.hash)
+    if (!home && location.state?.plate)
+      departedPlate.current = location.state.plate;
+    const returning = path === '/' && engine.current?.mode === 'detail';
+    if (returning) engine.current?.close();
+    if (path === '/' && (returning || Number.isFinite(location.state?.runwayY)))
+      window.scrollTo(0, returning ? runwayY.current : location.state.runwayY);
+    else if (location.hash)
       document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    else if (home && navigationType === 'POP' && departedPlate.current)
+      document
+        .getElementById('plate-' + departedPlate.current)
+        ?.scrollIntoView();
     else window.scrollTo(0, 0);
+    if (home) departedPlate.current = '';
     if (!home && !fromArchive) {
       setPhase('shelf');
       setSlug('');

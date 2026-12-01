@@ -1,18 +1,17 @@
 import {
+  useCallback,
   useContext,
   useLayoutEffect,
   useEffect,
   useRef,
   useState,
 } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, MouseEvent } from 'react';
 import { Link } from 'react-router';
-import { ExternalLink } from 'lucide-react';
+import SpecimenSheet, { poster } from './SpecimenSheet';
 import { also, limits, specimens, ui, type Specimen } from '../content';
-import { ordinary } from '../lib/archive';
-import { ArchiveBridge } from '../App';
+import { ArchiveBridge, ordinary } from '../lib/archive';
 import type { Archive, Hover, Mode } from '../engine/Archive';
-import { RollText } from './RollText';
 import ArchiveCursor from './ArchiveCursor';
 
 export function mediaFor(item: Specimen) {
@@ -45,7 +44,8 @@ export function Cover({
         import('../lib/covers').then(async ({ drawCover }) => {
           await Promise.all([
             document.fonts.load('400 47px "Newsreader Variable"'),
-            item.slug === 'syllabus-tasks' && document.fonts.load('500 28px "Geist Mono Variable"', '1234'),
+            item.slug === 'syllabus-tasks' &&
+              document.fonts.load('500 28px "Geist Mono Variable"', '1234'),
           ]);
           if (!cancelled) drawCover(target, item);
         });
@@ -58,7 +58,7 @@ export function Cover({
     let visible = false;
     function sync() {
       if (!clip) return;
-      if (visible && !reduce.matches && !document.hidden)
+      if (visible && innerWidth >= 900 && !reduce.matches && !document.hidden)
         void clip.play().catch(() => {});
       else clip.pause();
     }
@@ -111,19 +111,77 @@ export default function Specimens() {
   useLayoutEffect(() => {
     notify.current = onMode;
   }, [onMode]);
-  const stage = useRef<HTMLDivElement>(null),
-    canvas = useRef<HTMLCanvasElement>(null);
-  const [active, setActive] = useState(0),
-    [dir, setDir] = useState(1);
+  const runway = useRef<HTMLDivElement>(null);
+  const sticky = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [enhanced, setEnhanced] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [active, setActive] = useState(0);
+  const [dir, setDir] = useState(1);
   const [mode, setMode] = useState<Mode>('shelf');
   const [hover, setHover] = useState<{ kind: Hover; i: number }>({
     kind: 'none',
     i: -1,
   });
-  const [unavailable, setUnavailable] = useState(false);
+  const item = specimens[active];
+
+  const choose = useCallback(
+    (i: number) => {
+      if (
+        !runway.current ||
+        !sticky.current ||
+        !engine.current ||
+        engine.current.mode !== 'shelf'
+      )
+        return;
+      const rect = runway.current.getBoundingClientRect();
+      const bar = parseFloat(getComputedStyle(sticky.current).top);
+      const travel = rect.height - sticky.current.offsetHeight;
+      window.scrollTo(
+        0,
+        scrollY + rect.top - bar + ((i + 0.5) / specimens.length) * travel
+      );
+      engine.current.select(i);
+    },
+    [engine]
+  );
+
   useEffect(() => {
+    const film = runway.current!.closest<HTMLElement>('.film')!;
+    const sync = () => setEnhanced(film.dataset.stage === 'on');
+    const observer = new MutationObserver(sync);
+    observer.observe(film, {
+      attributes: true,
+      attributeFilter: ['data-stage'],
+    });
+    sync();
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!enhanced || failed) return;
     let disposed = false,
       archive: Archive | undefined;
+    const abort = new AbortController();
+    const sync = () => {
+      if (
+        !archive ||
+        archive.mode !== 'shelf' ||
+        !runway.current?.getClientRects().length
+      )
+        return;
+      const rect = runway.current.getBoundingClientRect();
+      const bar = parseFloat(getComputedStyle(sticky.current!).top);
+      const p = Math.max(
+        0,
+        Math.min(
+          1,
+          (bar - rect.top) /
+            Math.max(1, rect.height - sticky.current!.offsetHeight)
+        )
+      );
+      archive.select(Math.round(p * (specimens.length - 1)));
+    };
     const observer = new IntersectionObserver(
       async (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
@@ -140,145 +198,178 @@ export default function Specimens() {
               setActive(i);
               setDir(d);
             },
+            choose,
             hover: (kind, i) => setHover({ kind, i }),
-            mode: (m, i) => {
-              setMode(m);
-              notify.current(m, i);
+            mode: (next, i) => {
+              setMode(next);
+              notify.current(next, i);
             },
           });
           engine.current = archive;
-        } catch (error) {
-          if (!disposed) {
-            console.error('Archive renderer unavailable', error);
-            setUnavailable(true);
-          }
+          sync();
+        } catch {
+          if (!disposed) setFailed(true);
         }
       },
       { rootMargin: '200px' }
     );
-    observer.observe(stage.current!);
+    observer.observe(runway.current!);
+    canvas.current?.addEventListener(
+      'webglcontextlost',
+      () => setFailed(true),
+      { signal: abort.signal }
+    );
+    window.addEventListener('scroll', sync, {
+      passive: true,
+      signal: abort.signal,
+    });
+    window.addEventListener('resize', sync, { signal: abort.signal });
     return () => {
       disposed = true;
+      abort.abort();
       observer.disconnect();
       archive?.dispose();
       engine.current = null;
     };
-  }, [engine]);
-  const item = specimens[active];
+  }, [engine, enhanced, failed, choose]);
+
+  function open(e: MouseEvent<HTMLAnchorElement>, i: number, fromIndex = false) {
+    if (!ordinary(e) || !engine.current) return;
+    e.preventDefault();
+    if (fromIndex) choose(i);
+    engine.current.openAt(i);
+  }
   function key(e: KeyboardEvent) {
-    const archive = engine.current;
-    if (!archive || mode !== 'shelf') return;
-    switch (e.key) {
-      case 'ArrowLeft':
-        archive.step(-1);
-        break;
-      case 'ArrowRight':
-        archive.step(1);
-        break;
-      case 'Home':
-        archive.select(0);
-        break;
-      case 'End':
-        archive.select(specimens.length - 1);
-        break;
-      case 'Enter':
-      case ' ':
-        if (e.target !== canvas.current) return;
-        archive.open();
-        break;
-      default:
-        return;
-    }
+    if (!engine.current || mode !== 'shelf' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    const next: Record<string, number> = {
+      ArrowLeft: Math.max(0, active - 1),
+      ArrowRight: Math.min(specimens.length - 1, active + 1),
+      Home: 0,
+      End: specimens.length - 1,
+    };
+    if (e.key in next) choose(next[e.key]);
+    else if (e.key === 'Enter' || e.key === ' ') engine.current.open();
+    else return;
     e.preventDefault();
   }
+  const animated = enhanced && !failed;
   return (
-    <section id="specimens">
-      <div
-        ref={stage}
-        className="archive-stage"
-        data-mode={mode}
-        data-front={item.slug}
-        onKeyDown={key}
-      >
-        <canvas
-          className="archive-canvas"
-          ref={canvas}
-          tabIndex={0}
-          aria-label={ui.work + ' \u00b7 ' + item.title}
-        />
-        <div
-          className={'shelf-ui ' + (mode === 'shelf' ? '' : 'is-hidden')}
-          inert={mode !== 'shelf'}
-        >
-          <div className="archive-bar">
+    <section id="specimens" data-shelf={animated ? 'live' : 'still'}>
+      <div className="work-runway" ref={runway}>
+        <div className="work-stick" ref={sticky}>
+          <div className="work-heading">
             <h2>{ui.work}</h2>
+            <p>{ui.shelfIntro}</p>
+          </div>
+          <nav className="work-index" aria-label={ui.work}>
+            {specimens.map((s, i) => (
+              <Link
+                key={s.slug}
+                to={'/work/' + s.slug}
+                state={{ plate: s.slug }}
+                aria-current={animated && active === i ? 'true' : undefined}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === 'mouse' && animated) choose(i);
+                }}
+                onFocus={() => {
+                  if (animated) choose(i);
+                }}
+                onClick={(e) => open(e, i, true)}
+              >
+                <img
+                  src={poster(s)}
+                  width="64"
+                  height="64"
+                  alt=""
+                  loading="lazy"
+                />
+                <span>
+                  <small>{ui.indexNumber(i, s.evidence[0][1])}</small>
+                  <strong>{s.title}</strong>
+                </span>
+              </Link>
+            ))}
+          </nav>
+          <div
+            className="archive-stage"
+            data-mode={mode}
+            data-front={item.slug}
+          >
+            <SpecimenSheet
+              item={item}
+              index={active}
+              dir={dir}
+              stamp
+              onOpen={(e) => open(e, active)}
+            />
+            <Link
+              className="archive-control"
+              to={'/work/' + item.slug}
+              state={{plate:item.slug}}
+              onClick={e => {
+                if (!engine.current || !ordinary(e)) return;
+                e.preventDefault();
+                if (e.detail===0) engine.current.open();
+              }}
+              aria-label={ui.work + ' · ' + item.title}
+              tabIndex={animated ? 0 : -1}
+              onKeyDown={key}
+            >
+              {animated && (
+                <canvas
+                  className="archive-canvas"
+                  ref={canvas}
+                  aria-hidden="true"
+                />
+              )}
+            </Link>
             <div className="pager">
               <button
                 aria-label={ui.prev}
-                onClick={() => engine.current?.step(-1)}
+                disabled={active === 0}
+                onClick={() => choose(active - 1)}
               >
-                {'\u2190'}
+                ←
               </button>
               <button
                 aria-label={ui.next}
-                onClick={() => engine.current?.step(1)}
+                disabled={active === specimens.length - 1}
+                onClick={() => choose(active + 1)}
               >
-                {'\u2192'}
+                →
               </button>
             </div>
-          </div>
-          <div className="archive-caption">
-            <div className="caption-copy">
-              {item.kind && <small className="eyebrow">{ui[item.kind]}</small>}
-              <h3>
-                <Link
-                  to={'/work/' + item.slug}
-                  onClick={(e) => {
-                    if (ordinary(e) && engine.current) {
-                      e.preventDefault();
-                      engine.current.open();
-                    }
-                  }}
-                >
-                  <RollText text={item.title} dir={dir} />
-                </Link>
-              </h3>
-              <p>
-                <RollText text={item.question} dir={dir} />
-              </p>
-            </div>
-            {item.repo && (
-              <a
-                className="archive-repo"
-                href={item.repo}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={ui.github + ' \u00b7 ' + item.title}
-              >
-                {ui.github} <ExternalLink size={14} />
-              </a>
+            {animated && (
+              <ArchiveCursor
+                canvas={canvas}
+                kind={hover.kind}
+                label={specimens[hover.i]?.title ?? ''}
+              />
             )}
           </div>
         </div>
-        <div className="dock" data-dock="shelf" aria-hidden="true" />
-        <ArchiveCursor
-          canvas={canvas}
-          kind={hover.kind}
-          label={specimens[hover.i]?.title ?? ''}
-        />
       </div>
-      <nav
-        className={
-          unavailable ? 'archive-links' : 'archive-links accessible-index'
-        }
-        aria-label={ui.work}
-      >
-        {specimens.map((s) => (
-          <Link key={s.slug} to={'/work/' + s.slug}>
-            {s.title}
-          </Link>
+      <div className="work-plates">
+        {specimens.map((s, i) => (
+          <article id={'plate-' + s.slug} key={s.slug}>
+            <Link
+              className="plate-cover"
+              to={'/work/' + s.slug}
+              state={{ plate: s.slug }}
+              aria-label={s.title}
+            >
+              <img
+                src={poster(s)}
+                alt=""
+                width="1024"
+                height="1024"
+                loading="lazy"
+              />
+            </Link>
+            <SpecimenSheet item={s} index={i} />
+          </article>
         ))}
-      </nav>
+      </div>
       <div className="also">
         <h3>{ui.also}</h3>
         {also.map((a) => (
