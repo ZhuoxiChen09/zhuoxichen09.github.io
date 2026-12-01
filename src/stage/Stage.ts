@@ -1,4 +1,5 @@
 import { arrival } from '../content';
+import { letterPlayback } from './letter';
 import { makePrint } from './print';
 import { still } from './sources';
 import { measurePins } from './anchors';
@@ -39,10 +40,17 @@ export function mountStage(root: HTMLElement) {
     roleChange = -1000,
     roleYaw = 0;
   let lastDock: Pose | undefined;
+  const letter = root.querySelector<HTMLElement>('#contact')!;
+  const ending = letterPlayback(letter);
+  let part = 0,
+    partVelocity = 0;
 
   function draw(time: number) {
     frame = 0;
-    if (!print || document.hidden || !root.getClientRects().length) return;
+    if (!print || document.hidden || !root.getClientRects().length) {
+      ending.pause();
+      return;
+    }
     const dt = Math.min(0.05, (time - last) / 1000);
     last = time;
     const idle = time - lastMove > 3400;
@@ -56,6 +64,21 @@ export function mountStage(root: HTMLElement) {
     velocity = (velocity - 4.6 * spring * dt) * decay;
     wake *= Math.pow(0.5, dt / 0.55);
     const bounds = sections.map((s) => s.getBoundingClientRect());
+    const letterBeat = beat(
+      innerHeight * 0.9 - bounds[5].top,
+      0,
+      innerHeight * 0.85
+    );
+    // Integrate the 60/18/0.6 wordmark spring in bounded substeps.
+    for (let remaining = dt; remaining > 0; ) {
+      const step = Math.min(remaining, 1 / 120);
+      partVelocity +=
+        ((60 * (letterBeat - part) - 18 * partVelocity) / 0.6) * step;
+      part += partVelocity * step;
+      remaining -= step;
+    }
+    letter.style.setProperty('--part', String(part));
+    print.setSource(ending.source(letterBeat > 0.65));
     const openingRect = opening.getBoundingClientRect();
     const p = progress(openingRect);
     const seam = beat(p, 0.7, 1);
@@ -120,9 +143,12 @@ export function mountStage(root: HTMLElement) {
     const coarsen = inLedger
       ? Math.max(0, 1 - (time - roleChange) / 250) * 0.4
       : 0;
-    const cell = Math.min(3.6, Math.max(1.1,pose.w/36)) * (1 + 3*dissolve + coarsen);
-    const seal = beat(innerHeight*.8-bounds[4].top,0,innerHeight*.6)*(1-asideWeight)
-      * (1-beat(innerHeight*.8-bounds[5].top,0,innerHeight*.6));
+    const cell =
+      Math.min(3.6, Math.max(1.1, pose.w / 36)) * (1 + 3 * dissolve + coarsen);
+    const seal =
+      beat(innerHeight * 0.8 - bounds[4].top, 0, innerHeight * 0.6) *
+      (1 - asideWeight) *
+      (1 - beat(innerHeight * 0.8 - bounds[5].top, 0, innerHeight * 0.6));
     print.draw(pose, turn + roleYaw, pointer, wake, dissolve, cell, seal);
     const degrees = Math.round(yaw * 35);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
@@ -135,6 +161,7 @@ export function mountStage(root: HTMLElement) {
   }
   function stop() {
     generation++;
+    ending.source(false);
     cancelFrame(frame);
     frame = 0;
     root.dataset.stage = 'still';
@@ -194,7 +221,14 @@ export function mountStage(root: HTMLElement) {
   );
   canvas.addEventListener('webglcontextrestored', configure, opts);
   motion.addEventListener('change', configure, opts);
-  document.addEventListener('visibilitychange', schedule, opts);
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.hidden) ending.pause();
+      else schedule();
+    },
+    opts
+  );
   const resize = new ResizeObserver(schedule);
   resize.observe(root);
   void configure();

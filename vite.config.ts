@@ -6,7 +6,14 @@ import { resolve } from 'node:path';
 import { metadata, origin, specimens } from './src/content';
 const media = new Map<string, string>();
 const staged = new Map<string, string>();
-for (const basename of ['arrive', 'cross', ...specimens.map((item) => item.media)]) {
+for (const basename of [
+  'arrive',
+  'cross',
+  'contact',
+  'contact-last',
+  'contact-cut',
+  ...specimens.map((item) => item.media),
+]) {
   for (const extension of ['webp', 'mp4']) {
     const name = basename + '.' + extension;
     const url = '/media/' + name;
