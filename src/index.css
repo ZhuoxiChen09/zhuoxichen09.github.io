@@ -76,7 +76,7 @@
   color: var(--color-paper);
 }
 .method-tools button:disabled {
-  opacity: 0.45;
+  opacity: 0.8;
   cursor: default;
 }
 .method-stack .task-layers {
@@ -433,7 +433,7 @@ h3 {
   height: 42px;
 }
 .pager button:disabled {
-  opacity: 0.4;
+  opacity: 0.8;
   cursor: default;
 }
 .sleeve {
@@ -951,7 +951,7 @@ h3 {
 }
 .wordmark small {
   color: inherit;
-  opacity: 0.72;
+  opacity: 0.84;
 }
 .wide-nav.rounded-full {
   border-radius: 9999px;
@@ -964,7 +964,7 @@ h3 {
   backdrop-filter: blur(10px);
 }
 .wide-nav span {
-  opacity: 0.48;
+  opacity: 0.8;
 }
 .wide-nav a {
   position: relative;
