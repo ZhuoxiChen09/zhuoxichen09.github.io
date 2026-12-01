@@ -1,8 +1,8 @@
 name: Deploy site to GitHub Pages
 
+# Manual only. The site is not public until the owner launches it.
+# Phase H adds a choice between the holding page and the full site.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
