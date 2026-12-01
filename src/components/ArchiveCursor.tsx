@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { ui } from '../content';
 import type { Hover } from '../engine/Archive';
 export default function ArchiveCursor({
   canvas,
@@ -38,7 +39,7 @@ export default function ArchiveCursor({
       className="archive-cursor"
       data-kind={kind}
     >
-      {kind === 'open' ? 'Open' : kind === 'pick' ? label : ''}
+      {kind === 'open' ? ui.open : kind === 'pick' ? label : ''}
     </span>
   );
 }

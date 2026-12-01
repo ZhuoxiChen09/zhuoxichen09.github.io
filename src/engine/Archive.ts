@@ -6,6 +6,7 @@ import { drawCover } from '../lib/covers';
 export type Mode = 'shelf' | 'opening' | 'detail' | 'closing';
 export type Hover = 'none' | 'open' | 'pick';
 export interface Events {
+  choose: (i: number) => void;
   index: (i: number, dir: number) => void;
   hover: (kind: Hover, i: number) => void;
   mode: (mode: Mode, i: number) => void;
@@ -40,7 +41,14 @@ export class Archive {
     [];
   private geometry = new THREE.BoxGeometry(S, S, T);
   private maps: THREE.Texture[] = [];
-  private videos: HTMLVideoElement[] = [];
+  private videos: {
+    index: number;
+    video: HTMLVideoElement;
+    face: THREE.MeshStandardMaterial;
+    poster: THREE.Texture;
+    texture: THREE.VideoTexture;
+  }[] = [];
+  private pendingOpen: number | null = null;
   private ray = new THREE.Raycaster();
   private resizeObserver: ResizeObserver;
   private observer: IntersectionObserver;
@@ -55,8 +63,7 @@ export class Archive {
   private active: number;
   private down: { x: number; target: number; moved: boolean } | null = null;
   private hover = -1;
-  private wheelAcc = 0;
-  private wheelLock = 0;
+
   private visible = true;
   private disposed = false;
   mode: Mode = 'shelf';
@@ -119,7 +126,10 @@ export class Archive {
       const base = '/media/' + item.media;
       if (__MEDIA__.includes(base + '.webp')) {
         const tex = new THREE.TextureLoader().load(base + '.webp', () => {
-          if (!this.disposed && face.map === front) face.map = tex;
+          if (this.disposed) return;
+          const clip = this.videos.find((c) => c.index === i);
+          if (clip) clip.poster = tex;
+          if (face.map === front) face.map = tex;
         });
         tex.colorSpace = THREE.SRGBColorSpace;
         this.maps.push(tex);
@@ -133,15 +143,23 @@ export class Archive {
         video.src = base + '.mp4';
         const map = new THREE.VideoTexture(video);
         map.colorSpace = THREE.SRGBColorSpace;
+        const clip = {
+          index: i,
+          video,
+          face,
+          poster: front as THREE.Texture,
+          texture: map,
+        };
+        this.videos.push(clip);
         video.addEventListener(
           'playing',
           () => {
-            face.map = map;
+            if (i === mod(this.shown) && this.visible && !document.hidden)
+              face.map = map;
           },
           { signal: this.abort.signal }
         );
         this.maps.push(map);
-        this.videos.push(video);
       }
     }
     this.resizeObserver = new ResizeObserver(this.resize);
@@ -163,7 +181,7 @@ export class Archive {
       opts
     );
     canvas.addEventListener('pointerleave', () => this.setHover(-1), opts);
-    canvas.addEventListener('wheel', this.onWheel, { ...opts, passive: false });
+
     this.reduce.addEventListener('change', this.sync, opts);
     document.addEventListener('visibilitychange', this.sync, opts);
     this.resize();
@@ -200,7 +218,14 @@ export class Archive {
   step(n: number) {
     if (this.mode === 'shelf') this.target = Math.round(this.target) + n;
   }
+  openAt(i: number) {
+    this.select(i);
+    if (mod(this.shown) === i) this.open();
+    else this.pendingOpen = i;
+  }
   select(i: number) {
+    if (this.mode !== 'shelf') return;
+    if (this.pendingOpen !== i) this.pendingOpen = null;
     let d = mod(i - mod(Math.round(this.target)));
     if (d > N / 2) d -= N;
     this.step(d);
@@ -212,6 +237,7 @@ export class Archive {
   }
   open() {
     if (this.mode !== 'shelf') return;
+    this.pendingOpen = null;
     this.active = this.c = this.target = this.shown;
     this.setHover(-1);
     this.enter(this.reduce.matches ? 'detail' : 'opening');
@@ -229,9 +255,18 @@ export class Archive {
       !document.hidden &&
       (this.visible || this.mode === 'closing' || this.mode === 'opening') &&
       this.mode !== 'detail';
-    for (const video of this.videos) {
-      if (running && !this.reduce.matches) void video.play().catch(() => {});
-      else video.pause();
+    for (const clip of this.videos) {
+      if (
+        running &&
+        this.visible &&
+        clip.index === mod(this.shown) &&
+        !this.reduce.matches
+      ) {
+        void clip.video.play().catch(() => {});
+      } else {
+        clip.video.pause();
+        clip.face.map = clip.poster;
+      }
     }
     if (running && !this.raf) {
       this.last = performance.now();
@@ -265,8 +300,12 @@ export class Archive {
     );
   }
   private onDown = (e: PointerEvent) => {
-    if (this.mode !== 'shelf' || e.button !== 0) return;
-    this.down = { x: e.clientX, target: this.target, moved: false };
+    if (this.mode !== 'shelf' || e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    this.down = {
+      x: e.clientX,
+      target: mod(Math.round(this.target)),
+      moved: false,
+    };
     if (e.isTrusted) this.canvas.setPointerCapture(e.pointerId);
   };
   private onMove = (e: PointerEvent) => {
@@ -275,9 +314,10 @@ export class Archive {
       const dx = e.clientX - this.down.x;
       if (Math.abs(dx) > 5) this.down.moved = true;
       if (this.down.moved) {
-        this.target =
-          this.down.target -
-          dx / Math.max(38, this.canvas.clientHeight * 0.084);
+        const i = Math.round(
+          this.down.target - dx / Math.max(38, this.canvas.clientHeight * 0.084)
+        );
+        this.events.choose(Math.max(0, Math.min(N - 1, i)));
         this.setHover(-1);
         return;
       }
@@ -294,18 +334,7 @@ export class Archive {
     }
     const i = this.pick(e);
     if (i === mod(this.shown)) this.open();
-    else if (i >= 0) this.select(i);
-  };
-  private onWheel = (e: WheelEvent) => {
-    if (this.mode !== 'shelf' || e.ctrlKey) return;
-    e.preventDefault();
-    this.wheelAcc +=
-      Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-    if (performance.now() > this.wheelLock && Math.abs(this.wheelAcc) > 28) {
-      this.step(Math.sign(this.wheelAcc));
-      this.wheelAcc = 0;
-      this.wheelLock = performance.now() + 190;
-    }
+    else if (i >= 0) this.events.choose(i);
   };
   private frame = (now: number) => {
     this.raf = nextFrame(this.frame);
@@ -318,6 +347,8 @@ export class Archive {
       const dir = Math.sign(next - this.shown);
       this.shown = next;
       this.events.index(mod(next), dir);
+      if (this.pendingOpen === mod(next)) this.open();
+      this.sync();
       this.setHover(-1);
     }
     const t = (now - this.began) / 1000;
@@ -361,7 +392,12 @@ export class Archive {
       arc: number[] = [];
     for (let i = 0; i < N; i++) {
       const e = smooth(clamp01(Math.abs(b + i - z - this.c)));
-      turns[i] = (e * Math.PI) / 2;
+      turns[i] =
+        e *
+        Math.min(
+          Math.PI / 2,
+          0.96 + Math.max(0, Math.abs(b + i - z - this.c) - 1) * 0.61
+        );
       front[i] = 1 - e;
       widths[i] = S * Math.cos(turns[i]) + T * Math.sin(turns[i]);
     }
@@ -422,7 +458,7 @@ export class Archive {
     for (const m of new Set(this.boxes.flatMap((box) => box.material)))
       m.dispose();
     for (const map of this.maps) map.dispose();
-    for (const v of this.videos) {
+    for (const { video: v } of this.videos) {
       v.pause();
       v.removeAttribute('src');
       v.load();
