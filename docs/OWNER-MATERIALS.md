@@ -4,13 +4,13 @@ Everything here goes into **`materials/`**, which is gitignored, so it stays on 
 
 ## Your steps, in short (updated 1 Dec 2026)
 
-**Answer two questions** (tell Claude or Codex in chat):
-- [ ] Email: show it on the site, or remove it?
+**Open decisions** (tell Claude or Codex in chat):
+- [ ] D1: choose the source still for Kling (see §0).
 - [ ] D4: do you want the optional walking clip? Yes or no.
 
 **Once per computer:** when Codex, Cursor or Claude Code first asks you to log in to Scrolltide, approve it in the browser. Do this once per tool.
 
-**Once, after phase H is pushed:** open GitHub → Actions → "Deploy site to GitHub Pages" → Run workflow → target **holding**. Never pick **site** until you want to launch.
+**Deployment:** the holding page is live. Only the owner chooses **site** to launch the full portfolio.
 
 **P8: six cover loops** (no approval needed; these are not your face)
 1. On your PC, in the repo folder, run `git pull`, then `npm ci`, then `node scripts/export-covers.mjs`. It makes six start pictures in `materials/stills/`.
@@ -37,8 +37,10 @@ P8 and P9 must run in Codex on your own PC. Your media never goes into git, so a
 ## 0. Decisions (reply in chat or edit `docs/PRD-v3.md` §11)
 
 - [ ] **D1 — source still for Kling:** **photo-real** (recommended: a clean photo of you, which the site prints as dots) or **cartoon**.
+- [x] **D2 — scan on hold.** The owner paused P7 on 1 Dec 2026. Experience uses the still unless Kling clip D arrives.
+- [x] **D3 — archive.** Keep the Sable shelf and dive with the index row, data sheet and scroll runway.
 - [ ] **D4 — optional beat:** a walk clip between Selected work and Experience (adds about 5 MB). Yes or no.
-- [ ] **Email on the site?** If yes, create `materials/inbox/contact-email.txt` containing just the address.
+- [x] **Email.** The owner chose to remove the address on 1 Dec 2026.
 
 ## 1. Phone 3D head scan → `materials/scan/` (unlocks P7, the Heliotrope bust) — ON HOLD
 
