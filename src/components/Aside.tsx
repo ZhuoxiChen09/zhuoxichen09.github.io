@@ -1,6 +1,8 @@
 import { aside, ui } from '../content';
-import RoomDeck from './RoomDeck';
+import { lazy, Suspense } from 'react';
+import EmptyRoom from './EmptyRoom';
 import { FilmStill } from './HeroSlot';
+const RoomDeck = lazy(() => import('./RoomDeck'));
 
 export default function Aside() {
   return (
@@ -16,7 +18,9 @@ export default function Aside() {
         {aside.rooms.map((room) => (
           <article key={room.id} id={room.id}>
             <h3>{room.title}</h3>
-            <RoomDeck room={room} />
+            {room.items?.length
+              ? <Suspense fallback={null}><RoomDeck room={room} /></Suspense>
+              : <EmptyRoom room={room} />}
           </article>
         ))}
       </div>

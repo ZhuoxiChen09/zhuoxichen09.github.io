@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { glyph, specimens, ui } from '../content';
 import { ordinary, useArchive } from '../lib/archive';
 import NotFound from './NotFound';
 import { Cover, mediaFor } from './Specimens';
-import SignalReadout from './SignalReadout';
 import HelixMark from './HelixMark';
 import MethodStack from './MethodStack';
 import RegionPlate from './RegionPlate';
+const SignalReadout = lazy(() => import('./SignalReadout'));
 export default function CasePage() {
   const { slug } = useParams(),
     { close } = useArchive();
@@ -63,7 +63,7 @@ export default function CasePage() {
           <span>{item.title}</span>
         </h1>
         <p className="rise">{item.question}</p>
-        {slug === 'signalor-diagnostics' && <SignalReadout />}
+        {slug === 'signalor-diagnostics' && <Suspense fallback={null}><SignalReadout /></Suspense>}
         <ul className="stack rise">
           {item.stack.map((s) => (
             <li key={s}>{s}</li>

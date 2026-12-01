@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { nav, person, socials, ui } from '../content';
 export default function Header() {
   const [open, setOpen] = useState(false);
@@ -14,7 +13,6 @@ export default function Header() {
   const toggle = useRef<HTMLButtonElement>(null);
   const bar = useRef<HTMLElement>(null);
   const location = useLocation();
-  const reduce = useReducedMotion();
   useEffect(() => setOpen(false), [location.key]);
   useEffect(() => {
     if (!open) return;
@@ -74,26 +72,19 @@ export default function Header() {
         >
           Menu
         </button>
-        <AnimatePresence>
-          {open && (
-            <motion.nav
-              className="mobile-nav"
-              id="mobile-nav"
-              aria-label={ui.mainNav}
-              initial={reduce ? false : { opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: reduce ? 0 : -20 }}
-              transition={{ duration: reduce ? 0 : 0.25 }}
-            >
-              {links}
-              {socials.map((s) => (
-                <a key={s.href} href={s.href}>
-                  {s.label}
-                </a>
-              ))}
-            </motion.nav>
-          )}
-        </AnimatePresence>
+        <nav
+          className="mobile-nav"
+          id="mobile-nav"
+          aria-label={ui.mainNav}
+          inert={!open}
+        >
+          {links}
+          {socials.map((s) => (
+            <a key={s.href} href={s.href}>
+              {s.label}
+            </a>
+          ))}
+        </nav>
       </div>
     </header>
   );
