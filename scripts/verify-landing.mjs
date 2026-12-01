@@ -145,6 +145,40 @@ async function shelfTitles(browser) {
   await page.close();
 }
 
+async function limeBudget(browser, width, height) {
+  const page = await browser.newPage({viewport:{width,height}, reducedMotion:'no-preference'});
+  await page.goto(base, {waitUntil:'networkidle'});
+  const end = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  let maximum = 0;
+  for (let step = 0; step < end + height; step += height) {
+    const y = Math.min(step, end);
+    await page.evaluate(y => scrollTo(0,y), y);
+    await page.waitForTimeout(120);
+    const matches = await page.evaluate(() => {
+      const lime = 'rgb(215, 242, 100)';
+      const found = [];
+      for (const el of document.querySelectorAll('body *')) {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height || r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight ||
+          !el.checkVisibility({opacityProperty:true, visibilityProperty:true})) continue;
+        const css = getComputedStyle(el);
+        const properties = ['color','backgroundColor','borderTopColor','borderRightColor','borderBottomColor','borderLeftColor','outlineColor'];
+        if (el instanceof SVGElement) properties.push('stroke','fill');
+        if (!properties.some(key => css[key] === lime)) continue;
+        const parent = el.closest('section[id], header');
+        const name = (parent?.id ? '#' + parent.id + ' ' : '') + el.localName +
+          (el.id ? '#' + el.id : '') + [...el.classList].map(c => '.' + c).join('');
+        found.push(name);
+      }
+      return found;
+    });
+    maximum = Math.max(maximum, matches.length);
+    if (matches.length > 4) check(false, width + 'px lime at y=' + y + ': ' + matches.length + ' [' + matches.join(', ') + ']');
+  }
+  check(maximum <= 4, width + 'px: maximum lime elements ' + maximum + ' (budget 4)');
+  await page.close();
+}
+
 async function overflow(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height } });
   await page.goto(base + '/', { waitUntil: 'networkidle' });
@@ -235,6 +269,8 @@ try {
   for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) await overflow(browser, w, h);
   await arrivalGap(browser);
   await shelfTitles(browser);
+  await limeBudget(browser, 1440, 900);
+  await limeBudget(browser, 390, 844);
   await hoverHoldsScroll(browser);
   await roundTrip(browser, 'no-preference');
   await roundTrip(browser, 'reduce');
