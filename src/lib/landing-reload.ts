@@ -117,14 +117,18 @@ export function restoreLandingShell(mode: 'prerender' | 'seed' | 'mount') {
   }
 }
 
-export let initialLanding =
-  typeof window === 'undefined' ? undefined : restoreLandingShell('seed');
+let firstLandingMount = typeof window !== 'undefined' && location.pathname === '/';
+export let initialLanding = firstLandingMount && document.querySelector('.film')
+  ? restoreLandingShell('seed')
+  : undefined;
 
 // React replaces the prerendered DOM. Revalidate against its new elements
 // before applying the seed, and consume it only on the first client mount.
 export let pendingLanding = initialLanding;
 export function consumeLandingPosition() {
-  if (!pendingLanding) return;
+  // In a client-only load the first opportunity to validate the DOM is here.
+  if (!firstLandingMount) return;
+  firstLandingMount = false;
   pendingLanding = undefined;
   initialLanding = restoreLandingShell('mount');
   return initialLanding;
