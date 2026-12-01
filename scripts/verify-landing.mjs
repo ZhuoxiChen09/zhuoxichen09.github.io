@@ -138,6 +138,23 @@ async function shelfTitles(browser) {
   });
   const title = (await stage.locator('h3').textContent()).replaceAll('\u00a0', ' ').trim();
   check(title === last.title, 'settled shelf title matches ' + last.slug + ': ' + title);
+  await stage.locator('.sheet-links a').first().focus();
+  await page.keyboard.press('Shift+Tab');
+  const ring = await stage.locator('h3 a').evaluate(link => {
+    const css = getComputedStyle(link);
+    const extent = parseFloat(css.outlineOffset) + parseFloat(css.outlineWidth);
+    const box = link.getBoundingClientRect();
+    if (!link.matches(':focus-visible') || css.outlineStyle === 'none' || extent <= 0) return false;
+    for (let parent = link.parentElement; parent; parent = parent.parentElement) {
+      const style = getComputedStyle(parent);
+      const r = parent.getBoundingClientRect();
+      const margin = parseFloat(style.overflowClipMargin) || 0;
+      if (style.overflowX !== 'visible' && (box.left - extent < r.left - margin || box.right + extent > r.right + margin)) return false;
+      if (style.overflowY !== 'visible' && (box.top - extent < r.top - margin || box.bottom + extent > r.bottom + margin)) return false;
+    }
+    return box.left >= extent && box.top >= extent && box.right + extent <= innerWidth && box.bottom + extent <= innerHeight;
+  });
+  check(ring, 'shelf title: keyboard focus outline fits its visible area');
   await page.emulateMedia({reducedMotion:'reduce'});
   const plate = page.locator('#plate-' + last.slug + ' h3');
   check(await plate.innerText() === last.title && await plate.evaluate(el => !el.getAnimations({subtree:true}).length),

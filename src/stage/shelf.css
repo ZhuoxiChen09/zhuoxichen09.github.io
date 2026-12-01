@@ -120,10 +120,13 @@
 }
 .specimen-sheet .roll {
   white-space: normal;
-}
-.specimen-sheet h3:has(.roll) {
   overflow: clip;
-  overflow-clip-margin: 3px;
+  /* Allow the incoming letters their 45% travel inside the roll mask. */
+  overflow-clip-margin: 0.5em;
+}
+.archive-stage .specimen-sheet h3 a {
+  display: inline-block;
+  max-width: 100%;
 }
 .sheet-question {
   font-size: clamp(14px, 1.18vw, 18px);
