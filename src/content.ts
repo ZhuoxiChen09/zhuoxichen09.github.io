@@ -18,7 +18,7 @@ export const person = {
     'For roles: ML engineering, data engineering, applied backend. For programs: ML, computational neuroscience-adjacent, music information retrieval, research software.',
   linkedin: 'https://www.linkedin.com/in/zhuoxi-chen09/',
   github: 'https://github.com/ZhuoxiChen09',
-  email: 'chenzhuoxi458@gmail.com',
+  email: '',
 };
 export const glyph = { back: '←', forward: '→', outbound: '↗', download: '↓' } as const;
 export const holding = {

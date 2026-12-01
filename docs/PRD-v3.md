@@ -357,7 +357,7 @@ The draft implements this as `.still`.
 - **D2 — scan on hold.** The owner paused P7 on 1 Dec 2026. The Experience figure stays the still unless Kling clip D arrives. Kling clip A remains optional for the Arrive paint-back.
 - **D3 — archive: decided.** Keep the Sable shelf and dive, and add the index row, data sheet and scroll runway (§3.4).
 - **D4 — optional beat:** walk clip C between Specimens and Experience (adds about 4 – 6 MB).
-- **Email:** supply `person.email` via `materials/inbox/contact-email.txt`, or leave it off.
+- **Email:** the owner chose to leave it off the site on 1 Dec 2026.
 
 ## 12. Open items
 
