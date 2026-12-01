@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-holding/
 .astro/
 *.log
 .DS_Store

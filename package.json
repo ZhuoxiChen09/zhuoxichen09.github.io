@@ -11,6 +11,7 @@
     "lint": "tsc --noEmit",
     "build": "npm run check && npm run lint && node scripts/build.mjs",
     "preview": "vite preview",
+    "build:holding": "node scripts/build-holding.mjs",
     "check": "node scripts/template-check.mjs",
     "verify": "node scripts/verify.mjs",
     "prepare": "node scripts/prepare.mjs"
