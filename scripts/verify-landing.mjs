@@ -460,6 +460,8 @@ async function roundTrip(browser, reducedMotion) {
   await page.waitForURL((u) => !/\/work\//.test(u.toString()), { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(2000);
   const back = await page.getAttribute('.archive-stage', 'data-front');
+  check(await page.locator('.archive-control').evaluate(el => el === document.activeElement),
+    label + ': Escape returned keyboard focus to the shelf');
   const returnedY = await page.evaluate(() => scrollY);
   check(Math.abs(returnedY-runwayY) <= 2, label + ': restored runway scroll (' + runwayY + ' → ' + returnedY + ')');
   check(opened === '/work/' + front && back === front, `${label}: opened ${opened}, returned to ${back}`);

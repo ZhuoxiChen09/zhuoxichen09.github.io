@@ -43,13 +43,8 @@ export default function App() {
       closing.current = false;
       navigate('/#specimens', {
         replace: true,
-        state: { runwayY: runwayY.current },
+        state: { runwayY: runwayY.current, focusShelf: true },
       });
-      requestAnimationFrame(() =>
-        document
-          .querySelector<HTMLCanvasElement>('.archive-control')
-          ?.focus({ preventScroll: true })
-      );
     }
   }
   function close() {
@@ -93,7 +88,7 @@ export default function App() {
       ?.setAttribute('href', origin + path);
     if (prev.current !== location.key)
       document
-        .querySelector<HTMLElement>('#main')
+        .querySelector<HTMLElement>(home && location.state?.focusShelf ? '.archive-control' : '#main')
         ?.focus({ preventScroll: true });
     prev.current = location.key;
     if (!home && location.state?.plate)
