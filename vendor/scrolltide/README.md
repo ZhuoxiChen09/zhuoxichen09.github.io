@@ -1,46 +1,37 @@
-# Scrolltide drop-off (local only)
+﻿# Scrolltide setup
 
-This directory is **gitignored** except this README. Paid prompts and template source must not be published to GitHub.
+## Connect a local tool
 
-## Before the first build
+Open this repository in the tool and sign in to Scrolltide with the account that owns the library.
 
-1. Log into [scrolltide.co/templates](https://www.scrolltide.co/templates).
-2. Open each template, **copy the full prompt** from the site (it is clipboard text, not a `.txt` download).
-3. Paste into the matching `*.prompt.txt` file in this folder (replace the whole file; delete the `UNFILLED` line).
-4. Unzipped source already lives in the matching subfolders below.
+- **Claude Code** reads the project connection from `.mcp.json`. Accept the project server when prompted, then use `/mcp` to authenticate Scrolltide.
+- **Cursor** reads `.cursor/mcp.json`. Open MCP settings, select Scrolltide and connect.
+- **Codex** users can register the HTTP server for their account with the commands below. Current Codex also supports trusted project configuration in `.codex/config.toml`. Scrolltide’s Codex tab shows an alternative using the `mcp-remote` bridge.
 
-## Layout (this repo)
+```powershell
+codex mcp add scrolltide --url https://www.scrolltide.co/api/mcp
+codex mcp login scrolltide
+```
 
-**Primary (PRD):**
+Approve the tool in the browser. Call `my_plan` from the tool to check the connection. Cloud sessions use their own Scrolltide connector instead.
 
-| Prompt paste target | Source folder |
-|---------------------|---------------|
-| `heliotrope.prompt.txt` | `heliotrope/` |
-| `verge.prompt.txt` | `verge/` |
-| `sable.prompt.txt` | `sable/` |
+## Download the project references
 
-**Optional spares (local only; not the PRD default stack):**
+From the repository root, run:
 
-| Prompt paste target | Source folder |
-|---------------------|---------------|
-| `either.prompt.txt` | `either/` |
-| `valente.prompt.txt` | `valente/` |
+```powershell
+npm ci
+npm run scrolltide:sync
+```
 
-**Later mechanisms** (empty slots; not part of the current build). Each file starts with `UNFILLED`. Paste the full prompt over the whole file before any agent uses it. These attach to one existing section. They are not second heroes.
+The sync command has its own login. On the first run, approve **Scrolltide local sync** in the browser and let it return to the loopback callback. It saves the credentials under your home directory at `~/.scrolltide-sync/tokens.json`, with owner-only access.
 
-| Prompt paste target | Source folder | Attaches to |
-|---------------------|---------------|-------------|
-| `cortex.prompt.txt` | `cortex/` | Signalor experience row, or `/work/signalor-diagnostics` |
-| `helix.prompt.txt` | `helix/` | ImageJ and Allen method sections |
-| `camera.prompt.txt` | `camera/` | One case Method section |
-| `fabrica.prompt.txt` | `fabrica/` | Pin / isolate / section on `/work/th-intensity` only |
+The command prints account usage and fetches the missing files listed in [manifest.json](manifest.json). Each item gets a `<slug>.prompt.md` file here. Shader items also get a `<slug>.component.tsx` file. Run the command again to resume. To replace existing copies, run `npm run scrolltide:sync -- --force`.
 
-PRD fallbacks if Heliotrope is locked on your plan: **Cortex** + **Helix**, using the same two files above.
+The Yearly plan allows 40 distinct items per rolling 24 hours. Reopening an item is free. At the limit, sync lists the remaining slugs so you can resume when slots become available.
 
-## Rules
+## Licence
 
-- Paste prompts **untrimmed** (~12k characters each is normal).
-- Prefer official **source** in the template folders over regenerating from the prompt when both exist.
-- Do not commit Scrolltide marketing preview MP4s here.
+Use these references for personal or client sites. Keep paid prompts and template source local. The licence forbids redistribution in whole, in part, or modified. Read the reference, then write the project’s own implementation. Only this README and the names-only manifest belong in Git.
 
-More context: [`docs/PRD.md`](../../docs/PRD.md) §0 and §13. Other owner files: [`materials/`](../../materials/README.md).
+[Scrolltide setup](https://www.scrolltide.co/mcp) · [Licence](https://www.scrolltide.co/terms)
