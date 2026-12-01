@@ -179,8 +179,8 @@ BUILD
        codex mcp login scrolltide
    Check each tool's current docs and the tabs on https://www.scrolltide.co/mcp, and correct these snippets if they changed. Say in the report which ones you verified.
 2. vendor/scrolltide/manifest.json, committed: the slugs we use and where, names only. Start with the PRD-v3 set plus P11:
-   heliotrope, ondine, katana, grana, cold-club, either, vesper, macaw, threshold, sable, clutch, scroll-index, quarto, team-roster, step-path, photo-stack, zoom-reveal, umbra, particle-text, marlin, ora.
-   For each: { "slug", "kind", "usedIn": "<phase or file>" }. Look up kind and confirm each slug exists with the MCP's search_library (search is free; it does not count against the limit). Drop or rename any slug that does not exist and say so.
+   heliotrope, ondine, katana, grana, cold-club, either, vesper, macaw, threshold, sable, clutch, scroll-index, team-roster, step-path, photo-stack, zoom-reveal, umbra, particle-text, marlin, ora.
+   Claude confirmed on 1 Dec 2026 that all 20 slugs exist (quarto was dropped: the PRD rejected it). For each: { "slug", "kind", "usedIn": "<phase or file>" }. Take kind from search_library (search is free; it does not count against the limit).
 3. .gitignore: keep vendor/scrolltide/** ignored; allow only README.md and manifest.json.
 4. scripts/scrolltide-sync.mjs + "scrolltide:sync" in package.json:
    - Uses @modelcontextprotocol/sdk (devDependency only; the owner approved this on 1 Dec 2026) with the streamable HTTP client and its OAuth support.
