@@ -81,6 +81,23 @@ async function frozen(browser, label, options) {
   await page.close();
 }
 
+async function arrivalGap(browser) {
+  for (const [width, height] of [[900,768], [1024,768], [1280,800], [1440,900]]) {
+    const page = await browser.newPage({ viewport: {width, height}, reducedMotion: 'no-preference' });
+    await page.goto(base);
+    await page.locator('.film[data-stage="on"]').waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const gap = await page.evaluate(() => {
+      const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+      const dock = rect('[data-dock="arrive"]');
+      return Math.min(dock.left - rect('.name-left .name-type').right,
+        rect('.name-right .name-type').left - dock.right);
+    });
+    check(gap >= 16, width + 'px: smallest name–figure gap ' + gap.toFixed(2) + 'px');
+    await page.close();
+  }
+}
+
 async function overflow(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height } });
   await page.goto(base + '/', { waitUntil: 'networkidle' });
@@ -169,6 +186,7 @@ try {
   await frozen(browser, 'phone 390', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await frozen(browser, 'desktop 1440', { viewport: { width: 1440, height: 900 } });
   for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) await overflow(browser, w, h);
+  await arrivalGap(browser);
   await hoverHoldsScroll(browser);
   await roundTrip(browser, 'no-preference');
   await roundTrip(browser, 'reduce');

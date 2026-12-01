@@ -26,12 +26,12 @@ main:not([data-archive-mode=shelf]) .print-stage { visibility:hidden; }
 .arrival .actions { margin-top:16px; }
 .figure-caption small { display:block; color:#cad1bd; margin-top:5px; }
 .heading-dial,.figure-caption [data-heading] { display:none; }
-.film[data-stage=on] .arrival { height:100svh; display:block; }
+.film[data-stage=on] .arrival { --figure-width:min(62svh,41vw); --name-offset:calc(var(--figure-width)/2 + clamp(18px,1.6vw,24px)); height:100svh; display:block; }
 .film[data-stage=on] .arrival > :not(h1) { position:absolute; }
 .film[data-stage=on] .arrival .definition { left:var(--gutter); top:calc(var(--bar) + 24px); }
-.film[data-stage=on] .arrival .dock { width:min(62svh,41vw); left:50%; bottom:7svh; transform:translateX(-50%); }
-.film[data-stage=on] .name-left { right:calc(50% + min(21svh,15vw)); top:31%; text-align:right; }
-.film[data-stage=on] .name-right { left:calc(50% + min(21svh,15vw)); top:31%; }
+.film[data-stage=on] .arrival .dock { width:var(--figure-width); left:50%; bottom:7svh; transform:translateX(-50%); }
+.film[data-stage=on] .name-left { right:calc(50% + var(--name-offset)); top:31%; text-align:right; }
+.film[data-stage=on] .name-right { left:calc(50% + var(--name-offset)); top:31%; }
 .film[data-stage=on] .arrival-lede { left:var(--gutter); bottom:6svh; max-width:min(32ch,25vw); }
 .film[data-stage=on] .figure-caption { right:var(--gutter); bottom:6svh; text-align:right; }
 .film[data-stage=on] .heading-dial { display:block; width:58px; height:58px; margin:10px 0 0 auto; position:relative; border:1px solid var(--color-hair); border-radius:50%; }
