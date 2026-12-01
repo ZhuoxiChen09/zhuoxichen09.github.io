@@ -81,6 +81,121 @@ async function frozen(browser, label, options) {
   await page.close();
 }
 
+async function arrivalGap(browser) {
+  for (const [width, height] of [[900,768], [1024,768], [1280,800], [1440,900]]) {
+    const page = await browser.newPage({ viewport: {width, height}, reducedMotion: 'no-preference' });
+    await page.goto(base);
+    await page.locator('.film[data-stage="on"]').waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const gap = await page.evaluate(() => {
+      const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+      const dock = rect('[data-dock="arrive"]');
+      return Math.min(dock.left - rect('.name-left .name-type').right,
+        rect('.name-right .name-type').left - dock.right);
+    });
+    check(gap >= 16, width + 'px: smallest name–figure gap ' + gap.toFixed(2) + 'px');
+    await page.close();
+  }
+}
+
+async function shelfTitles(browser) {
+  const page = await browser.newPage({ viewport: {width:1440, height:900}, reducedMotion:'no-preference' });
+  await page.goto(base);
+  await page.locator('.work-runway').evaluate(el => el.scrollIntoView());
+  await page.locator('#specimens[data-shelf="live"] .archive-canvas').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(900);
+  const steps = await page.evaluate(async (count) => {
+    const runway = document.querySelector('.work-runway');
+    const stick = document.querySelector('.work-stick');
+    const stage = document.querySelector('.archive-stage');
+    const h3 = stage.querySelector('h3');
+    const top = scrollY + runway.getBoundingClientRect().top - parseFloat(getComputedStyle(stick).top);
+    const travel = runway.offsetHeight - stick.offsetHeight;
+    const results = [];
+    for (let i = 0; i < count; i++) {
+      scrollTo(0, top + i * travel / (count - 1));
+      await new Promise(resolve => setTimeout(resolve, 80));
+      const clip = h3.getBoundingClientRect();
+      const layers = [...h3.querySelectorAll('.roll > span')].filter(layer => {
+        if (!layer.checkVisibility({opacityProperty:true, visibilityProperty:true}) || Number(getComputedStyle(layer).opacity) <= .1) return false;
+        return [...layer.querySelectorAll('.ch')].some(letter => {
+          const r = letter.getBoundingClientRect();
+          return r.right > clip.left && r.left < clip.right && r.bottom > clip.top && r.top < clip.bottom;
+        });
+      });
+      results.push({front:stage.dataset.front, layers:layers.length});
+    }
+    return results;
+  }, content.specimens.length);
+  steps.forEach(({front,layers}, i) =>
+    check(layers <= 1, 'shelf title step ' + (i+1) + ': ' + layers + ' visible layers (' + front + ')'));
+  const stage = page.locator('.archive-stage');
+  const last = content.specimens.at(-1);
+  await page.waitForFunction(slug => document.querySelector('.archive-stage').dataset.front === slug, last.slug);
+  await stage.locator('h3').evaluate(async el => {
+    await Promise.allSettled(el.getAnimations({subtree:true}).map(animation => animation.finished));
+  });
+  const title = (await stage.locator('h3').textContent()).replaceAll('\u00a0', ' ').trim();
+  check(title === last.title, 'settled shelf title matches ' + last.slug + ': ' + title);
+  await stage.locator('.sheet-links a').first().focus();
+  await page.keyboard.press('Shift+Tab');
+  const ring = await stage.locator('h3 a').evaluate(link => {
+    const css = getComputedStyle(link);
+    const extent = parseFloat(css.outlineOffset) + parseFloat(css.outlineWidth);
+    const box = link.getBoundingClientRect();
+    if (!link.matches(':focus-visible') || css.outlineStyle === 'none' || extent <= 0) return false;
+    for (let parent = link.parentElement; parent; parent = parent.parentElement) {
+      const style = getComputedStyle(parent);
+      const r = parent.getBoundingClientRect();
+      const margin = parseFloat(style.overflowClipMargin) || 0;
+      if (style.overflowX !== 'visible' && (box.left - extent < r.left - margin || box.right + extent > r.right + margin)) return false;
+      if (style.overflowY !== 'visible' && (box.top - extent < r.top - margin || box.bottom + extent > r.bottom + margin)) return false;
+    }
+    return box.left >= extent && box.top >= extent && box.right + extent <= innerWidth && box.bottom + extent <= innerHeight;
+  });
+  check(ring, 'shelf title: keyboard focus outline fits its visible area');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const plate = page.locator('#plate-' + last.slug + ' h3');
+  check(await plate.innerText() === last.title && await plate.evaluate(el => !el.getAnimations({subtree:true}).length),
+    'reduced-motion plate title is immediate');
+  await page.close();
+}
+
+async function limeBudget(browser, width, height) {
+  const page = await browser.newPage({viewport:{width,height}, reducedMotion:'no-preference'});
+  await page.goto(base, {waitUntil:'networkidle'});
+  const end = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  let maximum = 0;
+  for (let step = 0; step < end + height; step += height) {
+    const y = Math.min(step, end);
+    await page.evaluate(y => scrollTo(0,y), y);
+    await page.waitForTimeout(120);
+    const matches = await page.evaluate(() => {
+      const lime = 'rgb(215, 242, 100)';
+      const found = [];
+      for (const el of document.querySelectorAll('body *')) {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height || r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight ||
+          !el.checkVisibility({opacityProperty:true, visibilityProperty:true})) continue;
+        const css = getComputedStyle(el);
+        const properties = ['color','backgroundColor','borderTopColor','borderRightColor','borderBottomColor','borderLeftColor','outlineColor'];
+        if (el instanceof SVGElement) properties.push('stroke','fill');
+        if (!properties.some(key => css[key] === lime)) continue;
+        const parent = el.closest('section[id], header');
+        const name = (parent?.id ? '#' + parent.id + ' ' : '') + el.localName +
+          (el.id ? '#' + el.id : '') + [...el.classList].map(c => '.' + c).join('');
+        found.push(name);
+      }
+      return found;
+    });
+    maximum = Math.max(maximum, matches.length);
+    if (matches.length > 4) check(false, width + 'px lime at y=' + y + ': ' + matches.length + ' [' + matches.join(', ') + ']');
+  }
+  check(maximum <= 4, width + 'px: maximum lime elements ' + maximum + ' (budget 4)');
+  await page.close();
+}
+
 async function overflow(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height } });
   await page.goto(base + '/', { waitUntil: 'networkidle' });
@@ -115,6 +230,190 @@ async function hoverHoldsScroll(browser) {
   await page.close();
 }
 
+async function asidePrint(browser) {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const locate = gl.getUniformLocation;
+    const write = gl.uniform4f;
+    const rectangles = new WeakSet();
+    gl.getUniformLocation = function(program, name) {
+      const location = locate.call(this, program, name);
+      if (name === 'uRect' && location && this.canvas.classList.contains('print-stage')) rectangles.add(location);
+      return location;
+    };
+    gl.uniform4f = function(location, x, y, w, h) {
+      if (rectangles.has(location)) window.printRect = {x,y,w,h};
+      return write.call(this,location,x,y,w,h);
+    };
+  });
+  await page.goto(base, {waitUntil:'networkidle'});
+  await page.locator('#aside').evaluate(el => el.scrollIntoView());
+  await page.waitForTimeout(1100);
+  const bounds = await page.evaluate(() => {
+    const box = s => document.querySelector(s).getBoundingClientRect();
+    const dock = box('[data-dock="aside"]');
+    const print = window.printRect;
+    return {
+      error: Math.max(Math.abs(dock.x-print.x),Math.abs(dock.y-print.y),Math.abs(dock.width-print.w),Math.abs(dock.height-print.h)),
+      header: print.y-box('.topbar').bottom, heading: box('#aside h2').left-print.x-print.w,
+    };
+  });
+  check(bounds.error < 2 && bounds.header >= 0 && bounds.heading >= 0,
+    'Aside print: dock error ' + bounds.error.toFixed(2) + 'px, header clearance ' + bounds.header.toFixed(2) +
+    'px, heading clearance ' + bounds.heading.toFixed(2) + 'px');
+  await page.close();
+}
+
+async function restoredLanding(browser) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.addInitScript(() => {
+    window.landingFrames = [];
+    function sample() {
+      const film = document.querySelector('.film');
+      const shelf = document.querySelector('.archive-stage');
+      if (shelf && film) window.landingFrames.push({
+        y: scrollY, front: shelf.dataset.front, stage: film.dataset.stage, docked: film.dataset.docked,
+        pin: Number(getComputedStyle(document.querySelector('.proof-pins li')).opacity),
+        opening: document.querySelector('.opening').getBoundingClientRect().bottom > 0,
+      });
+      if (window.landingFrames.length < 120) requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  });
+  await page.goto(base, {waitUntil:'networkidle'});
+  for (const scene of ['measure','shelf','experience']) {
+    const y = await page.evaluate(scene => {
+      if (scene === 'measure') {
+        const opening = document.querySelector('.opening');
+        return Math.round((opening.offsetHeight - innerHeight) * .61);
+      }
+      const selector = scene === 'shelf' ? '.work-runway' : '#experience';
+      const r = document.querySelector(selector).getBoundingClientRect();
+      const stick = document.querySelector('.work-stick');
+      const offset = scene === 'shelf' ? .62 * (r.height - stick.offsetHeight) - parseFloat(getComputedStyle(stick).top) : r.height * .4;
+      return Math.round(scrollY + r.top + offset);
+    }, scene);
+    await page.evaluate(y => scrollTo(0, y), y);
+    await page.waitForTimeout(1200);
+    const front = await page.locator('.archive-stage').getAttribute('data-front');
+    const pin = await page.locator('.proof-pins li').first().evaluate(el => Number(getComputedStyle(el).opacity));
+    await page.reload({waitUntil:'networkidle'});
+    await page.waitForFunction(() => window.landingFrames.length >= 10);
+    const frames = await page.evaluate(() => window.landingFrames);
+    const opening = scene === 'measure';
+    const bad = frames.find(f => Math.abs(f.y-y) > 2 || f.opening !== opening || f.stage !== 'on' ||
+      f.docked !== String(!opening) || Math.abs(f.pin - pin) > .01 || (scene === 'shelf' && f.front !== front));
+    check(!bad, 'reload ' + scene + ': first frame at ' + frames[0].y + 'px; ' +
+      (bad ? 'unexpected ' + JSON.stringify(bad) : 'stage, pins and shelf restored'));
+  }
+  await page.close();
+}
+
+async function invalidReload(browser, malformed) {
+  const label = malformed ? 'malformed JSON' : 'wrong pin count';
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(base, {waitUntil:'networkidle'});
+  await page.locator('.film[data-stage="on"]').waitFor();
+  await page.evaluate(malformed => {
+    // Obtain the current saved shape from the real writer, then replace its
+    // pagehide write with the corrupt record on this reload only.
+    scrollTo(0, 100);
+    dispatchEvent(new PageTransitionEvent('pagehide'));
+    const saved = JSON.parse(sessionStorage.getItem('landing-position'));
+    saved.pins.push(saved.pins[0]);
+    scrollTo(0, 0);
+    addEventListener('pagehide', () => sessionStorage.setItem('landing-position',
+      malformed ? '{' : JSON.stringify(saved)), {once:true});
+  }, malformed);
+  await page.reload({waitUntil:'networkidle'});
+  const healthy = await page.waitForFunction(() => {
+    const canvas = document.querySelector('.film[data-stage="on"]:not([data-resuming]) .print-stage');
+    const name = document.querySelectorAll('.name-type');
+    const visible = el => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.left >= 0 && r.top >= 0 &&
+        r.right <= innerWidth && r.bottom <= innerHeight &&
+        el.checkVisibility({opacityProperty:true, visibilityProperty:true});
+    };
+    // The stage writes the dial transform on each print frame.
+    return canvas && visible(canvas) && document.querySelector('.heading-needle').style.transform &&
+      document.querySelector('#portrait-mount img')?.naturalWidth > 0 &&
+      name.length === 2 && [...name].every(visible);
+  }, undefined, {timeout:5000}).then(() => true, () => false);
+  check(!errors.length && healthy && await page.evaluate(() => sessionStorage.getItem('landing-position') === null),
+    'reload ' + label + ': discarded record, running portrait stage and visible name' +
+    (errors.length ? ' · ' + errors.join(' / ') : ''));
+  await page.close();
+}
+
+async function reducedReload(browser) {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.goto(base, {waitUntil:'networkidle'});
+  await page.locator('.film[data-stage="on"]').waitFor();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('.film[data-stage="still"]').waitFor();
+  const y = await page.locator('#experience').evaluate(el => {
+    el.scrollIntoView();
+    return scrollY;
+  });
+  // An unloading document can stop matching media queries before pagehide.
+  // Reproduce that timing without changing the next document's preference.
+  await page.evaluate(() => {
+    addEventListener('pagehide', () => {
+      const match = window.matchMedia.bind(window);
+      window.matchMedia = query => match(query.includes('prefers-reduced-motion') ? 'not all' : query);
+    }, {capture:true, once:true});
+  });
+  await page.reload({waitUntil:'networkidle'});
+  const restored = await page.evaluate(() => ({
+    reduced: JSON.parse(sessionStorage.getItem('landing-position'))?.reduced,
+    stage: document.querySelector('.film').dataset.stage,
+    y: scrollY,
+  }));
+  check(restored.reduced === true && restored.stage === 'still' && Math.abs(restored.y-y) <= 2,
+    'reload reduced motion: saved active preference and restored still position (' + y + ' → ' + restored.y + ')');
+  await page.close();
+}
+
+async function clientOnlyReload(browser) {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.route(base + '/', async route => {
+    const response = await route.fetch();
+    const head = (await response.text()).split('<body>')[0];
+    await route.fulfill({response, body:head + '<body><div id="root"></div></body></html>'});
+  });
+  await page.addInitScript(() => {
+    const first = new MutationObserver(() => {
+      const title = document.querySelector('.archive-stage h3 a');
+      const caption = document.querySelector('.ledger-rail figcaption');
+      if (title && caption) {
+        window.firstLandingState = {href:title.getAttribute('href'), caption:caption.textContent};
+        first.disconnect();
+      }
+    });
+    first.observe(document, {subtree:true, childList:true});
+  });
+  await page.goto(base, {waitUntil:'networkidle'});
+  await page.locator('#specimens[data-shelf="live"] .work-runway').evaluate((el, count) => {
+    const stick = el.querySelector('.work-stick');
+    scrollTo(0, scrollY + el.getBoundingClientRect().top - parseFloat(getComputedStyle(stick).top) +
+      (el.offsetHeight - stick.offsetHeight) / (count - 1));
+  }, content.specimens.length);
+  const second = content.specimens[1];
+  await page.waitForFunction(slug => document.querySelector('.archive-stage').dataset.front === slug, second.slug);
+  await page.locator('.ledger-row').nth(1).evaluate(el => el.focus({preventScroll:true}));
+  const caption = content.rooms.plate(1, content.experience.length, content.experience[1].org);
+  await page.waitForFunction(text => document.querySelector('.ledger-rail figcaption').textContent === text, caption);
+  await page.reload({waitUntil:'networkidle'});
+  const first = await page.evaluate(() => window.firstLandingState);
+  check(first?.href === '/work/' + second.slug && first.caption === caption,
+    'client-only reload: first React title and ledger caption match the saved state · ' + JSON.stringify(first));
+  await page.close();
+}
+
 async function roundTrip(browser, reducedMotion) {
   const label = 'round trip (' + reducedMotion + ')';
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion });
@@ -124,6 +423,12 @@ async function roundTrip(browser, reducedMotion) {
   if (reducedMotion === 'reduce') {
     const item = content.specimens[1];
     check(await page.locator('.archive-canvas').count() === 0, label + ': poster plates without WebGL');
+    const index = shelf.locator('.work-index a');
+    const hrefs = await index.evaluateAll(links => links.map(link => link.getAttribute('href')));
+    check(content.specimens.every((specimen, i) => hrefs[i] === '#plate-' + specimen.slug),
+      label + ': still index links to all six plates');
+    await index.nth(1).click();
+    await page.waitForURL('**/#plate-' + item.slug);
     await page.locator('#plate-' + item.slug + ' .plate-cover').click();
     await page.waitForURL('**/work/' + item.slug);
     await page.locator('article.case.is-in h1').waitFor();
@@ -165,10 +470,20 @@ let browser;
 try {
   await waitForServer();
   browser = await chromium.launch();
+  await invalidReload(browser, false);
+  await invalidReload(browser, true);
+  await reducedReload(browser);
+  await clientOnlyReload(browser);
   await frozen(browser, 'reduced motion 1440', { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   await frozen(browser, 'phone 390', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await frozen(browser, 'desktop 1440', { viewport: { width: 1440, height: 900 } });
   for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) await overflow(browser, w, h);
+  await arrivalGap(browser);
+  await shelfTitles(browser);
+  await limeBudget(browser, 1440, 900);
+  await limeBudget(browser, 390, 844);
+  await asidePrint(browser);
+  await restoredLanding(browser);
   await hoverHoldsScroll(browser);
   await roundTrip(browser, 'no-preference');
   await roundTrip(browser, 'reduce');

@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { arrival, letter, person, socials, ui } from '../content';
+import { glyph, arrival, letter, person, socials, ui } from '../content';
 import { FilmStill } from './HeroSlot';
 
 const clip = '/media/contact.mp4';
@@ -35,13 +35,13 @@ export default function Contact() {
         <nav className="contact-links" aria-label={ui.contact}>
           {socials.map((s) => (
             <a key={s.href} href={s.href}>
-              {s.label} {letter.outbound}
+              {s.label} {glyph.outbound}
             </a>
           ))}
           <Link to="/cv">{ui.cv}</Link>
           {__HAS_PDF__ && (
             <a href="/cv.pdf" download={ui.filename}>
-              {ui.pdf} {letter.download}
+              {ui.pdf} {glyph.download}
             </a>
           )}
           {person.email && (

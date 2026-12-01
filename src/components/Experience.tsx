@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
-import { experience, rooms, ui } from '../content';
+import { glyph, experience, rooms, ui } from '../content';
+import { pendingLanding } from '../lib/landing-reload';
 import { FilmStill } from './HeroSlot';
 
 function RoleDetails({ role }: { role: (typeof experience)[number] }) {
@@ -16,7 +17,7 @@ function RoleDetails({ role }: { role: (typeof experience)[number] }) {
       )}
       {role.link && (
         <Link className="textlink" to={role.link.href}>
-          {role.link.label} ↗
+          {role.link.label} {glyph.outbound}
         </Link>
       )}
     </>
@@ -25,8 +26,8 @@ function RoleDetails({ role }: { role: (typeof experience)[number] }) {
 
 export default function Experience({ ledger = false }: { ledger?: boolean }) {
   const root = useRef<HTMLElement>(null);
-  const [active, setActive] = useState(0);
-  const selected = useRef(0);
+  const [active, setActive] = useState(() => ledger ? pendingLanding?.role ?? 0 : 0);
+  const selected = useRef(active);
   const activate = useCallback((i:number) => {
     if (selected.current === i) return;
     selected.current = i;

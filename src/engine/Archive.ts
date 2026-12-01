@@ -1,5 +1,23 @@
 import { nextFrame, cancelFrame } from '../stage/clock';
-import * as THREE from 'three';
+import {
+  BoxGeometry,
+  CanvasTexture,
+  DirectionalLight,
+  HemisphereLight,
+  MathUtils,
+  Mesh,
+  MeshStandardMaterial,
+  PerspectiveCamera,
+  Raycaster,
+  SRGBColorSpace,
+  Scene,
+  type Texture,
+  TextureLoader,
+  Vector2,
+  Vector3,
+  VideoTexture,
+  WebGLRenderer,
+} from 'three';
 import { specimens } from '../content';
 import { drawCover } from '../lib/covers';
 
@@ -24,7 +42,7 @@ const DIVE_AT = 1.15;
 const DIVE_LEN = 1.0;
 const CLOSE_END = 1.75;
 const FOV = 26,
-  ELEV = THREE.MathUtils.degToRad(9);
+  ELEV = MathUtils.degToRad(9);
 const N = specimens.length;
 const mod = (n: number) => ((n % N) + N) % N;
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -34,22 +52,22 @@ const inOut = (x: number) =>
   x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 
 export class Archive {
-  private renderer: THREE.WebGLRenderer;
-  private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(FOV, 1, 0.01, 60);
-  private boxes: THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial[]>[] =
+  private renderer: WebGLRenderer;
+  private scene = new Scene();
+  private camera = new PerspectiveCamera(FOV, 1, 0.01, 60);
+  private boxes: Mesh<BoxGeometry, MeshStandardMaterial[]>[] =
     [];
-  private geometry = new THREE.BoxGeometry(S, S, T);
-  private maps: THREE.Texture[] = [];
+  private geometry = new BoxGeometry(S, S, T);
+  private maps: Texture[] = [];
   private videos: {
     index: number;
     video: HTMLVideoElement;
-    face: THREE.MeshStandardMaterial;
-    poster: THREE.Texture;
-    texture: THREE.VideoTexture;
+    face: MeshStandardMaterial;
+    poster: Texture;
+    texture: VideoTexture;
   }[] = [];
   private pendingOpen: number | null = null;
-  private ray = new THREE.Raycaster();
+  private ray = new Raycaster();
   private resizeObserver: ResizeObserver;
   private observer: IntersectionObserver;
   private abort = new AbortController();
@@ -73,7 +91,7 @@ export class Archive {
     index = 0
   ) {
     this.c = this.target = this.shown = this.active = index;
-    this.renderer = new THREE.WebGLRenderer({
+    this.renderer = new WebGLRenderer({
       canvas,
       antialias: true,
       alpha: true,
@@ -81,9 +99,9 @@ export class Archive {
     });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.setClearColor(0, 0);
-    const key = new THREE.DirectionalLight(0xffffff, 2.1);
+    const key = new DirectionalLight(0xffffff, 2.1);
     key.position.set(-3, 6, 5);
-    this.scene.add(key, new THREE.HemisphereLight(0xffffff, 0xbdbda5, 2.1));
+    this.scene.add(key, new HemisphereLight(0xffffff, 0xbdbda5, 2.1));
     for (const [i, item] of specimens.entries()) {
       const cover = document.createElement('canvas');
       drawCover(cover, item);
@@ -100,16 +118,16 @@ export class Archive {
       ctx.font = '48px "Newsreader Variable"';
       ctx.textBaseline = 'middle';
       ctx.fillText(item.title, 0, 0, 746);
-      const edge = new THREE.MeshStandardMaterial({
+      const edge = new MeshStandardMaterial({
         color: 0x175236,
         roughness: 0.62,
       });
-      const side = new THREE.MeshStandardMaterial({ map: this.texture(spine) });
-      const face = new THREE.MeshStandardMaterial({
+      const side = new MeshStandardMaterial({ map: this.texture(spine) });
+      const face = new MeshStandardMaterial({
         map: front,
         roughness: 0.56,
       });
-      const box = new THREE.Mesh(this.geometry, [
+      const box = new Mesh(this.geometry, [
         side,
         side,
         edge,
@@ -125,13 +143,13 @@ export class Archive {
       this.scene.add(box);
       const base = '/media/' + item.media;
       if (__MEDIA__.includes(base + '.webp')) {
-        const tex = new THREE.TextureLoader().load(base + '.webp', () => {
+        const tex = new TextureLoader().load(base + '.webp', () => {
           if (this.disposed) return;
           const clip = this.videos.find((c) => c.index === i);
           if (clip) clip.poster = tex;
           if (face.map === front) face.map = tex;
         });
-        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.colorSpace = SRGBColorSpace;
         this.maps.push(tex);
       }
       if (__MEDIA__.includes(base + '.mp4')) {
@@ -141,13 +159,13 @@ export class Archive {
         video.playsInline = true;
         video.preload = 'none';
         video.src = base + '.mp4';
-        const map = new THREE.VideoTexture(video);
-        map.colorSpace = THREE.SRGBColorSpace;
+        const map = new VideoTexture(video);
+        map.colorSpace = SRGBColorSpace;
         const clip = {
           index: i,
           video,
           face,
-          poster: front as THREE.Texture,
+          poster: front as Texture,
           texture: map,
         };
         this.videos.push(clip);
@@ -188,8 +206,8 @@ export class Archive {
     this.sync();
   }
   private texture(canvas: HTMLCanvasElement) {
-    const map = new THREE.CanvasTexture(canvas);
-    map.colorSpace = THREE.SRGBColorSpace;
+    const map = new CanvasTexture(canvas);
+    map.colorSpace = SRGBColorSpace;
     map.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     this.maps.push(map);
     return map;
@@ -205,7 +223,7 @@ export class Archive {
         ? Math.min(0.34, (0.62 * w) / h)
         : Math.min(0.42, (0.34 * w) / h);
     const distance =
-      S / (fraction * 2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
+      S / (fraction * 2 * Math.tan(MathUtils.degToRad(FOV / 2)));
     this.camera.position.set(
       0,
       S / 2 + Math.sin(ELEV) * distance,
@@ -280,7 +298,7 @@ export class Archive {
   private pick(e: PointerEvent) {
     const rect = this.canvas.getBoundingClientRect();
     this.ray.setFromCamera(
-      new THREE.Vector2(
+      new Vector2(
         ((e.clientX - rect.left) / rect.width) * 2 - 1,
         1 - ((e.clientY - rect.top) / rect.height) * 2
       ),
@@ -437,7 +455,7 @@ export class Archive {
         dir
           .normalize()
           .lerp(
-            this.camera.getWorldDirection(new THREE.Vector3()),
+            this.camera.getWorldDirection(new Vector3()),
             smooth(Math.min(1, dive * 1.5))
           )
           .normalize();

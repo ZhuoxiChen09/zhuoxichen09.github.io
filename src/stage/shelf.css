@@ -120,9 +120,16 @@
 }
 .specimen-sheet .roll {
   white-space: normal;
+  overflow: clip;
+  /* Allow the incoming letters their 45% travel inside the roll mask. */
+  overflow-clip-margin: 0.5em;
 }
-.specimen-sheet .roll .in {
-  white-space: normal;
+.archive-stage .specimen-sheet h3 a {
+  display: inline-block;
+  max-width: 100%;
+  /* Keep the keyboard outline clear of the moving glyphs in either direction. */
+  padding: 0.5em 0.08em;
+  margin: -0.08em;
 }
 .sheet-question {
   font-size: clamp(14px, 1.18vw, 18px);

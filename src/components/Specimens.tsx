@@ -9,10 +9,12 @@ import {
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { Link } from 'react-router';
 import SpecimenSheet, { poster } from './SpecimenSheet';
-import { also, limits, specimens, ui, type Specimen } from '../content';
+import { glyph, also, limits, specimens, ui, type Specimen } from '../content';
 import { ArchiveBridge, ordinary } from '../lib/archive';
 import type { Archive, Hover, Mode } from '../engine/Archive';
 import ArchiveCursor from './ArchiveCursor';
+
+import { pendingLanding } from '../lib/landing-reload';
 
 export function mediaFor(item: Specimen) {
   const base = '/media/' + item.media;
@@ -114,9 +116,9 @@ export default function Specimens() {
   const runway = useRef<HTMLDivElement>(null);
   const sticky = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [enhanced, setEnhanced] = useState(false);
+  const [enhanced, setEnhanced] = useState(() => !!pendingLanding?.shelf);
   const [failed, setFailed] = useState(false);
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(() => enhanced ? Math.max(0, specimens.findIndex(s => s.slug === pendingLanding?.front)) : 0);
   const [dir, setDir] = useState(1);
   const [mode, setMode] = useState<Mode>('shelf');
   const [hover, setHover] = useState<{ kind: Hover; i: number }>({
@@ -163,13 +165,8 @@ export default function Specimens() {
     let disposed = false,
       archive: Archive | undefined;
     const abort = new AbortController();
-    const sync = () => {
-      if (
-        !archive ||
-        archive.mode !== 'shelf' ||
-        !runway.current?.getClientRects().length
-      )
-        return;
+    const runwayIndex = () => {
+      if (!runway.current) return 0;
       const rect = runway.current.getBoundingClientRect();
       const bar = parseFloat(getComputedStyle(sticky.current!).top);
       const p = Math.max(
@@ -180,7 +177,10 @@ export default function Specimens() {
             Math.max(1, rect.height - sticky.current!.offsetHeight)
         )
       );
-      archive.select(Math.round(p * (specimens.length - 1)));
+      return Math.round(p * (specimens.length - 1));
+    };
+    const sync = () => {
+      if (archive?.mode === 'shelf' && runway.current?.getClientRects().length) archive.select(runwayIndex());
     };
     const observer = new IntersectionObserver(
       async (entries) => {
@@ -193,6 +193,8 @@ export default function Specimens() {
             document.fonts.load('500 28px "Geist Mono Variable"', '1234'),
           ]);
           if (disposed || !canvas.current) return;
+          const index = runwayIndex();
+          setActive(index);
           archive = new Archive(canvas.current, {
             index: (i, d) => {
               setActive(i);
@@ -204,7 +206,8 @@ export default function Specimens() {
               setMode(next);
               notify.current(next, i);
             },
-          });
+          }, index);
+          canvas.current.parentElement!.style.removeProperty('background-image');
           engine.current = archive;
           sync();
         } catch {
@@ -262,36 +265,42 @@ export default function Specimens() {
             <p>{ui.shelfIntro}</p>
           </div>
           <nav className="work-index" aria-label={ui.work}>
-            {specimens.map((s, i) => (
-              <Link
-                key={s.slug}
-                to={'/work/' + s.slug}
-                state={{ plate: s.slug }}
-                aria-current={animated && active === i ? 'true' : undefined}
-                onPointerEnter={(e) => {
-                  // Preview only. Scrolling here would move the page under a
-                  // resting cursor as the pinned index slides past it.
-                  if (e.pointerType === 'mouse' && animated)
-                    engine.current?.select(i);
-                }}
-                onFocus={() => {
-                  if (animated) choose(i);
-                }}
-                onClick={(e) => open(e, i, true)}
-              >
-                <img
-                  src={poster(s)}
-                  width="64"
-                  height="64"
-                  alt=""
-                  loading="lazy"
-                />
-                <span>
-                  <small>{ui.indexNumber(i, s.evidence[0][1])}</small>
-                  <strong>{s.title}</strong>
-                </span>
-              </Link>
-            ))}
+            {specimens.map((s, i) => {
+              const label = (
+                <>
+                  <img
+                    src={poster(s)}
+                    width="64"
+                    height="64"
+                    alt=""
+                    loading="lazy"
+                  />
+                  <span>
+                    <small>{ui.indexNumber(i, s.evidence[0][1])}</small>
+                    <strong>{s.title}</strong>
+                  </span>
+                </>
+              );
+              if (!animated) return <a key={s.slug} href={'#plate-' + s.slug}>{label}</a>;
+              return (
+                <Link
+                  key={s.slug}
+                  to={'/work/' + s.slug}
+                  state={{ plate: s.slug }}
+                  aria-current={active === i ? 'true' : undefined}
+                  onPointerEnter={(e) => {
+                    // Preview only. Scrolling here would move the page under a
+                    // resting cursor as the pinned index slides past it.
+                    if (e.pointerType === 'mouse')
+                      engine.current?.select(i);
+                  }}
+                  onFocus={() => choose(i)}
+                  onClick={(e) => open(e, i, true)}
+                >
+                  {label}
+                </Link>
+              );
+            })}
           </nav>
           <div
             className="archive-stage"
@@ -332,14 +341,14 @@ export default function Specimens() {
                 disabled={active === 0}
                 onClick={() => choose(active - 1)}
               >
-                ←
+                {glyph.back}
               </button>
               <button
                 aria-label={ui.next}
                 disabled={active === specimens.length - 1}
                 onClick={() => choose(active + 1)}
               >
-                →
+                {glyph.forward}
               </button>
             </div>
             {animated && (
@@ -377,7 +386,7 @@ export default function Specimens() {
         <h3>{ui.also}</h3>
         {also.map((a) => (
           <p key={a.href}>
-            <a href={a.href}>{a.label} ↗</a> {a.note}
+            <a href={a.href}>{a.label} {glyph.outbound}</a> {a.note}
           </p>
         ))}
       </div>

@@ -886,23 +886,13 @@ h3 {
   animation: roll-in 0.78s var(--ease-out-soft) both;
   animation-delay: calc(var(--i) * 17ms);
 }
-.roll .out .ch {
-  animation: roll-out 0.42s var(--ease-in-soft) both;
-  animation-delay: calc(var(--i) * 9ms);
-}
 @keyframes roll-in {
   from {
-    transform: translateY(calc(var(--dir) * 108%))
+    transform: translateY(calc(var(--dir) * 45%))
       rotate(calc(var(--dir) * 6deg));
   }
   to {
     transform: none;
-  }
-}
-@keyframes roll-out {
-  to {
-    transform: translateY(calc(var(--dir) * -108%))
-      rotate(calc(var(--dir) * -6deg));
   }
 }
 
@@ -1455,8 +1445,8 @@ h3 {
     opacity: 1 !important;
     transform: none !important;
   }
-  .roll .out {
-    display: none;
+  .roll .ch {
+    animation: none;
   }
 }
 @media print {
