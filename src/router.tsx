@@ -15,6 +15,7 @@ import './stage/measure.css';
 import './stage/sheet.css';
 import './stage/shelf.css';
 import './stage/rooms.css';
+import './stage/letter.css';
 import { mountStage } from './stage/Stage';
 
 function Shelf() {

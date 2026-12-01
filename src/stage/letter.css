@@ -1,0 +1,95 @@
+.letter {
+  --gutter: clamp(20px, 4vw, 64px);
+  position: relative;
+  padding: calc(var(--bar) + 20px) var(--gutter) 40px;
+  display: grid;
+  gap: 22px;
+}
+.letter-word {
+  display: flex;
+  gap: 0.12em;
+  align-items: baseline;
+  font: 400 clamp(60px, 12vw, 148px) / 0.87 var(--font-display);
+  letter-spacing: -0.06em;
+}
+.letter .dock {
+  width: min(78vw, 360px);
+  margin: auto;
+}
+#contact .letter-copy h2,
+.letter-caption {
+  font: 500 11px/1.45 var(--font-mono);
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+#contact .letter-copy h2 {
+  color: var(--color-sun);
+  margin: 0 0 8px;
+}
+.letter-copy {
+  max-width: 39ch;
+  font-size: 15px;
+}
+#contact .letter-copy .contact-links {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  gap: 8px 16px;
+  line-height: 1.35;
+  font-size: 14px;
+}
+.letter-caption {
+  color: #cad1bd;
+}
+.letter-caption span:last-child,
+#contact[data-shot='held'] .letter-caption span:first-child {
+  display: none;
+}
+#contact[data-shot='held'] .letter-caption span:last-child {
+  display: inline;
+}
+.film[data-stage='on'] .letter {
+  display: block;
+  height: 100svh;
+  min-height: 560px;
+  overflow: clip;
+}
+.film[data-stage='on'] .letter-word {
+  position: absolute;
+  inset: 18% 0 auto;
+  justify-content: center;
+  padding-inline: clamp(16px, 2vw, 32px);
+  gap: 0;
+  font-size: clamp(90px, 16vw, 260px);
+}
+.film[data-stage='on'] .letter-word::after {
+  content: '';
+  order: 1;
+  flex: 0 1 calc(var(--part, 0) * min(23vw, 330px));
+}
+.film[data-stage='on'] .letter-word span {
+  flex: none;
+}
+.film[data-stage='on'] .letter-word span:last-child {
+  order: 2;
+}
+.film[data-stage='on'] #contact .dock {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: min(56svh, 38vw, 500px);
+  transform: translate(-50%, calc((1 - var(--part, 0)) * 32%));
+}
+.film[data-stage='on'] .letter-copy {
+  position: absolute;
+  left: var(--gutter);
+  bottom: 6svh;
+  width: min(27vw, 340px);
+  z-index: 6;
+}
+.film[data-stage='on'] .letter-caption {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 6svh;
+  width: 22vw;
+  text-align: right;
+}

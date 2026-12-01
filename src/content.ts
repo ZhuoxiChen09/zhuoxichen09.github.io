@@ -18,7 +18,7 @@ export const person = {
     'For roles: ML engineering, data engineering, applied backend. For programs: ML, computational neuroscience-adjacent, music information retrieval, research software.',
   linkedin: 'https://www.linkedin.com/in/zhuoxi-chen09/',
   github: 'https://github.com/ZhuoxiChen09',
-  email: '',
+  email: 'chenzhuoxi458@gmail.com',
 };
 export const ui = {
   work: 'Selected work',
@@ -81,6 +81,11 @@ export const arrival = {
   workLink: ui.viewWork + ' ↓',
   heading: (degrees: number, idle: boolean) =>
     'Heading ' + (degrees < 0 ? '−' : '') + String(Math.abs(degrees)).padStart(3,'0') + '° · ' + (idle ? 'drifting' : 'following you'),
+};
+export const letter = {
+  outbound: '↗', download: '↓',
+  caption:'Fig. 3 — Zhuoxi Chen, head study',
+  held:'Fig. 3 — held on the last frame',
 };
 export const nav = [
   { label: 'Work', href: '/#specimens' },
