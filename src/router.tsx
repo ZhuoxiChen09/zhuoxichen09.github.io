@@ -17,7 +17,7 @@ import './stage/shelf.css';
 import './stage/rooms.css';
 import './stage/letter.css';
 import { mountStage } from './stage/Stage';
-import { consumeLandingPosition, rememberLanding, restoreLandingShell } from './lib/landing-reload';
+import { consumeLandingPosition, rememberLanding } from './lib/landing-reload';
 
 function Shelf() {
   return <div className="frame"><Specimens /></div>;
@@ -41,7 +41,6 @@ function Landing() {
   useLayoutEffect(() => {
     const root = film.current!;
     const restored = consumeLandingPosition();
-    restoreLandingShell(restored);
     const forget = rememberLanding(root);
     const stop = mountStage(root, !!restored?.stage);
     return () => { forget(); stop(); };
