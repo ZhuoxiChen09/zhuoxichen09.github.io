@@ -32,7 +32,11 @@ const base = 'http://127.0.0.1:' + server.address().port;
 let browser;
 try {
   browser = await chromium.launch();
-  for (const [width, height, reduced] of [[1440,900,false], [1024,768,false], [390,844,false], [1440,900,true]]) {
+  const viewports = [
+    [900, 700], [1024, 768], [1280, 800], [1440, 900], [1920, 1080],
+    [390, 844], [1440, 900, true],
+  ];
+  for (const [width, height, reduced = false] of viewports) {
     const page = await browser.newPage({ viewport: { width, height }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
     const errors = [], requests = [];
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
