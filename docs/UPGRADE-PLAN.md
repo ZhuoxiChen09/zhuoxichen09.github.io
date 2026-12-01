@@ -19,8 +19,8 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | --- | --- | --- | --- |
 | P0 – P6, R1 | Stage, pins, sheet, shelf, rooms, letter, refinement | — | **done** (1 Dec 2026, PRs #1 – #8) |
 | **B** | The gate: `npm run verify`, pre-push hook, GitHub checks | Codex | **done** (1 Dec 2026, reviewed: gate 63 s, hook blocks a type error, checks green) |
-| **H** | High-end holding page; deploy switch (holding or full site) | Codex, then the owner presses "Run workflow" once | next |
-| **A** | Housekeeping: docs, README, email decision | Codex + owner's email answer | after H |
+| **H** | High-end holding page; deploy switch (holding or full site) | Codex | **done** (1 Dec 2026, reviewed; holding page is live; three small fixes moved into A) |
+| **A** | Housekeeping: docs, README, email decision, H review fixes | Codex + owner's email answer | next |
 | **S** | Scrolltide on every machine: MCP configs, manifest, `scrolltide:sync` | Codex; owner approves the browser login once per tool per machine | after B |
 | **C** | QA pass (Lighthouse, keyboard, screen reader, contrast, budgets, bundle size) | Codex | after B |
 | **P11a** | Case pages: cover pill opens to full bleed, evidence rail, Question read-along | Codex | after S |
@@ -140,6 +140,12 @@ ACCEPTANCE
 
 ```text
 You are the builder. Read AGENTS.md. Work on main. Phases B and H must be done.
+
+FIRST: three small fixes from Claude's review of phase H (one commit each)
+F1. src/holding/holding.css loads Geist from docs/design-review/assets/geist.woff2. The holding build must not depend on the design-draft folder. Load it from @fontsource-variable/geist (latin subset file), like the other fonts.
+F2. At 1440×900 the holding detail line ends with a one-line orphan ("with it."). Set text-wrap: balance on the .copy paragraphs (keep max-width 34ch) so no line holds a lone two-word tail at 900, 1024, 1280, 1440 or 1920. Check it in screenshots.
+F3. scripts/verify-holding.mjs checks the name–portrait gap only at 1440 and 1024. The brief says every width from 900 to 1920. Add 900×700, 1280×800 and 1920×1080 to the desktop sizes (name gap ≥ 16px, no vertical scroll). Today the gaps measure 18, 20 and 31px, so they should pass.
+After the fixes, redeploy the holding page (Actions → Deploy → target holding, or gh dispatch target=holding). Never target=site.
 
 DO
 1. README.md: replace the Deployment section. Say: deploys are manual; target "holding" is the current public page; target "site" is the launch and only the owner runs it. Mention npm run verify and the pre-push hook under Local preview. Keep PowerShell examples.
