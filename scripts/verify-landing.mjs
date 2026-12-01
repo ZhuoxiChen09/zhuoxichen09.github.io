@@ -11,7 +11,7 @@
 //  4. /cv renders text and no canvas or video.
 // Values come from src/content.ts, so the check follows the content.
 import { preview } from 'vite';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import ts from 'typescript';
 
 const source = ts.transpileModule(readFileSync('src/content.ts', 'utf8'), {
@@ -496,6 +496,19 @@ try {
     media: document.querySelectorAll('canvas, video').length,
   }));
   check(cvState.text > 1000 && cvState.media === 0, `/cv: ${cvState.text} chars, ${cvState.media} canvas/video`);
+  if (existsSync('dist/cv.pdf')) {
+    const [download] = await Promise.all([
+      cv.waitForEvent('download'),
+      cv.locator('.cv a[download]').click(),
+    ]);
+    check(download.suggestedFilename() === 'Zhuoxi-Chen-CV.pdf' && !(await download.failure()),
+      '/cv: downloads Zhuoxi-Chen-CV.pdf');
+  }
+  await cv.emulateMedia({ media: 'print' });
+  const printInk = await cv.locator('.cv *').evaluateAll(elements => elements
+    .filter(el => el.checkVisibility() && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
+    .map(el => getComputedStyle(el).color));
+  check(printInk.length > 0 && printInk.every(color => color === 'rgb(0, 0, 0)'), '/cv: all printed text uses black ink');
 } finally {
   await browser?.close();
   await stop();
