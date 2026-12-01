@@ -82,6 +82,11 @@ export const arrival = {
   heading: (degrees: number, idle: boolean) =>
     'Heading ' + (degrees < 0 ? '−' : '') + String(Math.abs(degrees)).padStart(3,'0') + '° · ' + (idle ? 'drifting' : 'following you'),
 };
+export const letter = {
+  outbound: '↗', download: '↓',
+  caption:'Fig. 3 — Zhuoxi Chen, head study',
+  held:'Fig. 3 — held on the last frame',
+};
 export const nav = [
   { label: 'Work', href: '/#specimens' },
   { label: ui.experience, href: '/#experience' },
