@@ -30,6 +30,16 @@ const browser = [
 process.env.CV_PRINT = browser ? '1' : '0';
 await build();
 const template = await readFile('dist/index.html', 'utf8');
+// The portrait and first-screen styles can start painting from the HTML response.
+// Other routes share the cacheable stylesheet emitted by Vite.
+let landingTemplate = template
+  .replace('<script type="module"', '<script type="module" fetchpriority="low"')
+  .replace('<link rel="icon"',
+    '<link rel="preload" as="image" fetchpriority="high" href="/media/portrait-still.webp">\n    <link rel="icon"');
+for (const [tag, href] of template.matchAll(/<link rel="stylesheet"[^>]+href="(\/assets\/[^"]+\.css)"[^>]*>/g)) {
+  const css = await readFile(join('dist', href), 'utf8');
+  landingTemplate = landingTemplate.replace(tag, () => '<style>' + css + '</style>');
+}
 const loader = await createServer({
   server: { middlewareMode: true, hmr: false },
   appType: 'custom',
@@ -38,7 +48,7 @@ try {
   const { pages, render, reloadScript } = await loader.ssrLoadModule('/src/prerender.tsx');
   const { metaTags } = await loader.ssrLoadModule('/vite.config.ts');
   for (const path of [...pages, '/404']) {
-    const html = template
+    const html = (path === '/' ? landingTemplate : template)
       .replace(/<!--meta-start-->[\s\S]*?<!--meta-end-->/, () => metaTags(path))
       .replace(
         '<div id="root"></div>',

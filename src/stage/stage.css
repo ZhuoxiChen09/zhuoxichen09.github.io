@@ -1,4 +1,7 @@
 .print-stage { display:none; }
+/* Native scroll anchoring can move a restored frame when a font swaps.
+   The live film already positions every scene from its saved scroll offset. */
+.film[data-stage=on] { overflow-anchor:none; }
 .film[data-stage=on] .print-stage { display:block; position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:2; }
 .film[data-stage=on] :is(.dock > img, #portrait-mount img) { opacity:0; }
 .film[data-stage=on][data-resuming] :is(.dock > img, #portrait-mount img) { opacity:1; }
