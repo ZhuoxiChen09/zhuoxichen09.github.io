@@ -354,12 +354,12 @@ The draft implements this as `.still`.
 ## 11. Owner decisions
 
 - **D1 — source still:** photo-real reference (recommended) or cartoon. See §6.1.
-- **D2 — Arrive figure: decided.** The live scan bust (Heliotrope). Kling clip A is optional, for the paint-back only.
+- **D2 — scan on hold.** The owner paused P7 on 1 Dec 2026. The Experience figure stays the still unless Kling clip D arrives. Kling clip A remains optional for the Arrive paint-back.
 - **D3 — archive: decided.** Keep the Sable shelf and dive, and add the index row, data sheet and scroll runway (§3.4).
-- **D4 — optional beats:** walk clip C between Specimens and Experience (adds about 4 – 6 MB). The Experience figure is the scan bust by default; Kling clip D is only needed if the scan is not ready.
+- **D4 — optional beat:** walk clip C between Specimens and Experience (adds about 4 – 6 MB).
 - **Email:** supply `person.email` via `materials/inbox/contact-email.txt`, or leave it off.
 
 ## 12. Open items
 
-- The cloud session could not read `C:\Users\chenz\OneDrive\Desktop\Github\zhuoxichen09.github.io\vendor\scrolltide`. It used the same templates through the Scrolltide MCP instead. If the local folder holds extra templates or edited prompts, add that folder to Remote Control in the Claude desktop app (Settings → Claude Code → Remote Control) so a session can read it, or name the files and we'll fetch them via MCP.
+- Solved by phase S: `npm run scrolltide:sync`
 - Kling model names and options change; the prompts above are model-agnostic. Use the newest image-to-video model on your plan.
