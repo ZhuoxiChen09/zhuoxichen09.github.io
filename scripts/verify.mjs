@@ -1,20 +1,22 @@
 import { spawnSync } from 'node:child_process';
 
 // npm supplies its CLI path to package scripts, including on Windows.
-const npm = process.env.npm_execpath;
+const npm = process.env.npm_execpath ? [process.execPath, process.env.npm_execpath] : ['npm'];
 const steps = [
-  ['check', [npm, 'run', 'check']],
-  ['lint', [npm, 'run', 'lint']],
-  ['build', [npm, 'run', 'build']],
-  ['verify-landing', ['scripts/verify-landing.mjs']],
-  ['verify-rooms', ['scripts/verify-rooms.mjs']],
-  ['verify-archive-bundle', ['scripts/verify-archive-bundle.mjs']],
-  ['verify-holding', ['scripts/verify-holding.mjs']],
+  ['check', [...npm, 'run', 'check']],
+  ['lint', [...npm, 'run', 'lint']],
+  ['build', [...npm, 'run', 'build']],
+  ['verify-landing', [process.execPath, 'scripts/verify-landing.mjs']],
+  ['verify-rooms', [process.execPath, 'scripts/verify-rooms.mjs']],
+  ['verify-archive-bundle', [process.execPath, 'scripts/verify-archive-bundle.mjs']],
+  ['verify-holding', [process.execPath, 'scripts/verify-holding.mjs']],
 ];
 
 const start = performance.now();
-for (const [name, args] of steps) {
-  const result = spawnSync(process.execPath, args, { stdio: 'inherit' });
+for (const [name, [command, ...args]] of steps) {
+  const result = spawnSync(command, args, {
+    stdio: 'inherit', shell: command === 'npm' && process.platform === 'win32',
+  });
   if (result.error) console.error(result.error.message);
   console.log(`${result.status === 0 ? 'PASS' : 'FAIL'} ${name}`);
   if (result.status !== 0) {
