@@ -8,7 +8,7 @@ precision highp float;
 uniform sampler2D uSource;
 uniform vec4 uRect;
 uniform vec2 uViewport, uPointer;
-uniform float uCell, uDpr, uYaw, uWake, uAngle, uDissolve, uFront;
+uniform float uCell, uDpr, uYaw, uWake, uAngle, uDissolve, uFront, uSeal;
 out vec3 ink;
 out float coverage;
 const float bayer[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
@@ -29,6 +29,7 @@ void main(){
   pos += uDissolve*vec2((seed-.5)*180.,60.+420.*seed);
   float wake = uWake * exp(-length(pos-uPointer)/46.);
   coverage = smoothstep(.025,.105,tone+jitter)*(1.-uDissolve);
+  coverage *= mix(1.,1.-smoothstep(.47,.50,length(uv-.5)),uSeal);
   float radius = sqrt(max(0.,tone+jitter))*.58;
   gl_PointSize = max(1.,2.*radius*uCell*uDpr);
   gl_Position = vec4(pos/uViewport*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
@@ -71,10 +72,10 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   const loc = (name: string) => gl.getUniformLocation(program,name);
-  const u = Object.fromEntries(['Rect','Viewport','Pointer','Cell','Dpr','Yaw','Wake','Angle','Dissolve','Front'].map(k=>[k,loc('u'+k)]));
+  const u = Object.fromEntries(['Rect','Viewport','Pointer','Cell','Dpr','Yaw','Wake','Angle','Dissolve','Front','Seal'].map(k=>[k,loc('u'+k)]));
   return {
     dispose,
-    draw(p: Pose, yaw: number, pointer: number[], wake: number, dissolve=0, cell=3.6) {
+    draw(p: Pose, yaw: number, pointer: number[], wake: number, dissolve=0, cell=3.6, seal=0) {
       const dpr = Math.min(devicePixelRatio, innerWidth < 900 ? 2 : 1.5);
       const w = Math.round(innerWidth*dpr), h = Math.round(innerHeight*dpr);
       if (canvas.width!==w || canvas.height!==h) {
@@ -87,7 +88,7 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
       gl.uniform2f(u.Pointer,pointer[0],pointer[1]);
       gl.uniform1f(u.Dpr,dpr); gl.uniform1f(u.Cell,cell);
       gl.uniform1f(u.Yaw,yaw); gl.uniform1f(u.Angle,p.angle); gl.uniform1f(u.Wake,wake);
-      gl.uniform1f(u.Dissolve,dissolve); gl.uniform1f(u.Front,-.25);
+      gl.uniform1f(u.Dissolve,dissolve); gl.uniform1f(u.Front,-.25); gl.uniform1f(u.Seal,seal);
       gl.drawArrays(gl.POINTS,0,Math.ceil(p.w/cell)*Math.ceil(p.h/cell));
     }
   };

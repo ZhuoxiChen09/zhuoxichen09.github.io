@@ -89,14 +89,22 @@ export const nav = [
   { label: ui.contact, href: '/#contact' },
 ];
 type RoomItems = {
-  pictures: { src: string; caption: string };
-  notes: { title: string; body: string };
-  lines: { text: string; source: string };
+  pictures: { src: string; caption: string; alt?:string; focus?:string };
+  notes: { title: string; body: string; date?:string; dek?:string; tags?:string[] };
+  lines: { text: string; source: string; href?:string };
 };
 export type AsideRoom = {
   [K in keyof RoomItems]: { id: K; title: string; empty: string; items?: RoomItems[K][] }
 }[keyof RoomItems];
 
+const twoDigits = (n:number) => String(n).padStart(2,'0');
+export const rooms = {
+  number: twoDigits,
+  plate: (i:number,n:number,org:string) => 'Plate ' + twoDigits(i+1) + ' / ' + twoDigits(n) + ' — ' + org,
+  count: (i:number,n:number) => twoDigits(i+1) + ' / ' + twoDigits(n),
+  start:'2023', finish:'2027', unfiled:'No prints filed yet',
+  previousPhoto:'Previous photograph', nextPhoto:'Next photograph',
+};
 export const aside: { lede: string; rooms: AsideRoom[] } = {
   lede: 'Photographs, notes, and lines worth keeping.',
   rooms: [
