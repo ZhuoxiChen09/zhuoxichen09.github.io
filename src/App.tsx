@@ -11,7 +11,10 @@ import { RouterView } from './router';
 import Header from './components/Header';
 import SkipLink from './components/SkipLink';
 
+import { initialLanding } from './lib/landing-reload';
+
 export default function App() {
+  const initialVisit = useRef(true);
   const location = useLocation(),
     navigate = useNavigate();
   const engine = useRef<Archive | null>(null);
@@ -97,7 +100,8 @@ export default function App() {
       departedPlate.current = location.state.plate;
     const returning = path === '/' && engine.current?.mode === 'detail';
     if (returning) engine.current?.close();
-    if (path === '/' && (returning || Number.isFinite(location.state?.runwayY)))
+    if (initialVisit.current && home && initialLanding) window.scrollTo(0, initialLanding.y);
+    else if (path === '/' && (returning || Number.isFinite(location.state?.runwayY)))
       window.scrollTo(0, returning ? runwayY.current : location.state.runwayY);
     else if (location.hash)
       document.getElementById(location.hash.slice(1))?.scrollIntoView();
@@ -106,6 +110,7 @@ export default function App() {
         .getElementById('plate-' + departedPlate.current)
         ?.scrollIntoView();
     else window.scrollTo(0, 0);
+    initialVisit.current = false;
     if (home) departedPlate.current = '';
     if (!home && !fromArchive) {
       setPhase('shelf');

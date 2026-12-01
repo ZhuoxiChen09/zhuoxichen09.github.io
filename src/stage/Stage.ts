@@ -6,7 +6,7 @@ import { measurePins } from './anchors';
 import { dockPose, progress, beat, mix, type Pose } from './scenes';
 import { nextFrame, cancelFrame } from './clock';
 
-export function mountStage(root: HTMLElement) {
+export function mountStage(root: HTMLElement, resuming = false) {
   const canvas = root.querySelector<HTMLCanvasElement>('.print-stage')!;
   const sections = Array.from(
     root.querySelectorAll<HTMLElement>('[data-scene]')
@@ -119,11 +119,13 @@ export function mountStage(root: HTMLElement) {
       1 - Math.exp(-dt * 4.6)
     );
     const asideRect = aside.getBoundingClientRect();
+    const mark = asideMark.getBoundingClientRect();
+    // The short Aside can share a viewport with Letter. Hold the print on its
+    // mark until that mark scrolls away, even when Letter is already visible.
     const asideWeight =
       beat(innerHeight * 0.68 - asideRect.top, 0, innerHeight * 0.25) *
-      (1 - beat(innerHeight * 0.8 - bounds[5].top, 0, innerHeight * 0.6));
+      (1 - beat(-mark.bottom, 0, innerHeight * 0.4));
     if (asideWeight > 0) {
-      const mark = asideMark.getBoundingClientRect();
       pose.x = mix(pose.x, mark.left, asideWeight);
       pose.y = mix(pose.y, mark.top, asideWeight);
       pose.w = mix(pose.w, mark.width, asideWeight);
@@ -164,6 +166,7 @@ export function mountStage(root: HTMLElement) {
     ending.source(false);
     cancelFrame(frame);
     frame = 0;
+    delete root.dataset.resuming;
     root.dataset.stage = 'still';
     root
       .querySelectorAll<HTMLElement>('.proof-pins li')
@@ -172,16 +175,18 @@ export function mountStage(root: HTMLElement) {
     print = undefined;
   }
   async function configure() {
-    stop();
+    if (!resuming) stop();
+    resuming = false;
     if (!motion.matches) return;
     const token = generation;
     try {
       const source = await still.load();
       if (generation !== token) return;
       print = makePrint(canvas, source);
-      if (!print) return;
+      if (!print) { stop(); return; }
       root.dataset.stage = 'on';
-      schedule();
+      delete root.dataset.resuming;
+      draw(performance.now());
     } catch {
       stop();
     }

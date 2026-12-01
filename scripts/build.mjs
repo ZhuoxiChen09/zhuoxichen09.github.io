@@ -35,14 +35,14 @@ const loader = await createServer({
   appType: 'custom',
 });
 try {
-  const { pages, render } = await loader.ssrLoadModule('/src/prerender.tsx');
+  const { pages, render, reloadScript } = await loader.ssrLoadModule('/src/prerender.tsx');
   const { metaTags } = await loader.ssrLoadModule('/vite.config.ts');
   for (const path of [...pages, '/404']) {
     const html = template
       .replace(/<!--meta-start-->[\s\S]*?<!--meta-end-->/, () => metaTags(path))
       .replace(
         '<div id="root"></div>',
-        () => '<div id="root">' + render(path) + '</div>'
+        () => '<div id="root">' + render(path) + '</div>' + (path === '/' ? reloadScript : '')
       );
     const destination = join('dist', path.slice(1), 'index.html');
     await mkdir(dirname(destination), { recursive: true });

@@ -17,6 +17,7 @@ import './stage/shelf.css';
 import './stage/rooms.css';
 import './stage/letter.css';
 import { mountStage } from './stage/Stage';
+import { consumeLandingPosition, rememberLanding, restoreLandingShell } from './lib/landing-reload';
 
 function Shelf() {
   return <div className="frame"><Specimens /></div>;
@@ -37,7 +38,14 @@ const scenes = [
 
 function Landing() {
   const film = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => mountStage(film.current!), []);
+  useLayoutEffect(() => {
+    const root = film.current!;
+    const restored = consumeLandingPosition();
+    restoreLandingShell(restored);
+    const forget = rememberLanding(root);
+    const stop = mountStage(root, !!restored?.stage);
+    return () => { forget(); stop(); };
+  }, []);
   const blocks = scenes.map(({ id, View }) => <div key={id} data-scene={id}><View /></div>);
   return (
     <div className="film" ref={film}>
