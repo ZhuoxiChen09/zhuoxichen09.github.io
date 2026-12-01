@@ -1,67 +1,129 @@
-import { useState, type CSSProperties } from 'react';
-import type { AsideRoom } from '../content';
+import { useRef, useState } from 'react';
+import { rooms, type AsideRoom } from '../content';
 
-export default function RoomDeck({ room }: { room: AsideRoom }) {
+type Pictures = Extract<AsideRoom, { id: 'pictures' }>;
+
+function PhotoStack({ items }: { items: NonNullable<Pictures['items']> }) {
   const [index, setIndex] = useState(0);
-  const count = room.items?.length ?? 0;
-  if (!count) return <p>{room.empty}</p>;
-  const active = Math.min(index, count - 1);
-  const step = (delta: number) => setIndex(i => {
-    const next = Math.min(i, count - 1) + delta;
-    return room.id === 'pictures'
-      ? Math.max(0, Math.min(next, count - 1))
-      : (next + count) % count;
-  });
-
-  function pose(i: number): CSSProperties {
-    const distance = (i - active + count) % count;
-    const offset = room.id === 'pictures' ? i - active : distance > count / 2 ? distance - count : distance;
-    const depth = Math.abs(offset);
-    const focus = depth === 0;
-    const picture = room.id === 'pictures';
-    const scale = picture ? (focus ? 1 : 0.74) : (focus ? 1 : 0.86 * 0.94 ** (depth - 1));
-    return {
-      transform: `translateX(${offset * 83}%) translateY(${picture ? 0 : Math.min(depth, 2) * 3.9}%) rotate(${picture ? 0 : Math.sign(offset) * 7}deg) scale(${scale})`,
-      clipPath: picture && !focus ? 'inset(0 12% round 6%)' : undefined,
-      opacity: depth > 1 ? 0 : focus || picture ? 1 : 0.7,
-      zIndex: focus ? 2 : 1,
-    };
+  const top = useRef<HTMLImageElement>(null);
+  const moving = useRef(false);
+  const pos = index % items.length;
+  const photo = items[pos];
+  async function turn(dir: number) {
+    if (moving.current || items.length < 2) return;
+    moving.current = true;
+    if (
+      top.current &&
+      matchMedia('(prefers-reduced-motion:no-preference)').matches
+    ) {
+      const thrown = top.current.animate(
+        [
+          { transform: 'none' },
+          {
+            transform:
+              'translateX(' + dir * 70 + '%) rotate(' + dir * 9 + 'deg)',
+            opacity: 0,
+          },
+        ],
+        { duration: 720, easing: 'cubic-bezier(.45,0,.25,1)' }
+      );
+      await thrown.finished.catch(() => {});
+    }
+    setIndex((i) => (i + dir + items.length) % items.length);
+    moving.current = false;
   }
-
   return (
-    <div className="room-deck" onKeyDown={event => {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-      event.preventDefault();
-      step(event.key === 'ArrowLeft' ? -1 : 1);
-    }}>
-      <div className="room-cards" aria-live="polite">
-        {room.id === 'pictures' && room.items?.map((photo, i) => (
-          <figure key={i} aria-hidden={i !== active} style={pose(i)}>
-            <img src={photo.src} alt="" loading="lazy" />
-            {i === active && <figcaption>{photo.caption}</figcaption>}
-          </figure>
-        ))}
-        {room.id === 'lines' && room.items?.map((quote, i) => (
-          <blockquote key={i} aria-hidden={i !== active} style={pose(i)}>
-            <p>{quote.text}</p><cite>{quote.source}</cite>
-          </blockquote>
-        ))}
-        {room.id === 'notes' && room.items?.map((note, i) => {
-          const depth = (i - active + count) % count;
-          if (depth >= 5) return null;
-          const side = depth % 2 ? 1 : -1;
-          return <div className="room-note" key={i} aria-hidden={depth !== 0} style={{
-            transform: `translateX(${side * depth * 7}%) rotate(${side * depth * 4}deg) scale(${1 - depth * .025})`,
-            zIndex: 5 - depth,
-          }}>
-            {depth === 0 && <><h4>{note.title}</h4><p>{note.body}</p></>}
-          </div>;
-        })}
+    <div className="photo-stack">
+      <button
+        type="button"
+        className="photo-pile"
+        disabled={items.length === 1}
+        aria-label={rooms.nextPhoto}
+        onClick={() => void turn(1)}
+      >
+        {items.length > 1 && (
+          <img
+            aria-hidden="true"
+            alt=""
+            src={items[(pos + 1) % items.length].src}
+          />
+        )}
+        <img
+          ref={top}
+          src={photo.src}
+          alt={photo.alt ?? photo.caption}
+          style={{ objectPosition: photo.focus }}
+        />
+      </button>
+      <p aria-live="polite">{photo.caption}</p>
+      <div className="photo-controls">
+        <span>{rooms.count(pos, items.length)}</span>
+        <button
+          type="button"
+          disabled={items.length < 2}
+          aria-label={rooms.previousPhoto}
+          onClick={() => void turn(-1)}
+        >
+          ←
+        </button>
+        <button
+          type="button"
+          disabled={items.length < 2}
+          aria-label={rooms.nextPhoto}
+          onClick={() => void turn(1)}
+        >
+          →
+        </button>
       </div>
-      {count > 1 && <div className="method-tools">
-        <button type="button" disabled={room.id === 'pictures' && active === 0} aria-label={'Previous in ' + room.title} onClick={() => step(-1)}>←</button>
-        <button type="button" disabled={room.id === 'pictures' && active === count - 1} aria-label={'Next in ' + room.title} onClick={() => step(1)}>→</button>
-      </div>}
+    </div>
+  );
+}
+export default function RoomDeck({ room }: { room: AsideRoom }) {
+  if (!room.items?.length)
+    return (
+      <div className="empty-room">
+        {room.id === 'pictures' && (
+          <div className="blank-prints" aria-hidden="true">
+            <i />
+            <i />
+            <i>{rooms.unfiled}</i>
+          </div>
+        )}
+        {room.id === 'notes' && (
+          <div className="blank-note" aria-hidden="true" />
+        )}
+        {room.id === 'lines' && (
+          <div className="blank-lines" aria-hidden="true">
+            <i />
+            <i />
+          </div>
+        )}
+        <p>{room.empty}</p>
+      </div>
+    );
+  if (room.id === 'pictures') return <PhotoStack items={room.items} />;
+  if (room.id === 'notes')
+    return (
+      <div className="note-list">
+        {room.items.map((n, i) => (
+          <details key={i}>
+            <summary>
+              <strong>{n.title}</strong> <time>{n.date}</time>
+              <span>{n.dek}</span>
+            </summary>
+            <article>{n.body}</article>
+          </details>
+        ))}
+      </div>
+    );
+  return (
+    <div className="quote-list">
+      {room.items.map((q, i) => (
+        <blockquote key={i}>
+          <p>{q.text}</p>
+          <cite>{q.href ? <a href={q.href}>{q.source}</a> : q.source}</cite>
+        </blockquote>
+      ))}
     </div>
   );
 }

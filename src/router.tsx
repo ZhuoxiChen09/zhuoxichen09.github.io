@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import CasePage from './components/CasePage';
 import CvPage from './components/CvPage';
 import NotFound from './components/NotFound';
-import HeroSlot, { ArrivalNotes, FilmStill } from './components/HeroSlot';
+import HeroSlot, { ArrivalNotes } from './components/HeroSlot';
 import Proof from './components/Proof';
 import Specimens from './components/Specimens';
 import Experience from './components/Experience';
@@ -14,40 +14,15 @@ import './stage/stage.css';
 import './stage/measure.css';
 import './stage/sheet.css';
 import './stage/shelf.css';
+import './stage/rooms.css';
 import { mountStage } from './stage/Stage';
 
 function Shelf() {
   return <div className="frame"><Specimens /></div>;
 }
-// Roles and Study are one passage: text on the left, a rail on the right
-// that the figure travels down as the plates scroll past.
-function Rail({ scene }: { scene: 'roles' | 'study' }) {
-  return (
-    <div className="rail">
-      <div className="dock" data-dock={scene}>
-        <FilmStill />
-      </div>
-    </div>
-  );
-}
-function Roles() {
-  return (
-    <div className="frame film-layout plates">
-      <Experience />
-      <Rail scene="roles" />
-    </div>
-  );
-}
+function Roles() { return <Experience ledger />; }
 function Study() {
-  return (
-    <div className="frame film-layout plates">
-      <div className="study-copy">
-        <Education />
-        <Aside />
-      </div>
-      <Rail scene="study" />
-    </div>
-  );
+  return <div className="frame study-rooms"><Education plate /><Aside /></div>;
 }
 
 const scenes = [
