@@ -135,6 +135,13 @@ export function consumeLandingPosition() {
 }
 
 export function rememberLanding(root: HTMLElement) {
+  // Media queries can stop matching once the document starts unloading.
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let reduced = motion.matches;
+  function preferenceChanged(event: MediaQueryListEvent) {
+    reduced = event.matches;
+  }
+  motion.addEventListener('change', preferenceChanged);
   function save() {
     if (location.pathname !== '/' || !root.getClientRects().length) return;
     const pins = root.querySelectorAll<HTMLElement>('.proof-pins li');
@@ -160,7 +167,7 @@ export function rememberLanding(root: HTMLElement) {
       width: innerWidth,
       height: innerHeight,
       y: scrollY,
-      reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      reduced,
       stage: root.dataset.stage === 'on',
       docked: root.dataset.docked === 'true',
       shelf:
@@ -179,5 +186,8 @@ export function rememberLanding(root: HTMLElement) {
     }
   }
   window.addEventListener('pagehide', save);
-  return () => window.removeEventListener('pagehide', save);
+  return () => {
+    window.removeEventListener('pagehide', save);
+    motion.removeEventListener('change', preferenceChanged);
+  };
 }
