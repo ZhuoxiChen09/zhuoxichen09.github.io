@@ -1,15 +1,38 @@
 # What the owner provides
 
-Everything here goes into **`materials/`**, which is gitignored, so it stays on your PC. Agents turn it into web files in `public/media/`. Full specs and the reasons behind them are in `docs/PRD-v3.md` §5 – §6.
+Everything here goes into **`materials/`**, which is gitignored, so it stays on your PC. Codex turns it into web files in `public/media/`. Full specs and the reasons behind them are in `docs/PRD-v3.md` §5 – §6.
 
-**Shortest path to a finished site:**
+## Your steps, in short (updated 1 Dec 2026)
 
-1. Decide D1.
-2. Do the scan.
-3. Run the six cover loops.
-4. After you approve a still, run Kling A and E.
+**Answer two questions** (tell Claude or Codex in chat):
+- [ ] Email: show it on the site, or remove it?
+- [ ] D4: do you want the optional walking clip? Yes or no.
 
-None of this blocks phases P1 – P6; those run on the current still.
+**Once per computer:** when Codex, Cursor or Claude Code first asks you to log in to Scrolltide, approve it in the browser. Do this once per tool.
+
+**Once, after phase H is pushed:** open GitHub → Actions → "Deploy site to GitHub Pages" → Run workflow → target **holding**. Never pick **site** until you want to launch.
+
+**P8: six cover loops** (no approval needed; these are not your face)
+1. On your PC, in the repo folder, run `git pull`, then `npm ci`, then `node scripts/export-covers.mjs`. It makes six start pictures in `materials/stills/`.
+2. In Kling, make one 5-second square (1:1) video from each picture. Use the prompts in §3a below. Make 2 – 4 takes of each.
+3. Throw away a take if it shows letters or numbers, changes colour, moves the camera, or jumps when it loops.
+4. Save the best one as `materials/kling/cover-<name>.mp4`.
+5. Tell Codex on your PC: "Run P8 from docs/UPGRADE-PLAN.md."
+
+**P9: the opening and contact clips** (needs your approval of a photo first)
+1. Choose D1. Claude recommends a real photo, not a cartoon.
+2. Take a front-facing head-and-shoulders photo against a plain wall, in soft light, at least 2048 px tall. Save it as `materials/stills/source-front.png`.
+3. Tell Claude or Codex: "I approve source-front.png as the source still."
+4. In Kling, make `arrive.mp4` and `contact.mp4`, each 16:9 and 5 seconds. Use the prompts in §3b below.
+5. Throw away a take if your face changes, your hair changes or the background moves.
+6. Save both in `materials/kling/`. Tell Codex on your PC: "Run P9 from docs/UPGRADE-PLAN.md." Codex takes the last frame itself.
+7. Optional: `turn.mp4` (clip D) lets your figure turn between roles in Experience. Without it, the figure stays still there.
+
+P8 and P9 must run in Codex on your own PC. Your media never goes into git, so a cloud agent can't see it.
+
+**On hold:** the 3D head scan (§1, phase P7). Skip it for now.
+
+---
 
 ## 0. Decisions (reply in chat or edit `docs/PRD-v3.md` §11)
 
@@ -17,7 +40,7 @@ None of this blocks phases P1 – P6; those run on the current still.
 - [ ] **D4 — optional beat:** a walk clip between Selected work and Experience (adds about 5 MB). Yes or no.
 - [ ] **Email on the site?** If yes, create `materials/inbox/contact-email.txt` containing just the address.
 
-## 1. Phone 3D head scan → `materials/scan/` (unlocks P7, the Heliotrope bust)
+## 1. Phone 3D head scan → `materials/scan/` (unlocks P7, the Heliotrope bust) — ON HOLD
 
 **What you need:** a phone and a helper who walks around you. Use Scaniverse (free), Polycam or KIRI Engine, in object or photo mode (not room mode).
 
@@ -98,7 +121,7 @@ None of this blocks phases P1 – P6; those run on the current still.
 | `walk.mp4` *(only if D4 = yes)* | 16:9 · 5–8 s | source still | — | `The man turns from the camera and walks calmly to the right edge of frame, the plain background slowly darkening to deep green, steady locked-off camera, smooth natural gait, waist-up framing.` |
 | `turn.mp4` *(only if the scan fails)* | 1:1 · 5 s | 3/4-left still | 3/4-right still | `The man slowly turns his head from his left to his right in one smooth continuous motion, shoulders and body completely still, eyes leading the turn slightly, neutral expression, locked-off camera, plain flat bottle-green background.` |
 
-- [ ] Also save **`contact-last.png`**: the exact last frame of `contact.mp4`, as a screenshot or export at full resolution. The agent cuts it out to alpha.
+- `contact-last.png` (the last frame of `contact.mp4`) is now made by Codex in P9. You don't need to export it.
 - **Reject a take** if the face drifts from your likeness, the hair changes or the background moves. Regenerate rather than keep it.
 
 ## 4. Aside rooms → `materials/aside/` (optional; the rooms stay empty without it)

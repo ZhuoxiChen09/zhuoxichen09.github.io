@@ -4,7 +4,7 @@ Codex, Cursor, Claude Code and any other agent: read this file first. It sets th
 
 ## 1. What this repo is
 
-The personal site of **Zhuoxi (Derrick) Chen**, served at https://zhuoxichen09.github.io and deployed to GitHub Pages from `main` by `.github/workflows/pages.yml`. It serves two readers:
+The personal site of **Zhuoxi (Derrick) Chen**, served at https://zhuoxichen09.github.io by GitHub Pages. **The full site is not public yet.** Deploys are manual only (`.github/workflows/pages.yml`, "Run workflow"). Until the owner says "launch", only the holding page may be deployed. Never deploy the full site on your own. It serves two readers:
 
 1. A 2027 new-grad ML / data / backend recruiter, who should reach the name, role, numbers, projects and CV in under a minute.
 2. An MS/PhD reader, who opens a case and finds Question, Method, Evidence and Limits.
@@ -47,40 +47,58 @@ The visual reference is `docs/design-review/v3/index.html`. Serve `docs/design-r
 
 **Licensed sources and media**
 - Scrolltide prompts and template source are **paid and licensed**. Never commit `vendor/scrolltide/**`, never paste template source or prompt text into the repo, and never add Scrolltide marketing MP4s. Implement from the mechanisms described in `docs/PRD-v3.md`.
-- If you have the Scrolltide MCP, you may read a prompt to check a number. Do not copy its code.
+- Read Scrolltide prompts through the Scrolltide MCP, or from `vendor/scrolltide/` after `npm run scrolltide:sync` (phase S). Read the whole prompt to learn the mechanism and its numbers. Then write our own code. Never paste a prompt's code or text into a tracked file: this repo is public, and the licence forbids redistributing a template "in part".
 - `materials/**` is the owner's gitignored drop-off. Built media goes to `public/media/` through `scripts/` (ffmpeg / pack-bust), within the PRD-v3 §4 budgets: all motion media ≤ 25 MB, any single file ≤ 6 MB.
 - Do not generate images or video, and do not call Kling or any paid API, unless the owner says so in your session. Media is the owner's to produce (see `docs/OWNER-MATERIALS.md`).
 - The strings `hero.mp4`, `r2.dev` and `covers.zip` must not appear in `src/`.
 
 ## 4. How to work
 
-- **One phase at a time.** Do exactly the phase prompt you were given. Do not start the next phase.
-- **Branch:** `agent/<phase-id>-<short-name>`, for example `agent/p2-specimens`, from the latest `main`. Never force-push `main`. Open a PR to `main` unless the owner says to push directly.
-- **Commits:** small and logical. Messages say what changed and why, in plain English.
-- **Before you finish a phase, run:**
+**Roles**
+- **Codex is the builder.** It writes the code, runs the gate and pushes.
+- **Claude is the designer and reviewer.** It writes each phase brief in `docs/UPGRADE-PLAN.md`, checks every push in a browser and writes fix lists. It does not write feature code.
+- **The owner** supplies media and decisions, and is the only one who can launch.
+- Cursor or any other agent works as a builder, under the same rules as Codex.
+
+**One phase at a time.** Do exactly the phase prompt you were given. Do not start the next phase.
+
+**Branch: `main` only**
+- Everyone works on `main`. No feature branches and no PRs, unless the owner asks for one.
+- Run `git pull --rebase` before you start and again before you push.
+- Never force-push `main`. Never rewrite pushed history.
+- If two agents work at once, each phase names the files it owns. Do not edit another running phase's files.
+
+**The gate: nothing reaches `main` unless it passes**
+- From a clean install, run:
   ```bash
   npm ci
-  npm run check
-  npm run lint
-  npm run build
-  node scripts/verify-landing.mjs
+  npm run verify
   ```
-  `npm run check` runs the template checker. `node scripts/verify-landing.mjs` is the frozen-film and browser check; it needs Playwright and is added in phase P0. If any of these fail, fix the cause. Do not weaken a check to get green. If a check must change because a rule changed in PRD-v3, change it in the same commit and say why.
-- **Browser pass** for any visual change: desktop 1440×900, 1024×768, phone 390×844, and desktop with reduced motion. Scroll the whole landing forward and back. Open one specimen, return, and confirm it is the same front object. Read `/cv`. Look at screenshots; don't just trust code.
-- **Stop and ask the owner** when:
-  - a phase needs media that isn't in `materials/` or `public/media/`;
-  - you would need to change a claim, a locked constant or a dependency rule;
-  - the design draft and the PRD disagree;
-  - a check can only pass by weakening it.
-  Work on what you can, and list what is blocked.
+  `npm run verify` (added in phase B) runs `check`, `lint`, `build`, `verify-landing`, `verify-rooms`, `verify-archive-bundle` and, from phase H on, `verify-holding`. Until phase B lands, run `npm run check`, `npm run lint`, `npm run build`, `node scripts/verify-landing.mjs`, `node scripts/verify-rooms.mjs` and `node scripts/verify-archive-bundle.mjs` one by one.
+- The pre-push hook from phase B runs the same gate and blocks the push if it fails. Never bypass it. `git push --no-verify` is forbidden.
+- GitHub runs the gate again on every push. If it is red on `main`, fixing it comes before any other work.
+- Fix the cause of a failure. Never weaken, skip or delete a check to get green. If a check must change because a rule changed, change it in the same commit and say why.
+
+**Commits:** small and logical. One commit per numbered item when a phase lists items. Messages say what changed and why, in plain English.
+
+**Browser pass** for any visual change: desktop 1440×900, 1024×768, phone 390×844, and desktop with reduced motion. Scroll the whole page forward and back. Look at screenshots; don't just trust code. Save screenshots outside the repo and list their paths in the report.
+
+**Review:** after you push a phase, Claude reviews it against the brief. A phase is done only when Claude marks it done in the phase map. Fix lists come back as a short follow-up phase (for example `H-fix`).
+
+**Stop and ask the owner** when:
+- a phase needs media that isn't in `materials/` or `public/media/`;
+- you would need to change a claim, a locked constant or a dependency rule;
+- the brief and the PRD disagree;
+- a check can only pass by weakening it.
+Work on what you can, and list what is blocked.
 
 ## 5. Report format (end of every phase)
 
 ```
 Phase: <id and name>
-Branch / PR: <name or link>
+Pushed: <commit hashes on main>
 Changed: <files and one line each on what and why>
-Checks: check ✓/✗ · lint ✓/✗ · build ✓/✗ · verify-landing ✓/✗ (paste failures)
+Gate: npm run verify ✓/✗ (each check; paste failures) · GitHub checks ✓/✗
 Browser pass: desktop / 1024 / 390 / reduced motion: what you saw, with screenshot paths
 Not done / blocked: <items, and what the owner must supply or decide>
 ```

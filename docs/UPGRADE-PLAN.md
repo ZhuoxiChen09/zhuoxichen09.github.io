@@ -1,30 +1,402 @@
 # Upgrade plan: phases and copy-paste prompts
 
-The owner (or a supervising agent) hands **one phase prompt at a time** to Codex, Cursor or Claude Code. Each prompt stands alone. Every agent first reads `AGENTS.md`, which sets the rules, and `docs/PRD-v3.md`, which describes what to build.
+**How this works (from 1 December 2026)**
+
+- **Codex builds.** Paste one phase prompt at a time into Codex (or Cursor). It writes the code, passes the gate and pushes to `main`.
+- **Claude designs and reviews.** Claude writes these briefs, checks every push in a browser at four sizes and writes fix lists. A phase is done only when Claude marks it done below.
+- **The owner supplies media and decisions**, and is the only one who can launch.
+- **`main` only.** No feature branches. Every push must pass `npm run verify` (see `AGENTS.md` §4).
+- **Not public yet.** Deploys are manual. Only the holding page may go online until the owner says "launch".
+
+Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build).
 
 **Visual reference:** `docs/design-review/v3/index.html`. Serve it with `npx serve docs/design-review` and open `/v3/`.
 **Owner inputs:** `docs/OWNER-MATERIALS.md`.
 
 ## Phase map
 
-| Phase | What | Needs from owner | Blocked by |
+| Phase | What | Who / needs | Status |
 | --- | --- | --- | --- |
-| P0 | Baseline: branches merged, rules, checks | — | **done** (30 Nov 2026) |
-| P1 | Stage and halftone print on the still; Arrive layout | — | P0 |
-| P2 | Measure: six pins on the figure | — | P1 |
-| P3 | Measure → Specimens: sheet and dissolve | — | P2 |
-| P4 | Specimens: Sable shelf with index, sheet and runway | — | P3 (can run in parallel with P5 and P6) |
-| P5 | Experience, Education and Aside rooms | — | P1 |
-| P6 | Letter: wordmark and held figure | — | P1 |
-| R1 | Refinement of P1 – P6 from the 30 Nov review | — | PR #7 merged |
-| P7 | Phone scan → live dithered bust | `materials/scan/head-raw.glb` | P2 and the owner's scan |
-| P8 | Cover loops on the shelf and plates | six Kling cover MP4s | P4 and the owner's clips |
-| P9 | Identity clips: paint-back and Letter handoff | D1-approved still + Kling A and E | P3, P6 and the owner's clips |
-| P10 | QA, performance, accessibility, launch | — | everything you want shipped |
+| P0 – P6, R1 | Stage, pins, sheet, shelf, rooms, letter, refinement | — | **done** (1 Dec 2026, PRs #1 – #8) |
+| **B** | The gate: `npm run verify`, pre-push hook, GitHub checks | Codex | next |
+| **H** | High-end holding page; deploy switch (holding or full site) | Codex, then the owner presses "Run workflow" once | after B |
+| **A** | Housekeeping: docs, README, email decision | Codex + owner's email answer | after H |
+| **S** | Scrolltide on every machine: MCP configs, manifest, `scrolltide:sync` | Codex; owner approves the browser login once per tool per machine | after B |
+| **C** | QA pass (Lighthouse, keyboard, screen reader, contrast, budgets, bundle size) | Codex | after B |
+| **P11a** | Case pages: cover pill opens to full bleed, evidence rail, Question read-along | Codex | after S |
+| **P11b** | Letter: dot-matrix wordmark that lights under the cursor | Codex | after S |
+| **P11c** | 404: dots that the pointer pushes aside | Codex | after P11b |
+| P7 | Phone scan → live dithered bust | owner's scan | **on hold** (owner decision, 1 Dec 2026) |
+| P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
+| P9 | Identity clips: paint-back and Letter handoff | D1-approved still + Kling A and E; runs on the owner's PC | waiting for D1 and clips |
+| L | Launch: final QA, then deploy the full site | everything you want shipped + the owner's "launch" | last |
 
-Run P1 → P2 → P3 → P4 in order. P5 and P6 can follow P1 in parallel, on separate branches. P7 – P9 wait for owner media. R1 (refinement) needs nothing from the owner and can run as soon as PR #7 is merged.
+**Order:** B → H → A. S and C can run after B, one at a time or in parallel (they own different files). P11a and P11b need S. P8 and P9 run whenever the owner's clips exist.
+
+**Files each phase owns** (so two agents never collide):
+- B: `package.json` scripts, `.githooks/`, `.github/workflows/checks.yml`
+- H: `holding/`, `src/holding/`, `scripts/build-holding.mjs`, `scripts/verify-holding.mjs`, `.github/workflows/pages.yml`, the `holding` block in `src/content.ts`
+- A: `README.md`, `docs/PRD-v3.md` §11 – §12, `docs/OWNER-MATERIALS.md` §0
+- S: `.mcp.json`, `.cursor/mcp.json`, `vendor/scrolltide/README.md`, `vendor/scrolltide/manifest.json`, `scripts/scrolltide-sync.mjs`, `.gitignore`, the vendor rule in `scripts/template-check.mjs`
+- C: whatever it fixes, listed in its report; it must not touch files of a running P11 phase
+- P11a: `src/components/CasePage.tsx`, new `src/components/case/*`, case CSS
+- P11b / P11c: `src/lib/dotword.ts`, `src/components/Contact.tsx`, `src/components/NotFound.tsx`, letter and 404 CSS
+
+## How Claude reviews a push
+
+Claude pulls `main`, runs `npm ci && npm run verify`, then opens the page at 1440×900, 1024×768, 390×844 and 1440 with reduced motion, scrolling forward and back. A phase passes only if:
+
+1. the gate is green locally and on GitHub;
+2. it matches the brief's numbers and layout;
+3. all text is readable at rest, with contrast ≥ 4.5:1 for body text and ≥ 3:1 for large type;
+4. lime stays on at most four elements per viewport;
+5. reduced motion and phones show the still layout with nothing hidden;
+6. no new dependency, no Scrolltide code or text, no invented claim.
+
+Anything else comes back as a short fix phase (`<id>-fix`) with numbered items.
 
 ---
+
+## B — The gate
+
+```text
+You are the builder on ZhuoxiChen09/zhuoxichen09.github.io. Read AGENTS.md and follow it exactly. Work on main. Run git pull --rebase first.
+
+GOAL
+One command proves a change is safe, git refuses to push without it, and GitHub runs it again on every push.
+
+BUILD
+1. package.json scripts:
+   - "verify": runs, in order and stopping at the first failure: npm run check, npm run lint, npm run build, node scripts/verify-landing.mjs, node scripts/verify-rooms.mjs, node scripts/verify-archive-bundle.mjs. Write it as a small Node script (scripts/verify.mjs) so it works the same in PowerShell, bash and CI. Print one PASS/FAIL line per step and the total time.
+   - Phase H will add verify-holding to this list. Leave a clear array in scripts/verify.mjs so H can append one line.
+2. Pre-push hook:
+   - .githooks/pre-push (POSIX sh, works in Git for Windows) runs npm run verify and exits non-zero on failure.
+   - "prepare": "git config core.hooksPath .githooks" in package.json, so npm ci installs it. It must not fail when .git is absent (for example in a tarball install): guard it.
+   - Make the hook executable in git (git update-index --chmod=+x).
+3. .github/workflows/checks.yml:
+   - on: push (all branches) and pull_request.
+   - ubuntu-latest, Node 22, npm cache, npm ci, npx playwright install --with-deps chromium (Playwright stays 1.63.0), npm run verify.
+   - Upload verify-landing screenshots or logs as an artifact only on failure, if the scripts write any.
+4. Do NOT touch .github/workflows/pages.yml. It is manual-only on purpose. Phase H changes it.
+
+ACCEPTANCE
+- npm ci then npm run verify passes on a clean clone.
+- Prove the hook works: make a throwaway local change that breaks npm run lint, try git push, and show it is refused. Revert the change. Do not commit it.
+- The first push of this phase shows a green "checks" run on GitHub. Paste its URL.
+- Report per AGENTS.md §5.
+```
+
+## H — High-end holding page and the deploy switch
+
+```text
+You are the builder. Read AGENTS.md and follow it exactly. Work on main. Phase B must be done.
+
+GOAL
+The full site stays offline. Visitors see a high-end holding page that previews the real hero: the same portrait print, the same type and the same bottle green. The deploy workflow becomes a manual switch: "holding" or "site".
+
+DESIGN (Claude's brief; match it exactly)
+- Canvas: one full-viewport screen, background bottle green #175236. No scrolling on desktop (100svh). Text colour paper #e9e3d0. Deep ink #0d3523 only inside the print's darkest shadows.
+- Portrait: public/media/portrait-still.webp printed as round paper dots on transparent, drawn on ONE 2D canvas (no WebGL, no three). Cell 3.6 CSS px, dot radius ∝ sqrt(tone), a 4×4 Bayer matrix only jitters the threshold, deep ink in the deepest shadow. The same look as the landing print (src/stage/print.ts): read it and match the tone curve, but write a small 2D version. Bust centred, height about 62vh, bottom edge touching the viewport bottom.
+- Name: "Zhuoxi" left of the head and "Chen" right of it, Newsreader, about 7.4vw, as on the landing's Arrive scene. Keep at least 16px between each half and the printed figure at every width from 900 to 1920. The h1 contains "Zhuoxi Chen" for screen readers (split visually, duplicate aria-hidden), as on the landing.
+- Top-left: a 32px lime rule (#d7f264), then person.eyebrow in Geist Mono, uppercase, 11px, letter-spacing 0.14em.
+- Bottom-left, max 34ch: person.headline (first line italic, as on the landing), then holding.notice, then holding.detail in 15px Geist.
+- Bottom-right: holding.caption in Geist Mono 11px, then LinkedIn and GitHub links from socials (with glyph.outbound). Links are paper text with a 1px underline offset 4px; on hover and focus the underline turns lime. Focus ring visible.
+- Lime budget: at most the rule and the hovered or focused link. Never lime text at rest.
+- Motion, once on load: every dot starts lower and smaller (seeded random offset 40 – 220px down, ±30px sideways, radius 0) and springs into place over about 1.6s, staggered from the bottom row to the top, so the portrait "prints in" from the shoulders up. Name, lines and links fade and rise 12px after the dots pass 60%. After that, nothing moves. Total main-thread work after settle: zero (no rAF loop left running).
+- Reduced motion: the finished print and all text, at rest, from the first frame.
+- Phone (< 900px): stacked in normal flow: eyebrow, name on one line (about 14vw), the print at 4:5 full width, headline, notice, detail, links, caption. Nothing overlaps.
+- No email, no CV, no project names. Those wait for the launch.
+
+COPY (add to src/content.ts as `export const holding = {...}`; reuse existing strings for everything else)
+- notice: 'The full site is in press.'
+- detail: 'Selected work, experience and the CV arrive with it.'
+- caption: 'Fig. 0 — Zhuoxi Chen, proof print'
+- title (page <title>): person.legalName
+The owner may change these words later; do not add any other new copy.
+
+BUILD
+1. holding/index.html + src/holding/main.ts + src/holding/holding.css. It must NOT import React, react-router, motion, three or src/App. Import only src/content.ts and the two fontsource variable fonts (latin subsets only).
+2. scripts/build-holding.mjs: a separate Vite build with holding/index.html as the only input, output dist-holding/. Copy portrait-still.webp, favicon.svg, og.jpg and robots.txt. Write dist-holding/404.html as a copy of index.html, so every old URL (/work/…, /cv) lands on the holding page. Meta: title, description (metadata('/') from content.ts), canonical origin + '/', og tags with /og.jpg. Add "build:holding" to package.json scripts. Add dist-holding/ to .gitignore.
+3. scripts/verify-holding.mjs (Playwright): build:holding, serve dist-holding, then at 1440×900, 1024×768, 390×844 and 1440 with reduced motion check:
+   - h1 text includes "Zhuoxi Chen"; LinkedIn and GitHub hrefs match socials;
+   - no request for a three, React or Archive chunk; total transferred bytes ≤ 450 KB;
+   - name halves ≥ 16px clear of the print's canvas box (desktop sizes);
+   - after 2.5s no rAF callbacks keep running (count frames over 1s: must be 0 on desktop);
+   - reduced motion: the canvas is fully drawn on the first frame;
+   - /work/midi-composer and /cv return the holding page (404.html);
+   - no console errors.
+   Append it to the list in scripts/verify.mjs.
+4. .github/workflows/pages.yml: keep workflow_dispatch only (no push trigger). Add an input `target` (type choice: holding, site; default holding). target=holding runs npm ci, npm run build:holding and uploads dist-holding. target=site runs today's npm run build and uploads dist. Add a comment at the top: "site = launch. Only the owner runs it."
+5. After the gate passes and you push, tell the owner to open GitHub → Actions → "Deploy site to GitHub Pages" → Run workflow → target: holding. (If you have gh access with workflow permission you may dispatch target=holding yourself. Never dispatch target=site.)
+
+ACCEPTANCE
+- npm run verify passes, including verify-holding.
+- Screenshots at 1440, 1024, 390 and reduced motion, plus a 3-frame strip of the print-in (0s, 0.8s, 1.6s).
+- Report per AGENTS.md §5, and state that the full site has not been deployed.
+```
+
+## A — Housekeeping
+
+```text
+You are the builder. Read AGENTS.md. Work on main. Phases B and H must be done.
+
+DO
+1. README.md: replace the Deployment section. Say: deploys are manual; target "holding" is the current public page; target "site" is the launch and only the owner runs it. Mention npm run verify and the pre-push hook under Local preview. Keep PowerShell examples.
+2. docs/PRD-v3.md: in §11 record D2 = scan on hold (P7 paused by the owner on 1 Dec 2026; the Experience figure stays the still unless Kling clip D arrives). In §12 replace the vendor/scrolltide open item with "Solved by phase S: npm run scrolltide:sync".
+3. Email: src/content.ts has person.email filled in, but AGENTS.md says it stays empty until materials/inbox/contact-email.txt exists. Ask the owner: keep or remove? If keep: update the AGENTS.md rule to say the owner approved it on <date>. If remove: set it to ''. Do not guess; if no answer, leave it and list it as blocked.
+4. docs/OWNER-MATERIALS.md §0: tick the decisions the owner has made (see this phase map).
+
+ACCEPTANCE
+- npm run verify passes. Report per AGENTS.md §5.
+```
+
+## S — Scrolltide on every machine
+
+```text
+You are the builder. Read AGENTS.md §3 (licensed sources) carefully. Work on main. Phase B must be done.
+
+FACTS (checked on scrolltide.co/mcp and /terms, 1 Dec 2026)
+- MCP server: https://www.scrolltide.co/api/mcp, HTTP transport, browser OAuth sign-in, no API key. Read-only.
+- The owner's Yearly plan includes the whole library. Limit: 40 different items per account per 24 hours; re-opening an item already opened does not count.
+- Licence: personal and client sites only; no redistribution "as a whole, in part, or modified". This repo is PUBLIC, so prompt text and template code must never be committed.
+
+GOAL
+On any machine, any of Claude Code, Cursor or Codex can reach Scrolltide, and one command downloads every prompt we use into the gitignored vendor/scrolltide/.
+
+BUILD
+1. Connection configs, committed (they contain only the public URL, no secrets):
+   - .mcp.json: {"mcpServers":{"scrolltide":{"type":"http","url":"https://www.scrolltide.co/api/mcp"}}}
+   - .cursor/mcp.json: {"mcpServers":{"scrolltide":{"url":"https://www.scrolltide.co/api/mcp"}}}
+   - Codex has no project config: document the two commands in vendor/scrolltide/README.md:
+       codex mcp add scrolltide --url https://www.scrolltide.co/api/mcp
+       codex mcp login scrolltide
+   Check each tool's current docs and the tabs on https://www.scrolltide.co/mcp, and correct these snippets if they changed. Say in the report which ones you verified.
+2. vendor/scrolltide/manifest.json, committed: the slugs we use and where, names only. Start with the PRD-v3 set plus P11:
+   heliotrope, ondine, katana, grana, cold-club, either, vesper, macaw, threshold, sable, clutch, scroll-index, quarto, team-roster, step-path, photo-stack, zoom-reveal, umbra, particle-text, marlin, ora.
+   For each: { "slug", "kind", "usedIn": "<phase or file>" }. Look up kind and confirm each slug exists with the MCP's search_library (search is free; it does not count against the limit). Drop or rename any slug that does not exist and say so.
+3. .gitignore: keep vendor/scrolltide/** ignored; allow only README.md and manifest.json.
+4. scripts/scrolltide-sync.mjs + "scrolltide:sync" in package.json:
+   - Uses @modelcontextprotocol/sdk (devDependency only; the owner approved this on 1 Dec 2026) with the streamable HTTP client and its OAuth support.
+   - First run on a machine: opens the browser for the Scrolltide approval, receives the redirect on a localhost port, and stores tokens in the user's home folder (~/.scrolltide-sync/tokens.json, mode 600). Never inside the repo.
+   - For each manifest slug whose vendor/scrolltide/<slug>.prompt.md is missing: call get_prompt and write it. For kind "shader" also fetch format "component_code" into <slug>.component.tsx. --force refetches everything.
+   - Before fetching, call my_plan and print items used / limit. Stop before the limit and say which slugs are left.
+   - Print one line per slug: fetched, skipped (already here) or failed (reason).
+   - No network or auth in CI: the script is never part of npm run verify.
+5. scripts/template-check.mjs: FAIL if git ls-files lists anything under vendor/scrolltide/ except README.md and manifest.json. FAIL if any tracked file outside vendor/ contains a line of 80+ characters that also appears in a local vendor/scrolltide/*.prompt.md (skip this second check when vendor/ has no prompts, as in CI).
+6. Rewrite vendor/scrolltide/README.md in simple steps: per tool setup, the first-login step, npm run scrolltide:sync, the licence rule, and "cloud sessions use their own Scrolltide connector instead".
+
+ACCEPTANCE
+- npm run verify passes.
+- Show the guard working: git add -f a dummy vendor/scrolltide/test.prompt.md, run npm run check, see FAIL, then unstage and delete it.
+- On the owner's machine (or yours, if you are local and the owner approves the login): npm run scrolltide:sync fetches the manifest; a second run skips everything. Paste both summaries.
+- Report per AGENTS.md §5.
+```
+
+## C — QA pass
+
+```text
+You are the builder. Read AGENTS.md and docs/PRD-v3.md §7 and §10. Work on main. Phase B must be done. Do not touch files owned by a P11 phase that is running.
+
+DO
+1. Lighthouse (mobile and desktop) on the built full site served locally (npm run build && npm run preview) for /, /work/midi-composer and /cv. Fix anything below 90 for performance, accessibility or best practices that our code caused. List what you could not fix and why.
+2. Keyboard-only pass: skip link, header, the six pins, index, shelf (Enter / Esc), a case page, back. Screen-reader spot check (NVDA or VoiceOver): the portrait alt text, canvases aria-hidden, pins announced as links.
+3. Contrast: measure every resting text colour on its real background. List each pair and its ratio. Fix anything under 4.5:1 (body) or 3:1 (large).
+4. Media budget: add a template-check rule that fails if public/media/ totals more than 25 MB or any one file is over 6 MB.
+5. /cv: prints in black ink, and the downloaded PDF is named Zhuoxi-Chen-CV.pdf.
+6. Bundle: the main chunk index-*.js is 461 kB (151 kB gzip). Find what is in it (rollup-plugin-visualizer is not allowed as a dependency; use the build output's modules list like scripts/verify-archive-bundle.mjs does). Lazy-load what the first screen does not need (for example the case-page-only figures and RoomDeck) if it is a clean change. Do not raise chunkSizeWarningLimit. Report before/after sizes.
+7. Update docs/PRD-v3.md §10 with what is now true.
+
+ACCEPTANCE
+- npm run verify passes. The report lists every score, ratio and size, with before and after.
+```
+
+## P11a — Case pages: cover pill, evidence rail, Question read-along
+
+```text
+You are the builder. Read AGENTS.md, docs/PRD.md §6 (case pages) and docs/PRD-v3.md §7. Work on main. Phases B and S must be done.
+Read these Scrolltide prompts in full first (vendor/scrolltide/ or the MCP): zoom-reveal, step-path, ondine. Take the mechanism and its timing. Write our own code. Do not copy theirs.
+
+WHY
+Case pages are where the MS/PhD reader spends time, and today they only fade up. They should feel as authored as the landing, without slowing a recruiter down.
+
+DESIGN (Claude's brief)
+1. Opening: the cover pill (Zoom Reveal mechanism)
+   - Desktop with motion: the case opens on a pinned block 220svh tall. At rest (p = 0) the h1 title is set in Newsreader at clamp(48px, 6.2vw, 104px), ink on paper, centred, max two lines. A rounded pill sits inline inside the title, between the first word and the rest (one-word titles: after the word). The pill is 1em tall, 2.2em wide, radius 999px, and shows the project's cover: the P8 loop video if __MEDIA__ has it (muted, playsinline, paused until visible), otherwise the existing <Cover> art.
+   - Over p 0.08 – 0.78 the pill grows to fill the viewport (inset 0, radius 999 → 0, eased with cubic-bezier(.65,0,.35,1) on progress). The two halves of the title ride its left and right edges outward and leave the screen. The eyebrow (context · dates) stays top-left in Geist Mono.
+   - At p ≥ 0.78 the cover is full-bleed. A mono caption sits bottom-left on a bottle-green band: "Specimen 0N · <first evidence value>" (build it from existing content; add a template string to ui in content.ts if needed). Then the page scrolls on into the body as normal.
+   - The existing separate <figure> cover is removed in this mode (no cover shown twice).
+   - The whole title must be readable at p = 0 with no animation. The h1 stays one real element; the moving halves are aria-hidden copies.
+   - Archive return path: Esc and "All work" must still return to the same front object (verify-landing round trip must stay green).
+   - Still layout (< 900px, reduced motion): no pin. Title, then the cover as today (4:5 on phones), then the body.
+2. Evidence rail (Step Path mechanism)
+   - In .reading, a vertical 1px dashed line (7px dash, 7px gap, kept in px, the same rule as Experience) runs in the left margin from the Question h2 to the Limits h2, with a 7px dot at each of the four h2.
+   - The line draws as you scroll: its head sits at 60% of viewport height. A dot fills bottle green when the head passes it. The Limits dot fills lime. Lime count ≤ 4 per viewport still holds.
+   - The case section nav (Question / Method / Evidence / Limits) marks the active section with aria-current="location".
+   - Reduced motion and still layout: line fully drawn, all dots filled.
+3. Question read-along (from Ondine's word-by-word promise)
+   - item.inquiry is set larger: Newsreader 28px desktop / 22px phone, line-height 1.3, max 32ch.
+   - Each word starts in a lighter ink and turns full ink #0d3523 as the reading line (55% of viewport height) passes it, a few words at a time. The resting tone must measure ≥ 4.5:1 on the paper: use the lightest tone that passes and print its ratio in the report. Words are spans with aria-hidden; the paragraph keeps the plain text for screen readers.
+   - Reduced motion: full ink. No JS: full ink.
+
+RULES
+- One rAF loop per page, writing styles directly; no React state per frame. No new dependency.
+- Pause the cover video off screen and when the tab is hidden.
+- All copy from src/content.ts.
+
+CHECKS (add to verify-landing or a new verify-case.mjs that verify.mjs runs)
+- At p = 0 on /work/<each slug> at 1440: the h1 is fully inside the viewport and readable (no transform hiding it).
+- At p = 1: the cover box covers the viewport (±2px).
+- Read-along resting colour contrast ≥ 4.5:1 (compute from computed styles).
+- Reduced motion: no pinned block; rail fully drawn.
+
+ACCEPTANCE
+- npm run verify passes. Screenshots of one case at p = 0, 0.4, 0.8, the rail mid-scroll, 390 and reduced motion. Report per AGENTS.md §5.
+```
+
+## P11b — Letter: dot-matrix wordmark
+
+```text
+You are the builder. Read AGENTS.md and docs/PRD-v3.md §3.7. Work on main. Phase S must be done.
+Read the Scrolltide prompts umbra and particle-text in full first. Take the mechanism. Write our own code.
+
+DESIGN (Claude's brief)
+- The Letter's huge "Zhuoxi" and "Chen" (.letter-word) become a halftone dot matrix, in the same print language as the portrait: round paper dots on the bottle green, dot radius ∝ sqrt(glyph coverage) on a 6 CSS px cell at 1440 (scale with the type; never below 4px).
+- Build src/lib/dotword.ts: given text, font and box, it rasterises the glyphs (after document.fonts.ready) to an offscreen canvas, samples coverage per cell and draws dots on one 2D canvas. NOT WebGL: the landing keeps one WebGL context.
+- Under the pointer (radius 140px, soft falloff): dots swell up to 1.6× and the closest few turn lime; at most 6% of dots may be lime at once. Moving the pointer leaves a short wake that fades over 0.55s. Pointer leaves: everything settles back in 0.4s. No pointer movement: no rAF loop running.
+- The existing parting spring (P6) and the figure rising between the halves stay exactly as they are. The canvas sits under the figure dock and under any P9 cutout layer.
+- Progressive enhancement: the two text spans stay in the DOM and stay visible until the dot canvas has painted; then they become visually hidden (still aria-hidden as today). No JS: plain text as today.
+- Reduced motion and still layout: dots drawn once, no pointer effect.
+- Keep src/lib/dotword.ts reusable: P11c uses it for the 404.
+
+CHECKS
+- verify-landing: at 1440 the Letter shows the dot canvas, the parting still works, and the lime budget check still passes with the pointer parked over the wordmark.
+
+ACCEPTANCE
+- npm run verify passes. Screenshots: Letter at rest, pointer over "Chen", reduced motion, 390. Report per AGENTS.md §5.
+```
+
+## P11c — 404: dots the pointer pushes aside
+
+```text
+You are the builder. Read AGENTS.md. Work on main. P11b must be done.
+Read the Scrolltide prompt particle-text in full first. Take the mechanism. Write our own code.
+
+DESIGN (Claude's brief)
+- The 404 page shows ui.code404 huge (about 34vw, Newsreader) as a dot matrix from src/lib/dotword.ts, paper dots on bottle green.
+- The pointer pushes dots away within 90px; each dot springs home (critically damped, ω about 9) and the moving ones brighten slightly. When every dot is home, the rAF loop stops.
+- The existing h1 (ui.missing), body text and "View work" link stay real DOM text beside or below it, readable at rest, in normal flow.
+- Reduced motion and phones: static dots.
+
+ACCEPTANCE
+- npm run verify passes (dist/404.html still renders the NotFound route). Screenshots at 1440 (rest and pointer), 390, reduced motion. Report per AGENTS.md §5.
+```
+
+---
+
+## P7 — Phone scan → live dithered bust (ON HOLD)
+
+**On hold since 1 Dec 2026 (owner decision).** Do not start it. The figure stays the still. The prompt is kept for later.
+
+```text
+Read AGENTS.md and docs/PRD-v3.md §5 and §4. Check that materials/scan/head-raw.glb (or .obj) exists. If not, STOP and tell the owner what is missing (see docs/OWNER-MATERIALS.md).
+
+GOAL
+Turn the owner's phone scan into a Heliotrope-style live bust that replaces the still as the stage's source, with the six pins riding 3D anchors.
+
+BUILD
+1. scripts/scan/prepare.py (Blender, run with `blender -b -P`):
+   - crop at mid-chest;
+   - normalise chin-to-crown = 1, eye line y = 0, facing −z;
+   - Laplacian or Taubin smooth; voxel remesh ~1.5mm if non-manifold;
+   - decimate to 120–180k tris;
+   - bake AO + cavity to vertex colours;
+   - export materials/scan/head-clean.ply plus the anchor vertex ids you choose: L/R temple, L/R cheekbone, L/R collar.
+   Document the exact Blender version used.
+2. scripts/pack-bust.mjs:
+   - quantise positions to u16 in bounds; oct-encode normals to i16×2; AO + cavity as u8×2; Morton-sort triangles; u32 indices; gzip;
+   - output public/media/bust.bin (≤1.8 MB) + public/media/bust.json (bounds, anchors {p, n}, framing, yaw limits);
+   - render public/media/bust-fallback.webp.
+3. src/stage/sources.ts gains a mesh source. Load bust.bin with streamed fetch and progress, and DecompressionStream('gzip') only if the bytes start 1F 8B.
+   Render: a shadow map (2048), the lit figure at ONE PIXEL PER PRINT CELL, then the existing print pass.
+   Head turn: a vertex-shader twist across the neck band, with the chest taking 0.36 of the turn. Yaw limits come from bust.json (cap the side where the scan's back is weak).
+   The deform constants live in src/stage/deform.ts and are injected into the GLSL string; the JS twin uses the same module.
+4. anchors.ts: 3D anchors projected through the same view-projection, with visibility = smoothstep(0.08,0.4,n·v). Labels dim to 0.42, never vanish.
+5. Fallbacks: no WebGL2, mesh failure or context loss → bust-fallback.webp through the same print (or the 2D fallback).
+
+ACCEPTANCE
+- 60fps on a mid laptop at 1440 (report the measured frame time).
+- First load before interaction ≤4 MB.
+- Pins stay on the same facial points while the head turns.
+- verify-landing passes. Screenshots plus a short screen recording if possible.
+```
+
+## P8 — Cover loops (needs `materials/kling/cover-*.mp4`)
+
+Runs in Codex **on the owner's PC**, because `materials/` is not in git. Needs ffmpeg (`winget install Gyan.FFmpeg` on Windows).
+
+```text
+You are the builder. Read AGENTS.md, docs/PRD-v3.md §6.3–6.4 and docs/OWNER-MATERIALS.md. Work on main. Check that the six cover MP4s exist in materials/kling/. Process only the ones present and list the missing ones.
+Before encoding, look at each clip: if one shows readable text, numbers, a real slide photo, or a visible jump at the loop point, do not use it; list it for the owner to regenerate.
+
+BUILD
+1. scripts/media.mjs (ffmpeg). For each cover:
+   - 1024² loop MP4: libx264, crf 23, -preset slow, yuv420p, +faststart, no audio, ≤1.2 MB;
+   - a 4:5 phone crop MP4, ≤0.7 MB;
+   - a first-frame poster WebP;
+   - a 112px thumbnail WebP.
+   Write them to public/media/.
+2. Confirm that the P4 hooks pick them up: the front shelf face plays its loop as a VideoTexture; the phone and reduced-motion plates show posters (paused); thumbnails go in the index row.
+3. Only the visible or front video plays. Pause off screen and when the tab is hidden.
+4. If P11a is done, confirm the case-page pill plays the same loop (desktop) and shows the poster (still layout).
+
+ACCEPTANCE
+- Total cover media ≤ 8 MB. Signalor footage shows no readable text or names. npm run verify passes. Report per AGENTS.md §5 with screenshots of the shelf front face, one phone plate and one case pill.
+```
+
+## P9 — Identity clips (needs a D1-approved still + Kling A and E)
+
+Runs in Codex **on the owner's PC**, because `materials/` is not in git. The owner only saves the MP4s; Codex extracts the last frame itself.
+
+```text
+You are the builder. Read AGENTS.md and docs/PRD-v3.md §3.3, §3.7, §6.1–6.2. Work on main. Check that the owner has approved a source still in writing (docs/PRD-v3.md §11 or the owner's message). Check for materials/kling/arrive.mp4 and contact.mp4 (turn.mp4 and walk.mp4 are optional). Process only what is present.
+If materials/kling/contact-last.png is missing, make it yourself:
+  ffmpeg -sseof -0.1 -i materials/kling/contact.mp4 -frames:v 1 -update 1 materials/kling/contact-last.png
+
+BUILD
+1. Clip A → a frame sequence (24fps, 1600w WebP desktop, 810×1080 phone crop) via scripts/media.mjs. In P3's sheet beat, drive uFront from −0.25 to 1.25 so the dissolved dots paint back, bottom-up with a ragged edge, into clip A's first frame. Scrub with the Cold Club chaser: step = max(FPS·1.25, |diff|·3.2)·dt.
+2. Clip E → contact.mp4 (loop encode settings, no loop), contact-last.webp, and contact-cut.webp (alpha cutout of the last frame; use rembg or Blender compositing and document the tool). P6's hooks then play it once and hold, with the cutout above the wordmark.
+3. Optional: track faces in A and E with MediaPipe Face Landmarker into public/media/track-*.json ([x%, y%, scale] per frame) if pins ever ride the film.
+4. Everything passes through the print shader (R1).
+5. If turn.mp4 (clip D) is present: use it for the Experience figure's turn between roles (PRD-v3 §3.6), scrubbed by the active row instead of the scan bust.
+
+ACCEPTANCE
+- No visible seam at the held last frame. Motion media total ≤ 25 MB. npm run verify passes. Report per AGENTS.md §5 with screenshots of the paint-back (three frames) and the held Letter frame.
+```
+
+## P10 — QA, performance, accessibility, launch (replaced)
+
+Replaced by phase **C** (QA now) and phase **L** (launch). Phase L = re-run phase C's checks on the finished site, then the owner runs the deploy workflow with target `site`. The original prompt is kept below for reference.
+
+```text
+Read AGENTS.md and docs/PRD-v3.md §7 and §10.
+
+DO
+1. Run Lighthouse (mobile and desktop) on the built site and fix anything below 90 for performance, accessibility or best practices that your work caused.
+2. Keyboard-only pass: skip link, header, pins, index, shelf (Enter/Esc), case page, back. Screen-reader spot check: the figure's alt text, canvases aria-hidden, pins announced as links.
+3. Check contrast for every resting text colour.
+4. Check the media budget (script it in scripts/template-check.mjs: fail if public/media exceeds the PRD-v3 §4 budget).
+5. Check /cv prints in black with the PDF named Zhuoxi-Chen-CV.pdf.
+6. Update docs/PRD-v3.md §10 checkboxes. Open a PR "Launch v3".
+
+ACCEPTANCE
+- All checks green. A short list of anything deferred, with the reason.
+```
+
+---
+
+## Done phases (history)
+
+The prompts below were run and merged. Keep them for context; do not run them again.
 
 ## P0 — Baseline (done)
 
@@ -271,90 +643,4 @@ ACCEPTANCE
 - npm ci, npm run check, npm run lint, npm run build, node scripts/verify-landing.mjs and node scripts/verify-rooms.mjs all pass.
 - Each new check (items 1, 2, 3, 4 and 6) is shown failing on main before its fix, or the report explains why it already passes.
 - Report in the AGENTS.md §5 format with screenshot paths for 1024 (item 1), the shelf mid-change (item 2) and the phone index (item 5).
-```
-
-## P7 — Phone scan → live dithered bust (needs `materials/scan/head-raw.glb`)
-
-```text
-Read AGENTS.md and docs/PRD-v3.md §5 and §4. Check that materials/scan/head-raw.glb (or .obj) exists. If not, STOP and tell the owner what is missing (see docs/OWNER-MATERIALS.md).
-
-GOAL
-Turn the owner's phone scan into a Heliotrope-style live bust that replaces the still as the stage's source, with the six pins riding 3D anchors.
-
-BUILD
-1. scripts/scan/prepare.py (Blender, run with `blender -b -P`):
-   - crop at mid-chest;
-   - normalise chin-to-crown = 1, eye line y = 0, facing −z;
-   - Laplacian or Taubin smooth; voxel remesh ~1.5mm if non-manifold;
-   - decimate to 120–180k tris;
-   - bake AO + cavity to vertex colours;
-   - export materials/scan/head-clean.ply plus the anchor vertex ids you choose: L/R temple, L/R cheekbone, L/R collar.
-   Document the exact Blender version used.
-2. scripts/pack-bust.mjs:
-   - quantise positions to u16 in bounds; oct-encode normals to i16×2; AO + cavity as u8×2; Morton-sort triangles; u32 indices; gzip;
-   - output public/media/bust.bin (≤1.8 MB) + public/media/bust.json (bounds, anchors {p, n}, framing, yaw limits);
-   - render public/media/bust-fallback.webp.
-3. src/stage/sources.ts gains a mesh source. Load bust.bin with streamed fetch and progress, and DecompressionStream('gzip') only if the bytes start 1F 8B.
-   Render: a shadow map (2048), the lit figure at ONE PIXEL PER PRINT CELL, then the existing print pass.
-   Head turn: a vertex-shader twist across the neck band, with the chest taking 0.36 of the turn. Yaw limits come from bust.json (cap the side where the scan's back is weak).
-   The deform constants live in src/stage/deform.ts and are injected into the GLSL string; the JS twin uses the same module.
-4. anchors.ts: 3D anchors projected through the same view-projection, with visibility = smoothstep(0.08,0.4,n·v). Labels dim to 0.42, never vanish.
-5. Fallbacks: no WebGL2, mesh failure or context loss → bust-fallback.webp through the same print (or the 2D fallback).
-
-ACCEPTANCE
-- 60fps on a mid laptop at 1440 (report the measured frame time).
-- First load before interaction ≤4 MB.
-- Pins stay on the same facial points while the head turns.
-- verify-landing passes. Screenshots plus a short screen recording if possible.
-```
-
-## P8 — Cover loops (needs `materials/kling/cover-*.mp4`)
-
-```text
-Read AGENTS.md, docs/PRD-v3.md §6.3–6.4 and docs/OWNER-MATERIALS.md. Check that the six cover MP4s exist in materials/kling/. Process only the ones present and list the missing ones.
-
-BUILD
-1. scripts/media.mjs (ffmpeg). For each cover:
-   - 1024² loop MP4: libx264, crf 23, -preset slow, yuv420p, +faststart, no audio, ≤1.2 MB;
-   - a 4:5 phone crop MP4, ≤0.7 MB;
-   - a first-frame poster WebP;
-   - a 112px thumbnail WebP.
-   Write them to public/media/.
-2. Confirm that the P4 hooks pick them up: the front shelf face plays its loop as a VideoTexture; the phone and reduced-motion plates show posters (paused); thumbnails go in the index row.
-3. Only the visible or front video plays. Pause off screen and when the tab is hidden.
-
-ACCEPTANCE
-- Total cover media ≤ 8 MB. Signalor footage shows no readable text or names. verify-landing passes.
-```
-
-## P9 — Identity clips (needs a D1-approved still + Kling A and E)
-
-```text
-Read AGENTS.md and docs/PRD-v3.md §3.3, §3.7, §6.1–6.2. Check for materials/kling/arrive.mp4, contact.mp4 and contact-last.png. Process only what is present.
-
-BUILD
-1. Clip A → a frame sequence (24fps, 1600w WebP desktop, 810×1080 phone crop) via scripts/media.mjs. In P3's sheet beat, drive uFront from −0.25 to 1.25 so the dissolved dots paint back, bottom-up with a ragged edge, into clip A's first frame. Scrub with the Cold Club chaser: step = max(FPS·1.25, |diff|·3.2)·dt.
-2. Clip E → contact.mp4 (loop encode settings, no loop), contact-last.webp, and contact-cut.webp (alpha cutout of the last frame; use rembg or Blender compositing and document the tool). P6's hooks then play it once and hold, with the cutout above the wordmark.
-3. Optional: track faces in A and E with MediaPipe Face Landmarker into public/media/track-*.json ([x%, y%, scale] per frame) if pins ever ride the film.
-4. Everything passes through the print shader (R1).
-
-ACCEPTANCE
-- No visible seam at the held last frame. Motion media total ≤ 25 MB. verify-landing passes.
-```
-
-## P10 — QA, performance, accessibility, launch
-
-```text
-Read AGENTS.md and docs/PRD-v3.md §7 and §10.
-
-DO
-1. Run Lighthouse (mobile and desktop) on the built site and fix anything below 90 for performance, accessibility or best practices that your work caused.
-2. Keyboard-only pass: skip link, header, pins, index, shelf (Enter/Esc), case page, back. Screen-reader spot check: the figure's alt text, canvases aria-hidden, pins announced as links.
-3. Check contrast for every resting text colour.
-4. Check the media budget (script it in scripts/template-check.mjs: fail if public/media exceeds the PRD-v3 §4 budget).
-5. Check /cv prints in black with the PDF named Zhuoxi-Chen-CV.pdf.
-6. Update docs/PRD-v3.md §10 checkboxes. Open a PR "Launch v3".
-
-ACCEPTANCE
-- All checks green. A short list of anything deferred, with the reason.
 ```
