@@ -17,6 +17,6 @@
   {"slug": "zoom-reveal", "kind": "component", "usedIn": "P11a"},
   {"slug": "umbra", "kind": "section", "usedIn": "P11b"},
   {"slug": "particle-text", "kind": "component", "usedIn": "P11b, P11c"},
-  {"slug": "marlin", "kind": "template", "usedIn": "Phase S reference"},
-  {"slug": "ora", "kind": "template", "usedIn": "Phase S reference"}
+  {"slug": "marlin", "kind": "template", "usedIn": "P9 reference"},
+  {"slug": "ora", "kind": "template", "usedIn": "P9 reference"}
 ]
