@@ -90,10 +90,10 @@ Scroll budgets are for a wide screen with motion allowed. Section 7 covers phone
 
 The owner prefers Sable's way of choosing a project: a physical shelf you turn and a cover you dive into. The v3 index and data sheet are kept around it. **Page scroll is the single source of truth.** The shelf follows the scroll instead of owning it, which keeps Back, scroll restoration and keyboard native.
 
-- **Index row (always visible, recruiter view):** six real `<a href="/work/<slug>">` links under the "Selected work" heading. Each has a 64 px cover thumbnail, a mono specimen number and metric, and the title.
+- **Index row (live shelf, always visible):** six real `<a href="/work/<slug>">` links under the "Selected work" heading. Each has a 64 px cover thumbnail, a mono specimen number and metric, and the title.
   - Hover or focus turns the shelf to that item.
   - A plain click scrolls to that item's point on the runway and plays the dive. A modified click (new tab) is left alone.
-  - Without JS it is an ordinary list of links.
+  - In the still layout and before hydration, the same index links to the six plates on this page.
 - **Runway:** the section pins for `6 × 70svh`. The front item is `i = round(p · 5)`, where `p` is the runway progress.
   - Between items, the shelf turns with Sable's own spring (`1 - Math.exp(-dt * 12)`), so the shelf never jumps.
   - Wheel over the canvas scrolls the page like anywhere else.
@@ -104,7 +104,7 @@ The owner prefers Sable's way of choosing a project: a physical shelf you turn a
   - A cursor label "Open" over the front case, on fine pointers only.
 - **Opening a case:** unchanged from today. Click the front case, its title or "Open case", or press Enter. The shelf parts, the cover dives (`DIVE_AT 1.15`, `DIVE_LEN 1.0`) and the hole opens onto `/work/<slug>`. Esc or Back runs the close (`CLOSE_END 1.75`) and lands on the same front object at the same runway point. **The archive constants in `src/engine/Archive.ts` and the checker stay as they are.**
 - **Allowed shelf changes:** face-out angle and neighbour tilt, so two neighbours show about 55% of their covers; colours and labels to match the print; the video texture on the front face; and the scroll binding. **Not allowed:** the dive constants, `RING`, `PULL` or the spring.
-- **Phones below 640 px, and reduced motion:** no WebGL shelf. The index row becomes a list. Each specimen becomes a stacked plate (the v3 draft plate): cover loop paused on its poster at 4:5, then the sheet. Links go straight to the case, with no dive.
+- **Still layout (under 900 px, reduced motion, or unavailable WebGL):** the index links to `#plate-<slug>` as a table of contents. Each specimen has a stacked plate with its 4:5 cover poster above the sheet. The cover, title and “Open case” link go straight to the case.
 - **Cost:** one extra WebGL context while the section is on screen. Pause its render loop and the cover videos when the section is out of view.
 
 

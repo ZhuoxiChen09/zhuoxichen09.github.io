@@ -262,36 +262,42 @@ export default function Specimens() {
             <p>{ui.shelfIntro}</p>
           </div>
           <nav className="work-index" aria-label={ui.work}>
-            {specimens.map((s, i) => (
-              <Link
-                key={s.slug}
-                to={'/work/' + s.slug}
-                state={{ plate: s.slug }}
-                aria-current={animated && active === i ? 'true' : undefined}
-                onPointerEnter={(e) => {
-                  // Preview only. Scrolling here would move the page under a
-                  // resting cursor as the pinned index slides past it.
-                  if (e.pointerType === 'mouse' && animated)
-                    engine.current?.select(i);
-                }}
-                onFocus={() => {
-                  if (animated) choose(i);
-                }}
-                onClick={(e) => open(e, i, true)}
-              >
-                <img
-                  src={poster(s)}
-                  width="64"
-                  height="64"
-                  alt=""
-                  loading="lazy"
-                />
-                <span>
-                  <small>{ui.indexNumber(i, s.evidence[0][1])}</small>
-                  <strong>{s.title}</strong>
-                </span>
-              </Link>
-            ))}
+            {specimens.map((s, i) => {
+              const label = (
+                <>
+                  <img
+                    src={poster(s)}
+                    width="64"
+                    height="64"
+                    alt=""
+                    loading="lazy"
+                  />
+                  <span>
+                    <small>{ui.indexNumber(i, s.evidence[0][1])}</small>
+                    <strong>{s.title}</strong>
+                  </span>
+                </>
+              );
+              if (!animated) return <a key={s.slug} href={'#plate-' + s.slug}>{label}</a>;
+              return (
+                <Link
+                  key={s.slug}
+                  to={'/work/' + s.slug}
+                  state={{ plate: s.slug }}
+                  aria-current={active === i ? 'true' : undefined}
+                  onPointerEnter={(e) => {
+                    // Preview only. Scrolling here would move the page under a
+                    // resting cursor as the pinned index slides past it.
+                    if (e.pointerType === 'mouse')
+                      engine.current?.select(i);
+                  }}
+                  onFocus={() => choose(i)}
+                  onClick={(e) => open(e, i, true)}
+                >
+                  {label}
+                </Link>
+              );
+            })}
           </nav>
           <div
             className="archive-stage"

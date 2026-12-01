@@ -222,6 +222,12 @@ async function roundTrip(browser, reducedMotion) {
   if (reducedMotion === 'reduce') {
     const item = content.specimens[1];
     check(await page.locator('.archive-canvas').count() === 0, label + ': poster plates without WebGL');
+    const index = shelf.locator('.work-index a');
+    const hrefs = await index.evaluateAll(links => links.map(link => link.getAttribute('href')));
+    check(content.specimens.every((specimen, i) => hrefs[i] === '#plate-' + specimen.slug),
+      label + ': still index links to all six plates');
+    await index.nth(1).click();
+    await page.waitForURL('**/#plate-' + item.slug);
     await page.locator('#plate-' + item.slug + ' .plate-cover').click();
     await page.waitForURL('**/work/' + item.slug);
     await page.locator('article.case.is-in h1').waitFor();
