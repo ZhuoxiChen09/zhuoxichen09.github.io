@@ -6,6 +6,10 @@
     <meta name="theme-color" content="#175236">
     <!--holding-meta-->
     <link rel="icon" href="/favicon.svg">
+    <script>
+      document.documentElement.classList.add('preparing');
+      window.addEventListener('error', () => document.documentElement.classList.remove('preparing'), true);
+    </script>
     <link rel="preload" as="image" href="/media/portrait-still.webp">
     <link rel="stylesheet" href="../src/holding/holding.css">
     <script type="module" src="../src/holding/main.ts"></script>

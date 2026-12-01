@@ -22,6 +22,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: #175236; color: #e9e3d0; font: 400 15px/1.5 Geist, sans-serif; }
 p { margin: 0; }
+.preparing main { visibility: hidden; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 main {
   --gutter: clamp(24px, 4vw, 72px);
@@ -56,6 +57,7 @@ main {
 .copy { grid-area: 3 / 1; max-width: 34ch; }
 .headline { font: 400 clamp(24px, 2.5vw, 42px)/1.05 Newsreader, serif; letter-spacing: -.035em; }
 .notice { margin: clamp(12px, 2.6vh, 25px) 0 4px; }
+.copy p { text-wrap: pretty; }
 footer { grid-area: 3 / 3; display: flex; flex-direction: column-reverse; align-items: end; gap: 12px; text-align: right; }
 .links { display: flex; gap: 20px; }
 a { color: inherit; text-decoration: underline 1px; text-underline-offset: 4px; }

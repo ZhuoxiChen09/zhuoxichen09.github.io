@@ -9,6 +9,7 @@ const steps = [
   ['verify-landing', ['scripts/verify-landing.mjs']],
   ['verify-rooms', ['scripts/verify-rooms.mjs']],
   ['verify-archive-bundle', ['scripts/verify-archive-bundle.mjs']],
+  ['verify-holding', ['scripts/verify-holding.mjs']],
 ];
 
 const start = performance.now();
