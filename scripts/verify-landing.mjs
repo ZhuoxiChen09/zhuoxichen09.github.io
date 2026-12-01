@@ -349,6 +349,35 @@ async function invalidReload(browser, malformed) {
   await page.close();
 }
 
+async function reducedReload(browser) {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.goto(base, {waitUntil:'networkidle'});
+  await page.locator('.film[data-stage="on"]').waitFor();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('.film[data-stage="still"]').waitFor();
+  const y = await page.locator('#experience').evaluate(el => {
+    el.scrollIntoView();
+    return scrollY;
+  });
+  // An unloading document can stop matching media queries before pagehide.
+  // Reproduce that timing without changing the next document's preference.
+  await page.evaluate(() => {
+    addEventListener('pagehide', () => {
+      const match = window.matchMedia.bind(window);
+      window.matchMedia = query => match(query.includes('prefers-reduced-motion') ? 'not all' : query);
+    }, {capture:true, once:true});
+  });
+  await page.reload({waitUntil:'networkidle'});
+  const restored = await page.evaluate(() => ({
+    reduced: JSON.parse(sessionStorage.getItem('landing-position'))?.reduced,
+    stage: document.querySelector('.film').dataset.stage,
+    y: scrollY,
+  }));
+  check(restored.reduced === true && restored.stage === 'still' && Math.abs(restored.y-y) <= 2,
+    'reload reduced motion: saved active preference and restored still position (' + y + ' → ' + restored.y + ')');
+  await page.close();
+}
+
 async function roundTrip(browser, reducedMotion) {
   const label = 'round trip (' + reducedMotion + ')';
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion });
@@ -407,6 +436,7 @@ try {
   browser = await chromium.launch();
   await invalidReload(browser, false);
   await invalidReload(browser, true);
+  await reducedReload(browser);
   await frozen(browser, 'reduced motion 1440', { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   await frozen(browser, 'phone 390', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await frozen(browser, 'desktop 1440', { viewport: { width: 1440, height: 900 } });
