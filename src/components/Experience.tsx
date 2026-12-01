@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
-import { experience, rooms, ui } from '../content';
+import { glyph, experience, rooms, ui } from '../content';
 import { FilmStill } from './HeroSlot';
 
 function RoleDetails({ role }: { role: (typeof experience)[number] }) {
@@ -16,7 +16,7 @@ function RoleDetails({ role }: { role: (typeof experience)[number] }) {
       )}
       {role.link && (
         <Link className="textlink" to={role.link.href}>
-          {role.link.label} ↗
+          {role.link.label} {glyph.outbound}
         </Link>
       )}
     </>

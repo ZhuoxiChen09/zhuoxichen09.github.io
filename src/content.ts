@@ -20,6 +20,8 @@ export const person = {
   github: 'https://github.com/ZhuoxiChen09',
   email: '',
 };
+export const glyph = { back: '←', forward: '→', outbound: '↗', download: '↓' } as const;
+
 export const ui = {
   work: 'Selected work',
   viewWork: 'View selected work',
@@ -38,9 +40,9 @@ export const ui = {
   next: 'Next covers',
   nextCase: 'Next case',
   allWork: 'All work',
-  openCase: 'Open case →',
+  openCase: 'Open case ' + glyph.forward,
   open: 'Open',
-  githubExternal: 'GitHub ↗',
+  githubExternal: 'GitHub ' + glyph.outbound,
   shelfIntro: 'Six specimens. Each opens a case with Question, Method, Evidence and Limits.',
   specimenNumber: (index: number) => 'Specimen ' + String(index+1).padStart(2,'0'),
   indexNumber: (index: number, value: string) => String(index+1).padStart(2,'0') + ' · ' + value,
@@ -78,12 +80,11 @@ export const arrival = {
   word: 'meas·ure·ment', part: 'N.',
   gloss: 'Machine learning and checks where the answer depends on how it was measured.',
   caption: 'Fig. 1 — Zhuoxi Chen, head study', source: 'Halftone still · scan pending',
-  workLink: ui.viewWork + ' ↓',
+  workLink: ui.viewWork + ' ' + glyph.download,
   heading: (degrees: number, idle: boolean) =>
     'Heading ' + (degrees < 0 ? '−' : '') + String(Math.abs(degrees)).padStart(3,'0') + '° · ' + (idle ? 'drifting' : 'following you'),
 };
 export const letter = {
-  outbound: '↗', download: '↓',
   caption:'Fig. 3 — Zhuoxi Chen, head study',
   held:'Fig. 3 — held on the last frame',
 };
