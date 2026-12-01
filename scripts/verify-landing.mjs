@@ -95,6 +95,26 @@ async function overflow(browser, width, height) {
   await page.close();
 }
 
+// The pinned index slides under a resting cursor while the reader scrolls.
+// Hovering may preview a project but must never move the page.
+async function hoverHoldsScroll(browser) {
+  const label = 'index hover';
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.goto(base + '/', { waitUntil: 'networkidle' });
+  await page.locator('#specimens').evaluate(el => el.scrollIntoView());
+  await page.waitForSelector('#specimens[data-shelf="live"] .archive-canvas');
+  await page.waitForTimeout(800);
+  const before = await page.evaluate(() => scrollY);
+  const last = content.specimens.length - 1;
+  await page.locator('.work-index a').nth(last).hover();
+  await page.waitForTimeout(900);
+  const after = await page.evaluate(() => scrollY);
+  const front = await page.getAttribute('.archive-stage', 'data-front');
+  check(Math.abs(after - before) <= 2, label + ': page stayed put (' + before + ' → ' + after + ')');
+  check(front === content.specimens[last].slug, label + ': previewed ' + front);
+  await page.close();
+}
+
 async function roundTrip(browser, reducedMotion) {
   const label = 'round trip (' + reducedMotion + ')';
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion });
@@ -149,6 +169,7 @@ try {
   await frozen(browser, 'phone 390', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await frozen(browser, 'desktop 1440', { viewport: { width: 1440, height: 900 } });
   for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) await overflow(browser, w, h);
+  await hoverHoldsScroll(browser);
   await roundTrip(browser, 'no-preference');
   await roundTrip(browser, 'reduce');
   const cv = await browser.newPage({ viewport: { width: 1440, height: 900 } });
