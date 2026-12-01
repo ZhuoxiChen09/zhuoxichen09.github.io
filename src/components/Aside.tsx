@@ -1,31 +1,25 @@
-import { motion, useReducedMotion } from 'motion/react';
 import { aside, ui } from '../content';
 import RoomDeck from './RoomDeck';
-import AsideHalftone from './AsideHalftone';
+import { FilmStill } from './HeroSlot';
 
 export default function Aside() {
-  const reduced = useReducedMotion();
-  const enter = typeof window !== 'undefined' && !reduced;
   return (
-    <section id="aside" className="split-section">
-      <AsideHalftone />
-      <h2 className="section-label">{ui.aside}</h2>
-      <motion.div
-        initial={enter && { opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.5 }}
-      >
-        <p className="aside-lede">{aside.lede}</p>
-        <div className="aside-rooms">
-          {aside.rooms.map((room) => (
-            <article key={room.id} id={room.id}>
-              <h3>{room.title}</h3>
-              <RoomDeck room={room} />
-            </article>
-          ))}
+    <section id="aside" className="aside-room">
+      <header>
+        <div className="dock" data-dock="aside">
+          <FilmStill />
         </div>
-      </motion.div>
+        <h2>{ui.aside}</h2>
+      </header>
+      <p className="aside-lede">{aside.lede}</p>
+      <div className="aside-rooms">
+        {aside.rooms.map((room) => (
+          <article key={room.id} id={room.id}>
+            <h3>{room.title}</h3>
+            <RoomDeck room={room} />
+          </article>
+        ))}
+      </div>
     </section>
   );
 }
