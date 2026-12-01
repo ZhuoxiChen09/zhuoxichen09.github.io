@@ -54,6 +54,23 @@ const ids = Array.from(registry.matchAll(/\bid:\s*'([^']+)'/g), (m) => m[1]);
 check(ids.join(',') === 'arrive,measure,shelf,roles,study,letter' && /scenes\.map\(/.test(router),
   'Landing renders six ordered scenes from the registry');
 
+const glyphs = [];
+for (const path of sources('src/components').filter(path => path.endsWith('.tsx'))) {
+  const tree = ts.createSourceFile(path, read(path), ts.ScriptTarget.Latest, true);
+  function visit(node) {
+    if (ts.isImportDeclaration(node) || ts.isImportEqualsDeclaration(node)) return;
+    if (ts.isJsxText(node) || ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node) || ts.isRegularExpressionLiteral(node)) {
+      if (/[←→↗↓]/u.test(node.getText(tree))) {
+        const {line} = tree.getLineAndCharacterOfPosition(node.getStart(tree));
+        glyphs.push(path + ':' + (line + 1));
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(tree);
+}
+check(!glyphs.length, 'Component arrow glyphs outside content.ts: ' + (glyphs.join(', ') || '0'));
+
 const tree = ts.createSourceFile('HeroSlot.tsx', hero, ts.ScriptTarget.Latest, true);
 function contains(node, matches) {
   return matches(node) || !!ts.forEachChild(node, (child) => contains(child, matches) || undefined);

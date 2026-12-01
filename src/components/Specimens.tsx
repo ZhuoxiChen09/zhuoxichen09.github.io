@@ -9,7 +9,7 @@ import {
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { Link } from 'react-router';
 import SpecimenSheet, { poster } from './SpecimenSheet';
-import { also, limits, specimens, ui, type Specimen } from '../content';
+import { glyph, also, limits, specimens, ui, type Specimen } from '../content';
 import { ArchiveBridge, ordinary } from '../lib/archive';
 import type { Archive, Hover, Mode } from '../engine/Archive';
 import ArchiveCursor from './ArchiveCursor';
@@ -332,14 +332,14 @@ export default function Specimens() {
                 disabled={active === 0}
                 onClick={() => choose(active - 1)}
               >
-                ←
+                {glyph.back}
               </button>
               <button
                 aria-label={ui.next}
                 disabled={active === specimens.length - 1}
                 onClick={() => choose(active + 1)}
               >
-                →
+                {glyph.forward}
               </button>
             </div>
             {animated && (
@@ -377,7 +377,7 @@ export default function Specimens() {
         <h3>{ui.also}</h3>
         {also.map((a) => (
           <p key={a.href}>
-            <a href={a.href}>{a.label} ↗</a> {a.note}
+            <a href={a.href}>{a.label} {glyph.outbound}</a> {a.note}
           </p>
         ))}
       </div>
