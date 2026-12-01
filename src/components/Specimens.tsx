@@ -269,7 +269,10 @@ export default function Specimens() {
                 state={{ plate: s.slug }}
                 aria-current={animated && active === i ? 'true' : undefined}
                 onPointerEnter={(e) => {
-                  if (e.pointerType === 'mouse' && animated) choose(i);
+                  // Preview only. Scrolling here would move the page under a
+                  // resting cursor as the pinned index slides past it.
+                  if (e.pointerType === 'mouse' && animated)
+                    engine.current?.select(i);
                 }}
                 onFocus={() => {
                   if (animated) choose(i);
