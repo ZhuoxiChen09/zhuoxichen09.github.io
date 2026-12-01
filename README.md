@@ -11,13 +11,20 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. To check the same output GitHub Pages will serve, run the following in the repository root.
+Open the local URL printed by Vite. To preview the full production build locally, run the following in the repository root.
 
 ```powershell
-npm run lint
 npm run build
 npm run preview
 ```
+
+Run the verification gate before pushing. On a fresh machine, install Playwright’s Chromium once with `npx playwright install chromium`.
+
+```powershell
+npm run verify
+```
+
+`npm ci` installs the pre-push hook. It runs the same gate and blocks the push if any check fails.
 
 ## Content and media
 
@@ -29,6 +36,9 @@ The build prints `/cv` to `dist/cv.pdf` when it finds Chrome or Edge. Set `CHROM
 
 ## Deployment
 
-The Pages workflow runs on pushes to `main` and by manual dispatch. It uses Node 22, runs `npm ci` and `npm run build`, and uploads `dist/`. The build writes static HTML for the landing page, each case and the CV, with route-specific share metadata and a `404.html` fallback.
+Deploys are manual. In GitHub Actions, open **Deploy site to GitHub Pages**, choose **Run workflow** on `main`, and select the target.
+
+- **holding** is the default and the current public page. It publishes `dist-holding/`, including the holding page at old case and CV URLs.
+- **site** launches the full portfolio from `dist/`. Only the owner runs this target.
 
 The [product requirements](docs/PRD.md) and [design study](docs/design-review/index.html) document the design. Local Scrolltide sources stay under the ignored vendor directory.
