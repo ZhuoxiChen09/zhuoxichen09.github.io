@@ -98,6 +98,53 @@ async function arrivalGap(browser) {
   }
 }
 
+async function shelfTitles(browser) {
+  const page = await browser.newPage({ viewport: {width:1440, height:900}, reducedMotion:'no-preference' });
+  await page.goto(base);
+  await page.locator('.work-runway').evaluate(el => el.scrollIntoView());
+  await page.locator('#specimens[data-shelf="live"] .archive-canvas').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(900);
+  const steps = await page.evaluate(async (count) => {
+    const runway = document.querySelector('.work-runway');
+    const stick = document.querySelector('.work-stick');
+    const stage = document.querySelector('.archive-stage');
+    const h3 = stage.querySelector('h3');
+    const top = scrollY + runway.getBoundingClientRect().top - parseFloat(getComputedStyle(stick).top);
+    const travel = runway.offsetHeight - stick.offsetHeight;
+    const results = [];
+    for (let i = 0; i < count; i++) {
+      scrollTo(0, top + i * travel / (count - 1));
+      await new Promise(resolve => setTimeout(resolve, 80));
+      const clip = h3.getBoundingClientRect();
+      const layers = [...h3.querySelectorAll('.roll > span')].filter(layer => {
+        if (!layer.checkVisibility({opacityProperty:true, visibilityProperty:true}) || Number(getComputedStyle(layer).opacity) <= .1) return false;
+        return [...layer.querySelectorAll('.ch')].some(letter => {
+          const r = letter.getBoundingClientRect();
+          return r.right > clip.left && r.left < clip.right && r.bottom > clip.top && r.top < clip.bottom;
+        });
+      });
+      results.push({front:stage.dataset.front, layers:layers.length});
+    }
+    return results;
+  }, content.specimens.length);
+  steps.forEach(({front,layers}, i) =>
+    check(layers <= 1, 'shelf title step ' + (i+1) + ': ' + layers + ' visible layers (' + front + ')'));
+  const stage = page.locator('.archive-stage');
+  const last = content.specimens.at(-1);
+  await page.waitForFunction(slug => document.querySelector('.archive-stage').dataset.front === slug, last.slug);
+  await stage.locator('h3').evaluate(async el => {
+    await Promise.allSettled(el.getAnimations({subtree:true}).map(animation => animation.finished));
+  });
+  const title = (await stage.locator('h3').textContent()).replaceAll('\u00a0', ' ').trim();
+  check(title === last.title, 'settled shelf title matches ' + last.slug + ': ' + title);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const plate = page.locator('#plate-' + last.slug + ' h3');
+  check(await plate.innerText() === last.title && await plate.evaluate(el => !el.getAnimations({subtree:true}).length),
+    'reduced-motion plate title is immediate');
+  await page.close();
+}
+
 async function overflow(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height } });
   await page.goto(base + '/', { waitUntil: 'networkidle' });
@@ -187,6 +234,7 @@ try {
   await frozen(browser, 'desktop 1440', { viewport: { width: 1440, height: 900 } });
   for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) await overflow(browser, w, h);
   await arrivalGap(browser);
+  await shelfTitles(browser);
   await hoverHoldsScroll(browser);
   await roundTrip(browser, 'no-preference');
   await roundTrip(browser, 'reduce');

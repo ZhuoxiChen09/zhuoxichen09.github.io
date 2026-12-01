@@ -121,8 +121,9 @@
 .specimen-sheet .roll {
   white-space: normal;
 }
-.specimen-sheet .roll .in {
-  white-space: normal;
+.specimen-sheet h3:has(.roll) {
+  overflow: clip;
+  overflow-clip-margin: 3px;
 }
 .sheet-question {
   font-size: clamp(14px, 1.18vw, 18px);
