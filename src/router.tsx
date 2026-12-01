@@ -1,6 +1,5 @@
-import { useLayoutEffect, useRef } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
-import CasePage from './components/CasePage';
 import CvPage from './components/CvPage';
 import NotFound from './components/NotFound';
 import HeroSlot, { ArrivalNotes } from './components/HeroSlot';
@@ -18,6 +17,7 @@ import './stage/rooms.css';
 import './stage/letter.css';
 import { mountStage } from './stage/Stage';
 import { consumeLandingPosition, rememberLanding } from './lib/landing-reload';
+const CasePage = lazy(() => import('./components/CasePage'));
 
 function Shelf() {
   return <div className="frame"><Specimens /></div>;
@@ -59,7 +59,7 @@ export function RouterView({ path }: { path?: string }) {
     <Routes location={path}>
       <Route path="/" element={<Landing />} />
       <Route path="/work" element={<Navigate to="/#specimens" replace />} />
-      <Route path="/work/:slug" element={<CasePage />} />
+      <Route path="/work/:slug" element={<Suspense fallback={null}><CasePage /></Suspense>} />
       <Route path="/cv" element={<CvPage />} />
       <Route path="*" element={<NotFound />} />
     </Routes>

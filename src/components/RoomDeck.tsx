@@ -1,3 +1,4 @@
+import EmptyRoom from './EmptyRoom';
 import { useRef, useState } from 'react';
 import { glyph, rooms, type AsideRoom } from '../content';
 
@@ -79,28 +80,7 @@ function PhotoStack({ items }: { items: NonNullable<Pictures['items']> }) {
   );
 }
 export default function RoomDeck({ room }: { room: AsideRoom }) {
-  if (!room.items?.length)
-    return (
-      <div className="empty-room">
-        {room.id === 'pictures' && (
-          <div className="blank-prints" aria-hidden="true">
-            <i />
-            <i />
-            <i>{rooms.unfiled}</i>
-          </div>
-        )}
-        {room.id === 'notes' && (
-          <div className="blank-note" aria-hidden="true" />
-        )}
-        {room.id === 'lines' && (
-          <div className="blank-lines" aria-hidden="true">
-            <i />
-            <i />
-          </div>
-        )}
-        <p>{room.empty}</p>
-      </div>
-    );
+  if (!room.items?.length) return <EmptyRoom room={room} />;
   if (room.id === 'pictures') return <PhotoStack items={room.items} />;
   if (room.id === 'notes')
     return (
