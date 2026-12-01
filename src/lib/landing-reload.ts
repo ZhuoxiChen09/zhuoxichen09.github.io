@@ -16,118 +16,118 @@ interface LandingPosition {
   pins: { opacity: string; path: string; dash: string; x: string; y: string }[];
 }
 
-// These two functions also run at the end of the prerendered landing, before paint.
-export function readLandingPosition(): LandingPosition | undefined {
-  const navigation = performance.getEntriesByType('navigation')[0] as
-    | PerformanceNavigationTiming
-    | undefined;
-  let saved: LandingPosition | null;
-  try {
-    saved = JSON.parse(sessionStorage.getItem('landing-position') || 'null');
-  } catch {
-    return;
-  }
-  if (
-    navigation?.type === 'reload' &&
-    saved?.url === location.href &&
-    Array.isArray(saved.pins) &&
-    saved.width === innerWidth &&
-    saved.height === innerHeight &&
-    Number.isFinite(saved.y) &&
-    saved.reduced === matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
-    return saved;
-}
-
-export function restoreLandingShell(
-  saved?: LandingPosition,
-  prerendered = false
-) {
-  const film = document.querySelector<HTMLElement>('.film');
-  if (!saved || !film) return;
-  history.scrollRestoration = 'manual';
-  if (document.readyState === 'complete') history.scrollRestoration = 'auto';
-  else
-    window.addEventListener(
-      'pageshow',
-      () => {
-        history.scrollRestoration = 'auto';
-      },
-      { once: true }
-    );
-  const shelf = film.querySelector<HTMLElement>('#specimens')!;
-  const stage = shelf.querySelector<HTMLElement>('.archive-stage')!;
-  const plate = document.getElementById('plate-' + saved.front);
-  film.dataset.stage = saved.stage ? 'on' : 'still';
-  film.dataset.docked = String(saved.docked);
-  film.dataset.resuming = 'true';
-  film.style.setProperty('--intro-opacity', saved.intro);
-  film.style.setProperty('--name-travel', saved.travel);
-  film.style.setProperty('--readout-opacity', saved.readout);
-  film
-    .querySelector<HTMLElement>('.opening')!
-    .style.setProperty('--sheet-shade', saved.shade);
-  const labels = film.querySelectorAll<HTMLElement>('.proof-pins li');
-  const groups = film.querySelectorAll<SVGGElement>('.pin-leaders g');
-  saved.pins.forEach((pin, i) => {
-    labels[i].style.setProperty('--pin-opacity', pin.opacity);
-    const path = groups[i].querySelector('path')!;
-    path.setAttribute('d', pin.path);
-    path.style.strokeDashoffset = pin.dash;
-    groups[i].querySelectorAll('circle').forEach((circle) => {
-      circle.setAttribute('cx', pin.x);
-      circle.setAttribute('cy', pin.y);
-      circle.style.opacity = pin.opacity;
-    });
-  });
-  shelf.dataset.shelf = saved.shelf ? 'live' : 'still';
-  if (saved.stage) {
-    const ledger = film.querySelector<HTMLElement>('#experience')!;
-    ledger.dataset.roleIndex = String(saved.role);
-    ledger.querySelectorAll<HTMLElement>('.ledger-row').forEach((row, i) => {
-      row.dataset.active = String(i === saved.role);
-    });
-  }
-  if (
-    prerendered &&
-    saved.shelf &&
-    plate &&
-    stage.dataset.front !== saved.front
-  ) {
-    const target = stage.querySelector('.specimen-sheet')!;
-    const source = plate.querySelector('.specimen-sheet')!;
-    // Reuse the prerendered plate. Keep the live sheet's own portrait dock.
-    target.querySelector('small')!.textContent =
-      source.querySelector('small')!.textContent;
-    for (const selector of ['h3', '.sheet-question', 'dl', '.sheet-links']) {
-      target
-        .querySelector(selector)!
-        .replaceWith(source.querySelector(selector)!.cloneNode(true));
+// Also serialized into the prerendered page. Keep this function self-contained.
+export function restoreLandingShell(mode: 'prerender' | 'seed' | 'mount') {
+  function discard() {
+    try {
+      sessionStorage.removeItem('landing-position');
+    } catch {
+      /* Storage may be unavailable. Continue with a fresh mount. */
     }
-    stage.dataset.front = saved.front;
+    return undefined;
   }
-  if (saved.shelf && plate) {
-    const img = plate.querySelector<HTMLImageElement>('.plate-cover img')!;
-    stage.querySelector<HTMLElement>(
-      '.archive-control'
-    )!.style.backgroundImage = 'url("' + img.src + '")';
+  try {
+    const navigation = performance.getEntriesByType('navigation')[0] as
+      | PerformanceNavigationTiming
+      | undefined;
+    if (navigation?.type !== 'reload') return;
+    const record = sessionStorage.getItem('landing-position');
+    if (record === null) return;
+    const saved: LandingPosition | null = JSON.parse(record);
+    const film = document.querySelector<HTMLElement>('.film');
+    const opening = film?.querySelector<HTMLElement>('.opening');
+    const shelf = film?.querySelector<HTMLElement>('#specimens');
+    const stage = shelf?.querySelector<HTMLElement>('.archive-stage');
+    const ledger = film?.querySelector<HTMLElement>('#experience');
+    if (!film || !opening || !shelf || !stage || !ledger) return discard();
+
+    const rows = ledger.querySelectorAll<HTMLElement>('.ledger-row');
+    const labels = film.querySelectorAll<HTMLElement>('.proof-pins li');
+    const groups = film.querySelectorAll<SVGGElement>('.pin-leaders g');
+    if (
+      saved?.url !== location.href || saved.width !== innerWidth || saved.height !== innerHeight ||
+      saved.reduced !== matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      !Number.isFinite(saved.y) || saved.y < 0 ||
+      !Number.isInteger(saved.role) || saved.role < 0 || saved.role >= rows.length ||
+      [saved.stage, saved.shelf, saved.docked].some(value => typeof value !== 'boolean') ||
+      [saved.intro, saved.travel, saved.readout, saved.shade, saved.front].some(value => typeof value !== 'string') ||
+      !Array.isArray(saved.pins) || saved.pins.length !== labels.length || saved.pins.length !== groups.length
+    ) return discard();
+    const pins = [];
+    for (const [i, pin] of saved.pins.entries()) {
+      const path = groups[i].querySelector('path');
+      const circles = groups[i].querySelectorAll('circle');
+      if (!path || !circles.length || !pin ||
+        [pin.opacity, pin.path, pin.dash, pin.x, pin.y].some(value => typeof value !== 'string')) return discard();
+      pins.push({ pin, label: labels[i], path, circles });
+    }
+    const plate = document.getElementById('plate-' + saved.front);
+    const cover = plate?.querySelector<HTMLImageElement>('.plate-cover img');
+    const control = stage.querySelector<HTMLElement>('.archive-control');
+    if (!plate || !cover || !control) return discard();
+    if (mode === 'seed') return saved;
+
+    // Resolve both sides of the swap before writing any part of the shell.
+    const replacements = [];
+    if (mode === 'prerender' && saved.shelf && stage.dataset.front !== saved.front) {
+      for (const selector of ['small', 'h3', '.sheet-question', 'dl', '.sheet-links']) {
+        const target = stage.querySelector('.specimen-sheet ' + selector);
+        const source = plate.querySelector('.specimen-sheet ' + selector);
+        if (!target || !source) return discard();
+        replacements.push({ target, copy: source.cloneNode(true) });
+      }
+    }
+
+    if (document.readyState !== 'complete') {
+      window.addEventListener('pageshow', () => { history.scrollRestoration = 'auto'; }, { once: true });
+      history.scrollRestoration = 'manual';
+    }
+    film.dataset.stage = saved.stage ? 'on' : 'still';
+    film.dataset.docked = String(saved.docked);
+    film.dataset.resuming = 'true';
+    film.style.setProperty('--intro-opacity', saved.intro);
+    film.style.setProperty('--name-travel', saved.travel);
+    film.style.setProperty('--readout-opacity', saved.readout);
+    opening.style.setProperty('--sheet-shade', saved.shade);
+    for (const { pin, label, path, circles } of pins) {
+      label.style.setProperty('--pin-opacity', pin.opacity);
+      if (pin.path) path.setAttribute('d', pin.path);
+      path.style.strokeDashoffset = pin.dash;
+      circles.forEach(circle => {
+        circle.setAttribute('cx', pin.x);
+        circle.setAttribute('cy', pin.y);
+        circle.style.opacity = pin.opacity;
+      });
+    }
+    shelf.dataset.shelf = saved.shelf ? 'live' : 'still';
+    if (saved.stage) {
+      ledger.dataset.roleIndex = String(saved.role);
+      rows.forEach((row, i) => { row.dataset.active = String(i === saved.role); });
+    }
+    for (const { target, copy } of replacements) target.replaceWith(copy);
+    if (saved.shelf) {
+      stage.dataset.front = saved.front;
+      control.style.backgroundImage = 'url("' + cover.src + '")';
+    }
+    document.querySelector('.topbar')?.setAttribute('data-scrolled', 'true');
+    window.scrollTo(0, saved.y);
+    return saved;
+  } catch {
+    return discard();
   }
-  document
-    .querySelector<HTMLElement>('.topbar')
-    ?.setAttribute('data-scrolled', 'true');
-  window.scrollTo(0, saved.y);
 }
 
-export const initialLanding =
-  typeof window === 'undefined' ? undefined : readLandingPosition();
+export let initialLanding =
+  typeof window === 'undefined' ? undefined : restoreLandingShell('seed');
 
-// Discard the reload seed after the first client mount. Subsequent in-app
-// navigations use their own history entry and archive state.
+// React replaces the prerendered DOM. Revalidate against its new elements
+// before applying the seed, and consume it only on the first client mount.
 export let pendingLanding = initialLanding;
 export function consumeLandingPosition() {
-  const saved = pendingLanding;
+  if (!pendingLanding) return;
   pendingLanding = undefined;
-  return saved;
+  initialLanding = restoreLandingShell('mount');
+  return initialLanding;
 }
 
 export function rememberLanding(root: HTMLElement) {
@@ -141,22 +141,17 @@ export function rememberLanding(root: HTMLElement) {
       shade: root
         .querySelector<HTMLElement>('.opening')!
         .style.getPropertyValue('--sheet-shade'),
-      pins:
-        root.dataset.stage !== 'on' || root.dataset.docked === 'true'
-          ? []
-          : [...root.querySelectorAll<SVGGElement>('.pin-leaders g')].map(
-              (group, i) => {
-                const path = group.querySelector('path')!;
-                const dot = group.querySelector('circle')!;
-                return {
-                  opacity: pins[i].style.getPropertyValue('--pin-opacity'),
-                  path: path.getAttribute('d') || '',
-                  dash: path.style.strokeDashoffset,
-                  x: dot.getAttribute('cx') || '0',
-                  y: dot.getAttribute('cy') || '0',
-                };
-              }
-            ),
+      pins: [...root.querySelectorAll<SVGGElement>('.pin-leaders g')].map((group, i) => {
+        const path = group.querySelector('path')!;
+        const dot = group.querySelector('circle')!;
+        return {
+          opacity: pins[i].style.getPropertyValue('--pin-opacity'),
+          path: path.getAttribute('d') || '',
+          dash: path.style.strokeDashoffset,
+          x: dot.getAttribute('cx') || '0',
+          y: dot.getAttribute('cy') || '0',
+        };
+      }),
       url: location.href,
       width: innerWidth,
       height: innerHeight,

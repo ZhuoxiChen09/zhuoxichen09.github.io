@@ -293,6 +293,45 @@ async function restoredLanding(browser) {
   await page.close();
 }
 
+async function invalidReload(browser, malformed) {
+  const label = malformed ? 'malformed JSON' : 'wrong pin count';
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(base, {waitUntil:'networkidle'});
+  await page.locator('.film[data-stage="on"]').waitFor();
+  await page.evaluate(malformed => {
+    // Obtain the current saved shape from the real writer, then replace its
+    // pagehide write with the corrupt record on this reload only.
+    scrollTo(0, 100);
+    dispatchEvent(new PageTransitionEvent('pagehide'));
+    const saved = JSON.parse(sessionStorage.getItem('landing-position'));
+    saved.pins.push(saved.pins[0]);
+    scrollTo(0, 0);
+    addEventListener('pagehide', () => sessionStorage.setItem('landing-position',
+      malformed ? '{' : JSON.stringify(saved)), {once:true});
+  }, malformed);
+  await page.reload({waitUntil:'networkidle'});
+  const healthy = await page.waitForFunction(() => {
+    const canvas = document.querySelector('.film[data-stage="on"]:not([data-resuming]) .print-stage');
+    const name = document.querySelectorAll('.name-type');
+    const visible = el => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.left >= 0 && r.top >= 0 &&
+        r.right <= innerWidth && r.bottom <= innerHeight &&
+        el.checkVisibility({opacityProperty:true, visibilityProperty:true});
+    };
+    // The stage writes the dial transform on each print frame.
+    return canvas && visible(canvas) && document.querySelector('.heading-needle').style.transform &&
+      document.querySelector('#portrait-mount img')?.naturalWidth > 0 &&
+      name.length === 2 && [...name].every(visible);
+  }, undefined, {timeout:5000}).then(() => true, () => false);
+  check(!errors.length && healthy && await page.evaluate(() => sessionStorage.getItem('landing-position') === null),
+    'reload ' + label + ': discarded record, running portrait stage and visible name' +
+    (errors.length ? ' · ' + errors.join(' / ') : ''));
+  await page.close();
+}
+
 async function roundTrip(browser, reducedMotion) {
   const label = 'round trip (' + reducedMotion + ')';
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion });
@@ -349,6 +388,8 @@ let browser;
 try {
   await waitForServer();
   browser = await chromium.launch();
+  await invalidReload(browser, false);
+  await invalidReload(browser, true);
   await frozen(browser, 'reduced motion 1440', { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   await frozen(browser, 'phone 390', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await frozen(browser, 'desktop 1440', { viewport: { width: 1440, height: 900 } });
