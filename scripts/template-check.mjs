@@ -57,6 +57,12 @@ if (licensedLines.size) {
   check(!matches.length, 'Local Scrolltide prompt lines in tracked files: ' + (matches.join(', ') || '0'));
 }
 check(!!range && satisfies('0.187.0', range), 'package.json three ' + range);
+const media = sources('public/media').map(path => ({ path, bytes: lstatSync(path).size }));
+const totalBytes = media.reduce((sum, file) => sum + file.bytes, 0);
+const oversized = media.filter(file => file.bytes > 6_000_000);
+check(totalBytes <= 25_000_000, 'public/media total: ' + totalBytes + ' / 25000000 bytes');
+check(!oversized.length, 'public/media files over 6000000 bytes: ' +
+  (oversized.map(file => file.path + ' (' + file.bytes + ')').join(', ') || '0'));
 const constants = {
   DIVE_AT: '1.15',
   DIVE_LEN: '1.0',
