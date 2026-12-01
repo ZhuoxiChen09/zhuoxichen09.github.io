@@ -99,17 +99,29 @@ async function roundTrip(browser, reducedMotion) {
   const label = 'round trip (' + reducedMotion + ')';
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion });
   await page.goto(base + '/', { waitUntil: 'networkidle' });
-  const canvas = page.locator('.archive-canvas');
-  if (!(await canvas.count())) {
-    check(false, label + ': .archive-canvas not found');
+  const shelf = page.locator('#specimens');
+  await shelf.evaluate(el => el.scrollIntoView());
+  if (reducedMotion === 'reduce') {
+    const item = content.specimens[1];
+    check(await page.locator('.archive-canvas').count() === 0, label + ': poster plates without WebGL');
+    await page.locator('#plate-' + item.slug + ' .plate-cover').click();
+    await page.waitForURL('**/work/' + item.slug);
+    await page.locator('article.case.is-in h1').waitFor();
+    await page.keyboard.press('Escape');
+    await page.waitForURL('**/#plate-' + item.slug);
+    const plate = page.locator('#plate-' + item.slug);
+    await plate.waitFor({state:'visible'});
+    check(await plate.evaluate(el=>Math.abs(el.getBoundingClientRect().top-parseFloat(getComputedStyle(el).scrollMarginTop))<3), label + ': returned to the same poster plate');
     return page.close();
   }
-  await page.evaluate(() => document.querySelector('#specimens')?.scrollIntoView());
+  await page.waitForSelector('#specimens[data-shelf="live"] .archive-canvas');
   await page.waitForTimeout(800);
-  await canvas.focus();
+  await page.locator('.archive-control').focus();
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(900);
   const front = await page.getAttribute('.archive-stage', 'data-front');
+  check(front === content.specimens[1].slug, label + ': arrow selected the second project');
+  const runwayY = await page.evaluate(() => scrollY);
   await page.keyboard.press('Enter');
   try {
     await page.waitForURL(/\/work\//, { timeout: 8000 });
@@ -123,13 +135,16 @@ async function roundTrip(browser, reducedMotion) {
   await page.waitForURL((u) => !/\/work\//.test(u.toString()), { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(2000);
   const back = await page.getAttribute('.archive-stage', 'data-front');
+  const returnedY = await page.evaluate(() => scrollY);
+  check(Math.abs(returnedY-runwayY) <= 2, label + ': restored runway scroll (' + runwayY + ' → ' + returnedY + ')');
   check(opened === '/work/' + front && back === front, `${label}: opened ${opened}, returned to ${back}`);
   await page.close();
 }
 
+let browser;
 try {
   await waitForServer();
-  const browser = await chromium.launch();
+  browser = await chromium.launch();
   await frozen(browser, 'reduced motion 1440', { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   await frozen(browser, 'phone 390', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await frozen(browser, 'desktop 1440', { viewport: { width: 1440, height: 900 } });
@@ -143,8 +158,8 @@ try {
     media: document.querySelectorAll('canvas, video').length,
   }));
   check(cvState.text > 1000 && cvState.media === 0, `/cv: ${cvState.text} chars, ${cvState.media} canvas/video`);
-  await browser.close();
 } finally {
+  await browser?.close();
   await stop();
 }
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll landing checks passed');
