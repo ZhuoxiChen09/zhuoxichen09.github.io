@@ -21,6 +21,12 @@ export const person = {
   email: 'chenzhuoxi458@gmail.com',
 };
 export const glyph = { back: '←', forward: '→', outbound: '↗', download: '↓' } as const;
+export const holding = {
+  title: person.legalName,
+  notice: 'The full site is in press.',
+  detail: 'Selected work, experience and the CV arrive with it.',
+  caption: 'Fig. 0 — Zhuoxi Chen, proof print',
+};
 
 export const ui = {
   work: 'Selected work',

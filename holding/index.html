@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#175236">
+    <!--holding-meta-->
+    <link rel="icon" href="/favicon.svg">
+    <link rel="preload" as="image" href="/media/portrait-still.webp">
+    <link rel="stylesheet" href="../src/holding/holding.css">
+    <script type="module" src="../src/holding/main.ts"></script>
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">{{eyebrow}}</p>
+      <h1 class="sr-only">{{name}}</h1>
+      <div class="names" aria-hidden="true">
+        <span class="first">{{first}}</span> <span class="last">{{last}}</span>
+      </div>
+      <div class="portrait">
+        <img src="/media/portrait-still.webp" alt="{{alt}}" width="432" height="560">
+        <canvas aria-hidden="true" hidden></canvas>
+      </div>
+      <section class="copy">
+        <p class="headline"><em>{{field}}</em><br>{{measurement}}</p>
+        <p class="notice">{{notice}}</p>
+        <p>{{detail}}</p>
+      </section>
+      <footer>
+        <div class="links"><!--holding-links--></div>
+        <p class="caption">{{caption}}</p>
+      </footer>
+    </main>
+  </body>
+</html>
