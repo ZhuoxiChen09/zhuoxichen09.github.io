@@ -378,6 +378,42 @@ async function reducedReload(browser) {
   await page.close();
 }
 
+async function clientOnlyReload(browser) {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.route(base + '/', async route => {
+    const response = await route.fetch();
+    const head = (await response.text()).split('<body>')[0];
+    await route.fulfill({response, body:head + '<body><div id="root"></div></body></html>'});
+  });
+  await page.addInitScript(() => {
+    const first = new MutationObserver(() => {
+      const title = document.querySelector('.archive-stage h3 a');
+      const caption = document.querySelector('.ledger-rail figcaption');
+      if (title && caption) {
+        window.firstLandingState = {href:title.getAttribute('href'), caption:caption.textContent};
+        first.disconnect();
+      }
+    });
+    first.observe(document, {subtree:true, childList:true});
+  });
+  await page.goto(base, {waitUntil:'networkidle'});
+  await page.locator('#specimens[data-shelf="live"] .work-runway').evaluate((el, count) => {
+    const stick = el.querySelector('.work-stick');
+    scrollTo(0, scrollY + el.getBoundingClientRect().top - parseFloat(getComputedStyle(stick).top) +
+      (el.offsetHeight - stick.offsetHeight) / (count - 1));
+  }, content.specimens.length);
+  const second = content.specimens[1];
+  await page.waitForFunction(slug => document.querySelector('.archive-stage').dataset.front === slug, second.slug);
+  await page.locator('.ledger-row').nth(1).evaluate(el => el.focus({preventScroll:true}));
+  const caption = content.rooms.plate(1, content.experience.length, content.experience[1].org);
+  await page.waitForFunction(text => document.querySelector('.ledger-rail figcaption').textContent === text, caption);
+  await page.reload({waitUntil:'networkidle'});
+  const first = await page.evaluate(() => window.firstLandingState);
+  check(first?.href === '/work/' + second.slug && first.caption === caption,
+    'client-only reload: first React title and ledger caption match the saved state · ' + JSON.stringify(first));
+  await page.close();
+}
+
 async function roundTrip(browser, reducedMotion) {
   const label = 'round trip (' + reducedMotion + ')';
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion });
@@ -437,6 +473,7 @@ try {
   await invalidReload(browser, false);
   await invalidReload(browser, true);
   await reducedReload(browser);
+  await clientOnlyReload(browser);
   await frozen(browser, 'reduced motion 1440', { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   await frozen(browser, 'phone 390', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await frozen(browser, 'desktop 1440', { viewport: { width: 1440, height: 900 } });

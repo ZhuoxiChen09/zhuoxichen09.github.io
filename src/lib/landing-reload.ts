@@ -1,3 +1,5 @@
+import { experience, proof, specimens } from '../content';
+
 interface LandingPosition {
   url: string;
   width: number;
@@ -17,7 +19,10 @@ interface LandingPosition {
 }
 
 // Also serialized into the prerendered page. Keep this function self-contained.
-export function restoreLandingShell(mode: 'prerender' | 'seed' | 'mount') {
+export function restoreLandingShell(
+  mode: 'prerender' | 'seed' | 'mount',
+  contentShape?: { pins: number; roles: number; fronts: string[] }
+) {
   function discard() {
     try {
       sessionStorage.removeItem('landing-position');
@@ -39,26 +44,29 @@ export function restoreLandingShell(mode: 'prerender' | 'seed' | 'mount') {
     const shelf = film?.querySelector<HTMLElement>('#specimens');
     const stage = shelf?.querySelector<HTMLElement>('.archive-stage');
     const ledger = film?.querySelector<HTMLElement>('#experience');
-    if (!film || !opening || !shelf || !stage || !ledger) return discard();
-
-    const rows = ledger.querySelectorAll<HTMLElement>('.ledger-row');
-    const labels = film.querySelectorAll<HTMLElement>('.proof-pins li');
-    const groups = film.querySelectorAll<SVGGElement>('.pin-leaders g');
+    const rows = ledger?.querySelectorAll<HTMLElement>('.ledger-row');
+    const labels = film?.querySelectorAll<HTMLElement>('.proof-pins li');
+    const groups = film?.querySelectorAll<SVGGElement>('.pin-leaders g');
     if (
       saved?.url !== location.href || saved.width !== innerWidth || saved.height !== innerHeight ||
       saved.reduced !== matchMedia('(prefers-reduced-motion: reduce)').matches ||
       !Number.isFinite(saved.y) || saved.y < 0 ||
-      !Number.isInteger(saved.role) || saved.role < 0 || saved.role >= rows.length ||
+      !Number.isInteger(saved.role) || saved.role < 0 || saved.role >= (rows?.length ?? contentShape?.roles ?? 0) ||
       [saved.stage, saved.shelf, saved.docked].some(value => typeof value !== 'boolean') ||
       [saved.intro, saved.travel, saved.readout, saved.shade, saved.front].some(value => typeof value !== 'string') ||
-      !Array.isArray(saved.pins) || saved.pins.length !== labels.length || saved.pins.length !== groups.length
+      !Array.isArray(saved.pins) || saved.pins.length !== (labels?.length ?? contentShape?.pins) ||
+      saved.pins.length !== (groups?.length ?? contentShape?.pins) ||
+      saved.pins.some(pin => !pin || [pin.opacity, pin.path, pin.dash, pin.x, pin.y].some(value => typeof value !== 'string'))
     ) return discard();
+    // A client-only entry must seed React before its first render. The mount
+    // call below validates the same snapshot against the newly created DOM.
+    if (!film && mode === 'seed' && contentShape?.fronts.includes(saved.front)) return saved;
+    if (!film || !opening || !shelf || !stage || !ledger || !rows || !labels || !groups) return discard();
     const pins = [];
     for (const [i, pin] of saved.pins.entries()) {
       const path = groups[i].querySelector('path');
       const circles = groups[i].querySelectorAll('circle');
-      if (!path || !circles.length || !pin ||
-        [pin.opacity, pin.path, pin.dash, pin.x, pin.y].some(value => typeof value !== 'string')) return discard();
+      if (!path || !circles.length) return discard();
       pins.push({ pin, label: labels[i], path, circles });
     }
     const plate = document.getElementById('plate-' + saved.front);
@@ -118,8 +126,8 @@ export function restoreLandingShell(mode: 'prerender' | 'seed' | 'mount') {
 }
 
 let firstLandingMount = typeof window !== 'undefined' && location.pathname === '/';
-export let initialLanding = firstLandingMount && document.querySelector('.film')
-  ? restoreLandingShell('seed')
+export let initialLanding = firstLandingMount
+  ? restoreLandingShell('seed', { pins: proof.length, roles: experience.length, fronts: specimens.map(s => s.slug) })
   : undefined;
 
 // React replaces the prerendered DOM. Revalidate against its new elements
