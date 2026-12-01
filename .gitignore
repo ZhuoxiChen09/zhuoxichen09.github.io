@@ -11,6 +11,7 @@ Thumbs.db
 # Paid Scrolltide prompts and source — keep local, never publish
 vendor/scrolltide/**
 !vendor/scrolltide/README.md
+!vendor/scrolltide/manifest.json
 
 # Owner drop-off (tracked README + empty folder markers only)
 materials/**
