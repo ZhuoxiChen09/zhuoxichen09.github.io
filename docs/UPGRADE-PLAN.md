@@ -16,12 +16,13 @@ The owner (or a supervising agent) hands **one phase prompt at a time** to Codex
 | P4 | Specimens: Sable shelf with index, sheet and runway | — | P3 (can run in parallel with P5 and P6) |
 | P5 | Experience, Education and Aside rooms | — | P1 |
 | P6 | Letter: wordmark and held figure | — | P1 |
+| R1 | Refinement of P1 – P6 from the 30 Nov review | — | PR #7 merged |
 | P7 | Phone scan → live dithered bust | `materials/scan/head-raw.glb` | P2 and the owner's scan |
 | P8 | Cover loops on the shelf and plates | six Kling cover MP4s | P4 and the owner's clips |
 | P9 | Identity clips: paint-back and Letter handoff | D1-approved still + Kling A and E | P3, P6 and the owner's clips |
 | P10 | QA, performance, accessibility, launch | — | everything you want shipped |
 
-Run P1 → P2 → P3 → P4 in order. P5 and P6 can follow P1 in parallel, on separate branches. P7 – P9 wait for owner media.
+Run P1 → P2 → P3 → P4 in order. P5 and P6 can follow P1 in parallel, on separate branches. P7 – P9 wait for owner media. R1 (refinement) needs nothing from the owner and can run as soon as PR #7 is merged.
 
 ---
 
@@ -202,6 +203,74 @@ BUILD
 
 ACCEPTANCE
 - All contact links work. Nothing overlaps at 1024 or 390. verify-landing passes. Report with screenshots.
+```
+
+## R1 — Refinement of P1 – P6 (from the 30 Nov 2026 review)
+
+P1 – P6 were reviewed on 30 November 2026. All checks passed and the landing matched the draft at 1440, 1024 and 390. One bug (a hover on the project index scrolled the page) was fixed in PR #7 with a regression check. This phase fixes the smaller issues that review found. It needs no owner media and can run before P7 – P10.
+
+```text
+Read AGENTS.md and docs/PRD-v3.md. PR #7 (agent/fix-index-hover) must be merged first. Branch: agent/r1-refine. Keep each numbered item a separate commit.
+
+GOAL
+Fix the issues found in the P1 – P6 review without changing the design, any claim, any locked constant or any dependency. Where an item adds a check, the check must fail on today's main before your fix and pass after it. Say so in the report.
+
+FIX
+1. The name touches the figure at 1024.
+   At 1024×768, the "i" of the large "Zhuoxi" touches the portrait's hair. AGENTS.md says no copy may sit behind the figure.
+   - Keep a gap of at least 16px between each half of the name and the printed figure, at every width from 900 to 1440.
+   - Add a verify-landing check: at 900, 1024, 1280 and 1440 wide (motion on, scroll 0), the bounding boxes of the visible name halves must sit at least 16px clear of the figure's dock rect (data-dock="arrive"). Report the smallest gap at each width.
+
+2. Two titles at once on the shelf sheet.
+   When the front project changes, RollText shows the outgoing and incoming titles over each other for most of the 0.5s roll, and a fast scroll through the runway can stack them or briefly show none (seen at 1440: "Leadsheet to audio" drawn over "ImageJ TH intensity").
+   - The outgoing title must be clipped out before or while the incoming one rolls in, so at most one title can be read at any moment. If a new change arrives mid-roll, jump the current roll to its end, then start the new one.
+   - Keep the per-letter stagger and timing from P4. Reduced motion: no roll, swap instantly (already the rule; confirm it).
+   - Add a verify-landing check: scroll the runway from the first to the last project in six quick steps (about 80 ms apart). After each step, sample the sheet h3 and assert that at most one .roll layer has opacity > 0.1 inside the h3's clip box, and that the settled h3 text matches data-front.
+
+3. Hard-coded glyphs in components.
+   AGENTS.md: every visitor-facing string lives in src/content.ts. These arrows and marks are still hard-coded:
+   - src/components/CasePage.tsx: "←" before ui.allWork, "↗" after case links, "→" after next.title
+   - src/components/Experience.tsx: "↗" after role.link.label
+   - src/components/NotFound.tsx: "→" after ui.viewWork
+   - src/components/RoomDeck.tsx: "←" and "→" pager buttons
+   - src/components/Specimens.tsx: "←" and "→" pager buttons, "↗" after also links
+   Move them into content.ts. Reuse the existing letter.outbound and letter.download, or add one small `glyph` object (back, forward, outbound) and use it everywhere. Don't change what renders.
+   - Extend scripts/template-check.mjs: fail if any .tsx under src/components contains a literal ← → ↗ ↓ outside an import or comment.
+
+4. Lime budget is not checked.
+   AGENTS.md allows lime #d7f264 on at most four elements per viewport, and nothing enforces it.
+   - Add a verify-landing check at 1440×900 and 390×844: step through the landing one viewport at a time. At each stop, count visible elements whose computed color, background-color, border-color or outline-color is lime, plus SVG nodes whose stroke or fill is lime. Fail above 4 and print the stop and the elements.
+   - If it fails today, fix the CSS (prefer dropping lime from decoration over text) and list what you changed.
+
+5. The phone layout lists every project twice.
+   In the still layout (under 900px, reduced motion, no WebGL), "Selected work" shows the six-item index and then the six full plates. The index and the plates both link to the case pages, so a phone reader scrolls past every project twice before reaching Experience.
+   - In the still layout only, make each index entry a jump link to its plate (#plate-<slug>) rather than to /work/<slug>, so the index works as a table of contents. The plate's cover and title still open the case.
+   - Do not change the live (motion) shelf. Update the verify-landing reduced-motion round trip if it relied on index hrefs.
+   - Stop and ask the owner if PRD-v3 §3.5 or the v3 draft says the phone index must open cases directly.
+
+6. The arrival check got weaker in P1.
+   P1 replaced the template-check rule "only arrival seeks from scroll progress after the reduced-motion guard" with a still-image rule, because no arrival clip exists yet. That's correct for now, but nothing will restore the guard when P9 brings clips back.
+   - In scripts/template-check.mjs, add: if src/ contains any `.currentTime =` assignment, the old guarded-scrub pattern must also be present (reduced-motion return before the seek, and exactly one seek site). Leave the P1 still rule in place.
+   - Prove it with a throwaway local edit that adds an unguarded seek: the check must fail. Don't commit that edit.
+
+7. Large Archive chunk.
+   The build warns that Archive-*.js is 536 kB (135 kB gzip). It is already lazy-loaded, so the main concern is duplication.
+   - Confirm three is bundled once (Archive chunk only) and not also in index-*.js. If it is duplicated, fix the import that pulls it into the main chunk.
+   - Import only the three modules Archive.ts uses if that is a clean change. Don't raise chunkSizeWarningLimit to silence the warning. If the chunk is still over 500 kB after an honest attempt, say so in the report with the numbers.
+
+8. Browser pass with the AGENTS.md list (1440×900, 1024×768, 390×844, and 1440 with reduced motion), scrolling the whole landing forward and back. Also check at 1440:
+   - the figure docking into the Aside header: it must not sit under the fixed header or cover the "Aside" heading;
+   - reload part-way down the page: the stage, pins and shelf state match the restored scroll position on the first frame (no flash of the opening).
+
+DO NOT
+- Change copy wording, claims, alt text, Archive constants, three's version or dependencies.
+- Fill the Aside rooms or add media.
+- Touch P7 – P9 hooks except as item 6 says.
+
+ACCEPTANCE
+- npm ci, npm run check, npm run lint, npm run build, node scripts/verify-landing.mjs and node scripts/verify-rooms.mjs all pass.
+- Each new check (items 1, 2, 3, 4 and 6) is shown failing on main before its fix, or the report explains why it already passes.
+- Report in the AGENTS.md §5 format with screenshot paths for 1024 (item 1), the shelf mid-change (item 2) and the phone index (item 5).
 ```
 
 ## P7 — Phone scan → live dithered bust (needs `materials/scan/head-raw.glb`)
