@@ -167,7 +167,8 @@ check(
   /<canvas\b[^>]*ref={canvas}/.test(stage) &&
     /import\(['"]\.\.\/engine\/Archive['"]\)/.test(stage) &&
     /new Archive\(\s*canvas\.current/.test(stage) &&
-    /new THREE\.WebGLRenderer\(\{\s*canvas\b/.test(engine) &&
+    /import\s*\{[^}]*\bWebGLRenderer\b[^}]*\}\s*from 'three'/.test(engine) &&
+    /new WebGLRenderer\(\{\s*canvas\b/.test(engine) &&
     !/\.shelf\s*{[^}]*overflow-x:\s*auto/.test(css),
   'Specimens.tsx canvas → Archive.ts WebGLRenderer; index.css legacy shelf removed'
 );
