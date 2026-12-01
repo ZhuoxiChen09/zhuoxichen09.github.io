@@ -1,3 +1,4 @@
+export {};
 const portrait = document.querySelector<HTMLImageElement>('.portrait img')!;
 const canvas = document.querySelector<HTMLCanvasElement>('canvas')!;
 const ctx = canvas.getContext('2d');
