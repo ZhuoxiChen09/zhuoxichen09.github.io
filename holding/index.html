@@ -8,7 +8,12 @@
     <link rel="icon" href="/favicon.svg">
     <script>
       document.documentElement.classList.add('preparing');
-      window.addEventListener('error', () => document.documentElement.classList.remove('preparing'), true);
+      // A cached failure can arrive before the print module runs.
+      window.addEventListener('error', event => {
+        const image = event.target;
+        if (image instanceof HTMLImageElement && image.matches('.portrait img')) image.style.opacity = '0';
+        document.documentElement.classList.remove('preparing');
+      }, true);
     </script>
     <link rel="preload" as="image" href="/media/bust-fallback.webp">
     <link rel="stylesheet" href="../src/holding/holding.css">
