@@ -1,20 +1,16 @@
 import type { Pose } from './scenes';
 import { beat } from './scenes';
+import { deform, landmarks, type Anchor, type BustInfo } from './deform';
 
-const anchors = [
-  [.27,.28], [.31,.47], [.24,.79],
-  [.74,.28], [.70,.47], [.76,.79],
-] as const;
-
-// Image-space cover transform and the same horizontal displacement as the shader.
-export const yawScale = .038;
-export function projectAnchor(i: number, pose: Pose, yaw: number) {
-  const [u,v] = anchors[i];
-  const scale = Math.max(pose.w/432,pose.h/560);
+function projectAnchor(anchor: Anchor, pose: Pose, yaw: number, view: Float32Array) {
+  const { p, n } = deform(anchor, yaw);
+  const x = (view[0]*p[0] + view[12]) * pose.w/2;
+  const y = -(view[5]*p[1] + view[13]) * pose.h/2;
+  const c = Math.cos(pose.angle), s = Math.sin(pose.angle);
   return {
-    x: pose.x + pose.w/2 + (u-.5)*432*scale + yaw*pose.w*yawScale*Math.sin(Math.PI*v),
-    y: pose.y + pose.h/2 + (v-.5)*560*scale,
-    visibility: 1,
+    x: pose.x + pose.w/2 + c*x - s*y,
+    y: pose.y + pose.h/2 + s*x + c*y,
+    visibility: beat(-n[2]/Math.hypot(...n), .08, .4),
   };
 }
 
@@ -26,12 +22,12 @@ export function measurePins(root: HTMLElement) {
     path:g.querySelector('path')!, rings:g.querySelectorAll('circle'),
   }));
   const svg = section.querySelector('svg')!;
-  return (p: number, pose: Pose, yaw: number) => {
+  return (p: number, pose: Pose, yaw: number, info: BustInfo, view: Float32Array) => {
     const base = svg.getBoundingClientRect();
     const fade = 1-beat(p,.65,.70);
     links.forEach((li,i)=>{
       const reveal = beat(p,.24+i*.044,.34+i*.05)*fade;
-      const anchor=projectAnchor(i,pose,yaw);
+      const anchor=projectAnchor(info.anchors[landmarks[i]],pose,yaw,view);
       li.style.setProperty('--pin-opacity',String(reveal*(.42+.58*anchor.visibility)));
       li.style.pointerEvents=reveal>.3?'auto':'none';
       const group=groups[i];
@@ -44,7 +40,7 @@ export function measurePins(root: HTMLElement) {
       group.path.style.strokeDashoffset=String(1-reveal);
       group.rings.forEach(r=>{
         r.setAttribute('cx',String(endX)); r.setAttribute('cy',String(endY));
-        r.style.opacity=String(reveal);
+        r.style.opacity=String(reveal*anchor.visibility);
       });
     });
   };
