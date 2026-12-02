@@ -36,6 +36,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
   const syncPins = measurePins(root);
   const readout = root.querySelector<HTMLElement>('[data-heading]')!;
   const needle = root.querySelector<HTMLElement>('.heading-needle')!;
+  const nodIndicator = root.querySelector<HTMLElement>('.nod-indicator')!;
   const motion = matchMedia(
     '(min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference)'
   );
@@ -190,6 +191,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
     print.render({intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, light, rings:rings.frame(time), dissolve, cellCss:cell, seal},time);
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
+    nodIndicator.style.transform = 'translateY('+Math.round(renderedPitch/.16*8)+'px)';
     const heading = arrival.heading(degrees, idle);
     if (readout.textContent !== heading) readout.textContent = heading;
     frame = nextFrame(renderFrame);

@@ -793,12 +793,18 @@ async function printChecks(page,indices) {
       count[half]++; sum[half] += .2126*face[i]+.7152*face[i+1]+.0722*face[i+2];
     }
     const tone = sum.map((v,i) => v/count[i]);
-    return {stats, tone, scissor:record.scissor, draws:record.draws,
+    const dial = document.querySelector('.heading-dial'), matrix = new DOMMatrix(getComputedStyle(dial.querySelector('.heading-needle')).transform);
+    const needle = Math.round(Math.atan2(matrix.b,matrix.a)*180/Math.PI);
+    const ticks = Array.from(dial.querySelectorAll('.dial-tick'),tick=>{ const t=getComputedStyle(tick).transform, m=new DOMMatrix(t==='none'?undefined:t); return Math.round(Math.atan2(m.b,m.a)*180/Math.PI); });
+    const indicator=dial.querySelector('.nod-indicator');
+    const nod=indicator ? new DOMMatrix(getComputedStyle(indicator).transform).m42 : null;
+    return {stats, tone, needle,ticks,nod,dialHidden:dial.getAttribute('aria-hidden')==='true', scissor:record.scissor, draws:record.draws,
       chest:painted(Math.floor(gl.canvas.width/2),Math.ceil(innerHeight*.97),1,Math.floor(innerHeight*.03)),
       copy:inside('.arrival-lede',16)+inside('.figure-caption',16),
       names:inside('.name-left',0)+inside('.name-right',0)};
   });
   const rest = await inspect();
+  check(rest.dialHidden && rest.needle===0 && rest.nod===0 && rest.ticks.join(',')==='-72,0,72', 'rest dial: '+[rest.needle,rest.nod,rest.ticks]);
   const {faceBox:f, headPx, cells} = rest.stats;
   check(f.cover>0 && f.other<=1,'face print purity and distribution (%): '+JSON.stringify(f));
   check(f.paper>=45 && f.paper<=72 && f.deep>=2 && f.sun<=3,'face paper, deep and sun are in range');
@@ -840,6 +846,8 @@ async function printChecks(page,indices) {
     const yaw = x ? 1.25 : -1.25, pitch = y ? .16 : -.16;
     const frames = await settle(page,x,y,yaw,pitch);
     const side = await inspect();
+    check(side.needle===Math.round(side.draws.find(pass=>pass.lit).yaw*180/Math.PI) && side.nod===Math.sign(pitch)*8,
+      'dial at '+[yaw,pitch]+': needle '+side.needle+' degrees, nod '+side.nod+'px');
     const pins = await pinProjection(page,indices);
     check(frames>0 && Math.abs(side.stats.yaw-yaw)<.0006 && Math.abs(side.stats.pitch-pitch)<.0006,
       'corner '+[x,y]+' reached '+[side.stats.yaw,side.stats.pitch]+' in '+frames+' frames');

@@ -56,6 +56,11 @@ main:not([data-archive-mode=shelf]) .print-stage { visibility:hidden; }
 .film:is([data-stage=on],[data-stage=loading]) .arrival-lede { left:var(--gutter); bottom:6svh; max-width:min(32ch,25vw); }
 .film:is([data-stage=on],[data-stage=loading]) .figure-caption { right:var(--gutter); bottom:6svh; text-align:right; }
 .film:is([data-stage=on],[data-stage=loading]) .heading-dial { display:block; width:58px; height:58px; margin:10px 0 0 auto; position:relative; border:1px solid var(--color-hair); border-radius:50%; }
+.dial-tick { position:absolute; top:0; left:50%; height:50%; width:1px; transform-origin:50% 100%; }
+.dial-tick::before { content:''; display:block; width:1px; height:5px; background:var(--color-paper); }
+.dial-tick.limit-left { transform:rotate(-72deg); }
+.dial-tick.limit-right { transform:rotate(72deg); }
+.nod-indicator { position:absolute; top:50%; left:12%; width:5px; height:2px; background:var(--color-paper); }
 .heading-needle { position:absolute; bottom:50%; left:50%; width:1px; height:40%; background:var(--color-paper); transform-origin:50% 100%; }
 .film:is([data-stage=on],[data-stage=loading]) .figure-caption [data-heading] { display:block; }
 .film:not([data-stage=on],[data-stage=loading]) .arrival { grid-template-columns:auto 1fr; align-items:end; gap:10px 12px; }
