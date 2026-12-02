@@ -12,29 +12,37 @@ function smoothstep(low: number, high: number, n: number) {
 }
 
 type Dot = { x: number; y: number; dx: number; dy: number; delay: number; radius: number };
-function printedSourceHeight(context: CanvasRenderingContext2D) {
+function prepareToneSource(context: CanvasRenderingContext2D) {
+  const source = context.canvas;
   const { naturalWidth: width, naturalHeight: height } = portrait;
-  canvas.width = width;
-  canvas.height = height;
+  source.width = width;
+  source.height = height;
   context.drawImage(portrait, 0, 0);
   const { data } = context.getImageData(0, 0, width, height);
+  let printedHeight = height;
   for (let alpha = data.length - 1; alpha > 0; alpha -= 4) {
-    if (data[alpha]) return Math.floor(alpha / (4 * width)) + 1;
+    if (data[alpha]) {
+      printedHeight = Math.floor(alpha / (4 * width)) + 1;
+      break;
+    }
   }
-  return height;
+  // Blur at half the measured 3.6 px dot spacing to preserve the face contours.
+  source.height = printedHeight;
+  context.filter = 'blur(1.8px)';
+  context.drawImage(portrait, 0, 0);
+  return source;
 }
 
-function print(context: CanvasRenderingContext2D, sourceHeight: number, intro: boolean) {
+function print(context: CanvasRenderingContext2D, source: HTMLCanvasElement, intro: boolean) {
   const { width, height } = portrait.getBoundingClientRect();
   const cols = Math.ceil(width / cell), rows = Math.ceil(height / cell);
-  // Average the source's existing halftone to one sample per print cell.
-  // Reuse the display canvas as the sampling surface before its first paint.
+  // Sample the filtered tone once per cell before painting the dots at device resolution.
   canvas.width = cols;
   canvas.height = rows;
   context.imageSmoothingQuality = 'high';
-  const scale = Math.max(width / portrait.naturalWidth, height / sourceHeight);
+  const scale = Math.max(width / source.width, height / source.height);
   const sw = width / scale, sh = height / scale;
-  context.drawImage(portrait, (portrait.naturalWidth - sw) / 2, sourceHeight - sh,
+  context.drawImage(source, (source.width - sw) / 2, source.height - sh,
     sw, sh, 0, 0, width / cell, height / cell);
   const pixels = context.getImageData(0, 0, cols, rows).data;
   const inks = new Map<string, Dot[]>();
@@ -92,13 +100,14 @@ function print(context: CanvasRenderingContext2D, sourceHeight: number, intro: b
 }
 let frame = 0;
 try {
-  if (ctx) {
+  const sampler = document.createElement('canvas').getContext('2d');
+  if (ctx && sampler) {
     await portrait.decode();
-    const sourceHeight = printedSourceHeight(ctx);
-    print(ctx, sourceHeight, animate.matches);
+    const source = prepareToneSource(sampler);
+    print(ctx, source, animate.matches);
     const redraw = () => {
       cancelAnimationFrame(frame);
-      print(ctx, sourceHeight, false);
+      print(ctx, source, false);
     };
     window.addEventListener('resize', redraw);
     animate.addEventListener('change', redraw);
