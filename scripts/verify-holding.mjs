@@ -29,6 +29,52 @@ const server = createServer(async (req, res) => {
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const base = 'http://127.0.0.1:' + server.address().port;
+
+async function checkMissingPoster(page, expectedSize, duringDecode) {
+  const poster = '**/media/bust-fallback.webp';
+  let earlyOpacity;
+  if (duringDecode) {
+    // Release the failed response only after the print module asks for the image.
+    await page.addInitScript(() => {
+      const decode = HTMLImageElement.prototype.decode;
+      HTMLImageElement.prototype.decode = function () {
+        if (this.matches('.portrait img')) window.decodingPoster = true;
+        return decode.call(this);
+      };
+    });
+    await page.route(poster, async route => {
+      await page.waitForFunction(() => window.decodingPoster, null, { polling: 20 });
+      await route.abort();
+    });
+  } else {
+    // Hold the module so the parser receives the image error first.
+    await page.addInitScript(() => {
+      window.addEventListener('error', event => {
+        if (event.target instanceof HTMLImageElement && event.target.matches('.portrait img')) window.posterFailed = true;
+      }, true);
+    });
+    await page.route('**/assets/*.js', async route => {
+      await page.waitForFunction(() => window.posterFailed, null, { polling: 20 });
+      earlyOpacity = await page.locator('.portrait img').evaluate(img => getComputedStyle(img).opacity);
+      await route.continue();
+    });
+    await page.route(poster, route => route.abort());
+  }
+  await page.reload();
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForFunction(() => !document.documentElement.classList.contains('preparing'));
+  const image = page.getByRole('img', { name: person.portraitAlt, exact: true });
+  assert.equal(await image.count(), 1, 'missing poster accessible name');
+  const state = await image.evaluate(img => ({
+    failed: img.complete && img.naturalWidth === 0, opacity: getComputedStyle(img).opacity,
+    size: [img.offsetWidth, img.offsetHeight],
+  }));
+  assert.ok(state.failed, 'request must fail for this check');
+  assert.equal(state.opacity, '0', 'missing poster opacity');
+  if (!duringDecode) assert.equal(earlyOpacity, '0', 'missing poster opacity before module execution');
+  assert.deepEqual(state.size, expectedSize, 'missing poster must keep its box');
+}
+
 let browser;
 try {
   browser = await chromium.launch();
@@ -39,7 +85,13 @@ try {
   for (const [width, height, reduced = false] of viewports) {
     const page = await browser.newPage({ viewport: { width, height }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
     const errors = [], requests = [];
-    page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+    let blockingPoster = false;
+    page.on('console', msg => {
+      if (msg.type() !== 'error') return;
+      if (blockingPoster && msg.location().url === base + '/media/bust-fallback.webp' &&
+          msg.text().startsWith('Failed to load resource')) return;
+      errors.push(msg.text());
+    });
     page.on('pageerror', err => errors.push(err.message));
     page.on('request', req => requests.push(req.url()));
     await page.addInitScript(reduced => {
@@ -71,8 +123,27 @@ try {
       const canvas = document.querySelector('canvas');
       const box = canvas.getBoundingClientRect();
       const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      const lastInk = pixels.findLastIndex((c, i) => i % 4 === 3 && c > 128);
+      const lastRow = Math.floor(lastInk / (4 * canvas.width));
+      const inkBottom = box.top + (lastRow + 1) * box.height / canvas.height;
+      const portrait = document.querySelector('.portrait');
+      const image = portrait.querySelector('img');
+      const floor = innerWidth >= 900 ? innerHeight : portrait.getBoundingClientRect().bottom;
+      // Compare both shoulders with the centre over the same bottom 15% of rows.
+      const chestTop = Math.floor(.85 * canvas.height);
+      function meanAlpha(left, right) {
+        const from = Math.ceil(left * canvas.width), to = Math.floor(right * canvas.width);
+        let sum = 0;
+        for (let y = chestTop; y < canvas.height; y++) {
+          for (let x = from; x < to; x++) sum += pixels[4 * (y * canvas.width + x) + 3];
+        }
+        return sum / ((to - from) * (canvas.height - chestTop));
+      }
       return {
-        printed: pixels.some((c, i) => i % 4 === 3 && c > 128),
+        printed: lastInk >= 0,
+        floorGap: floor - inkBottom,
+        left: meanAlpha(0, .06), right: meanAlpha(.94, 1), centre: meanAlpha(.35, .65),
+        posterSize: [image.offsetWidth, image.offsetHeight],
         firstMatches: window.firstPrint === canvas.toDataURL(),
         bytes: [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')]
           .reduce((sum, item) => sum + item.transferSize, 0),
@@ -83,6 +154,9 @@ try {
       };
     });
     assert.ok(state.printed);
+    assert.ok(Math.abs(state.floorGap) <= 4, `holding ${width}: last printed dot is ${state.floorGap.toFixed(2)} CSS px from the floor`);
+    assert.ok(Math.max(state.left, state.right) < state.centre / 4,
+      `holding ${width}: shoulder alpha L ${state.left.toFixed(1)}, R ${state.right.toFixed(1)}, centre ${state.centre.toFixed(1)}`);
     assert.ok(state.bytes > 0 && state.bytes <= 450_000, 'transfer bytes: ' + state.bytes);
     assert.equal(state.overflowX, 0);
     if (width >= 900) {
@@ -94,7 +168,12 @@ try {
       assert.ok(state.firstMatches, 'first reduced-motion frame must match the finished print');
     }
     assert.deepEqual(errors, []);
-    console.log(`PASS holding ${width}×${height}${reduced ? ' reduced' : ''}: ${state.bytes} bytes, zero settled frames`);
+    console.log(`PASS holding ${width}×${height}${reduced ? ' reduced' : ''}: ${state.bytes} bytes, zero settled frames, ` +
+      `floor gap ${state.floorGap.toFixed(2)} px, shoulder/centre ${(state.left / state.centre).toFixed(3)} / ${(state.right / state.centre).toFixed(3)}`);
+    blockingPoster = true;
+    await checkMissingPoster(page, state.posterSize, reduced);
+    assert.deepEqual(errors, [], 'missing poster page errors');
+    console.log(`PASS holding missing poster ${width}×${height} ${reduced ? 'during decode' : 'before module'}`);
     await page.close();
   }
   const page = await browser.newPage();
