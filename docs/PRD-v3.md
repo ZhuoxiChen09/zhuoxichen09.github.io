@@ -374,6 +374,14 @@ Lighthouse 12.8.2 measured the locally previewed production pages with a fresh C
 - **D4 — optional beat:** walk clip C between Specimens and Experience (adds about 4 – 6 MB).
 - **Email:** the owner chose to leave it off the site on 1 Dec 2026.
 
+### P7-fix decisions (2 Dec 2026)
+
+- **D-a.** Print at one CSS pixel per cell. Round to device pixels and cap the pixel ratio at two. Reviewers can use the `cell` query parameter for coarser prints up to four CSS pixels.
+- **D-b.** P7-fix-b may add three interactions from Valente. The cursor may move the light, a click may send a ripple, and a scan band may cross the figure.
+- **D-c.** The finished hair and back support a turn of 1.25 radians to either side. Reserve that clearance now. P7-fix-b will use the wider turn.
+- **D-d.** Size the opening and Letter figures against the viewport. Let the chest extend beyond its bottom edge.
+- **D-e.** Reserve clear space for the lede, actions and caption, with a dithered transition into the print. Place the name halves beyond the head throughout its allowed turn.
+
 ## 12. Open items
 
 - Solved by phase S: `npm run scrolltide:sync`
