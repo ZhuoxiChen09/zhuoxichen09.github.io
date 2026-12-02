@@ -28,11 +28,12 @@ export function measurePins(root: HTMLElement) {
       const group=groups[i];
       const rect=labels[i].getBoundingClientRect();
       const left=i<3;
-      const start=(left ? rect.right+10 : rect.left-10)-base.left;
+      const start=(left ? rect.right : rect.left)-base.left;
       const y=rect.top+rect.height*.5-base.top;
       const endX=anchor.x-base.left, endY=anchor.y-base.top;
       group.path.setAttribute('d',`M ${start} ${y} h ${left?26:-26} L ${endX} ${endY}`);
       group.path.style.strokeDashoffset=String(1-reveal);
+      group.path.style.opacity=String(reveal*anchor.visibility*.55);
       group.rings.forEach(r=>{
         r.setAttribute('cx',String(endX)); r.setAttribute('cy',String(endY));
         r.style.opacity=String(reveal*anchor.visibility);
