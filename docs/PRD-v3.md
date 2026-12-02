@@ -195,7 +195,7 @@ Three different rooms, each built from Scrolltide components that are plain DOM 
   - Hair as on the site. Clean-shaven. No glasses or hat. Plain crew-neck top. Ears visible if possible.
 - **Operator:** a second person walks two slow full circles around you, one at eye height and one about 30° above looking down. Cover the crown, under the chin and the back of the head. Roughly 150 – 250 photos, or a 60 – 90 s pass in video mode.
 - **Export:** GLB or OBJ at the highest quality, mesh only (texture optional).
-- **Drop in:** `materials/scan/head-raw.glb` (or `.obj`, plus any `.mtl` and texture). The folder is gitignored, like the rest of `materials/`.
+- **Drop in:** `materials/scan/head-raw.glb` (or `.obj`, plus any `.mtl` and texture). The folder is gitignored, like the rest of `materials/`. *Superseded 2 Dec 2026: the input is now the finished `head-final-grey.glb` (see §11 D2).*
 - Also drop 2 – 3 **phone photos** from the front and three-quarter views in the same light at `materials/scan/ref-*.jpg`. They are references for the print and for the Kling stills.
 
 ### 5.2 Preparation (us, in Blender with a script)
@@ -272,7 +272,7 @@ Start each one from **the existing canvas schematic** for that specimen, which w
 
 ```
 materials/                      (gitignored; owner drop-off)
-  scan/head-raw.glb  ref-*.jpg
+  scan/head-final-grey.glb  ref-*.jpg
   stills/source-front.png | cartoon-*.png   cover-*.png (we export these)
   kling/arrive.mp4  walk.mp4  turn.mp4  contact.mp4  contact-last.png  cover-*.mp4
 public/media/                   (built by us, committed)
@@ -369,7 +369,7 @@ Lighthouse 12.8.2 measured the locally previewed production pages with a fresh C
 ## 11. Owner decisions
 
 - **D1 — source still:** photo-real reference (recommended) or cartoon. See §6.1.
-- **D2 — scan on hold.** The owner paused P7 on 1 Dec 2026. The Experience figure stays the still unless Kling clip D arrives. Kling clip A remains optional for the Arrive paint-back.
+- **D2 — scan resumed.** The owner paused P7 on 1 Dec 2026 and resumed it on 2 Dec 2026. The final bust is `materials/scan/head-final-grey.glb` (from the private repo via `npm run materials:sync`): the owner's scanned face with Meshy 7.5 hair and a 6% jaw slim, grey geometry only, not mirrored. It replaces §5.1's `head-raw.glb`, and §5.2 starts from it. Kling clip A remains optional for the Arrive paint-back.
 - **D3 — archive: decided.** Keep the Sable shelf and dive, and add the index row, data sheet and scroll runway (§3.4).
 - **D4 — optional beat:** walk clip C between Specimens and Experience (adds about 4 – 6 MB).
 - **Email:** the owner chose to leave it off the site on 1 Dec 2026.

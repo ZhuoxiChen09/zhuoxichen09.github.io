@@ -22,11 +22,11 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **H** | High-end holding page; deploy switch (holding or full site) | Codex | **done** (1 Dec 2026, reviewed; holding page is live; three small fixes moved into A) |
 | **A** | Housekeeping: docs, README, email decision, H review fixes | Codex | **done** (1 Dec 2026, reviewed; email removed at the owner's request) |
 | **S** | Scrolltide on every machine: MCP configs, manifest, `scrolltide:sync` | Codex on the owner's PC | **done** (1 Dec 2026, reviewed: both guards fail as they should, OAuth flow matches Scrolltide's server; owner's PC: all 20 prompts present, re-run skips all 20) |
-| **C** | QA pass (Lighthouse, keyboard, screen reader, contrast, budgets, bundle size) | Codex | next (before P11a: both touch the case page) |
+| **C** | QA pass (Lighthouse, keyboard, screen reader, contrast, budgets, bundle size) | Codex | after P7 (budgets then include the bust); before P11a (both touch the case page) |
 | **P11a** | Case pages: cover pill opens to full bleed, evidence rail, Question read-along | Codex | after S |
 | **P11b** | Letter: dot-matrix wordmark that lights under the cursor | Codex | after S |
 | **P11c** | 404: dots that the pointer pushes aside | Codex | after P11b |
-| P7 | Phone scan → live dithered bust | owner's scan | **on hold** (owner decision, 1 Dec 2026) |
+| **P7** | Final bust → live dithered bust | `head-final-grey.glb` (private repo); Blender; runs where `npm run materials:sync` works | **next** (owner resumed it 2 Dec 2026; the bust is settled) |
 | P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
 | P9 | Identity clips: paint-back and Letter handoff | D1-approved still + Kling A and E; runs on the owner's PC | waiting for D1 and clips |
 | L | Launch: final QA, then deploy the full site | everything you want shipped + the owner's "launch" | last |
@@ -41,6 +41,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 - C: whatever it fixes, listed in its report; it must not touch files of a running P11 phase
 - P11a: `src/components/CasePage.tsx`, new `src/components/case/*`, case CSS
 - P11b / P11c: `src/lib/dotword.ts`, `src/components/Contact.tsx`, `src/components/NotFound.tsx`, letter and 404 CSS
+- P7: `scripts/scan/`, `scripts/pack-bust.mjs`, `public/media/bust.*`, `src/stage/sources.ts`, `src/stage/deform.ts`, `src/stage/anchors.ts`, `src/stage/Stage.ts`, `src/stage/print.ts`, and the bust checks it adds to `scripts/verify-landing.mjs`
 
 ## How Claude reviews a push
 
@@ -300,42 +301,64 @@ ACCEPTANCE
 
 ---
 
-## P7 — Phone scan → live dithered bust (ON HOLD)
+## P7 — Final bust → live dithered bust (NEXT)
 
-**On hold since 1 Dec 2026 (owner decision).** Do not start it. The figure stays the still. The prompt is kept for later.
+**Resumed 2 Dec 2026 (owner decision).** The bust is settled: `head-final-grey.glb` in the private repo `ZhuoxiChen09/site-materials`. Run this on a machine whose git login can read that repo (the owner's PC), or with `MATERIALS_TOKEN` set. Blender 4.x is needed for step 1.
 
 ```text
-Read AGENTS.md and docs/PRD-v3.md §5 and §4. Check that materials/scan/head-raw.glb (or .obj) exists. The owner keeps the raw scans in the private repo ZhuoxiChen09/site-materials (scan/); copy head-raw.glb and any ref-*.jpg from there, and read scan/SCAN-NOTES.md there first. Never commit raw scans to this public repo. If not, STOP and tell the owner what is missing (see docs/OWNER-MATERIALS.md).
+Read AGENTS.md first, then docs/PRD-v3.md §3 (Experience turn), §4 (budgets), §5.2 (preparation) and §11 D2. Then run:
+
+  git pull --rebase
+  npm ci
+  npm run materials:sync
+
+and read materials/scan/SCAN-NOTES.md (it comes from the private repo). The input is materials/scan/head-final-grey.glb. If it is missing, STOP and tell the owner (see docs/OWNER-MATERIALS.md §1).
+
+FACTS ABOUT THE INPUT (from SCAN-NOTES.md)
+- Grey geometry only, no texture. 926,775 verts, 1,853,606 tris, watertight, about 32 MB.
+- Metres, Y up, the face points +z, head midline x ≈ 0.063, crown y ≈ 0.973. Head and shoulders in a crew-neck T-shirt.
+- The hair is fine strand geometry all round; the back of the head is complete.
+- The owner chose every shape on it: a 6% jaw slim, closed lips, levelled shoulders, the hairstyle. Do NOT reshape, mirror, symmetrise or smooth the face or hair beyond what decimation needs. Do NOT invent features.
 
 GOAL
-Turn the owner's phone scan into a Heliotrope-style live bust that replaces the still as the stage's source, with the six pins riding 3D anchors.
+Replace the still with the owner's bust as the stage's print source (PRD-v3 R1): one live, lit mesh printed as halftone dots, turning a few degrees per Experience role, with the six pins riding 3D anchors.
 
-BUILD
-1. scripts/scan/prepare.py (Blender, run with `blender -b -P`):
-   - SOURCE: the owner's final bust is site-materials scan/head-final-grey.glb (Meshy 7.5 hair and bust, with the owner's scanned face proportions and the 4% jaw slim the owner chose). It replaces the earlier sculpt/hair steps. Read scan/SCAN-NOTES.md ("FINAL") first. Grey geometry only; do not mirror it;
-   - crop at mid-chest;
-   - normalise chin-to-crown = 1, eye line y = 0, facing −z;
-   - Laplacian or Taubin smooth; voxel remesh ~1.5mm if non-manifold;
-   - decimate to 120–180k tris;
-   - bake AO + cavity to vertex colours;
-   - export materials/scan/head-clean.ply plus the anchor vertex ids you choose: L/R temple, L/R cheekbone, L/R collar.
-   Document the exact Blender version used.
-2. scripts/pack-bust.mjs:
-   - quantise positions to u16 in bounds; oct-encode normals to i16×2; AO + cavity as u8×2; Morton-sort triangles; u32 indices; gzip;
-   - output public/media/bust.bin (≤1.8 MB) + public/media/bust.json (bounds, anchors {p, n}, framing, yaw limits);
-   - render public/media/bust-fallback.webp.
-3. src/stage/sources.ts gains a mesh source. Load bust.bin with streamed fetch and progress, and DecompressionStream('gzip') only if the bytes start 1F 8B.
-   Render: a shadow map (2048), the lit figure at ONE PIXEL PER PRINT CELL, then the existing print pass.
-   Head turn: a vertex-shader twist across the neck band, with the chest taking 0.36 of the turn. Yaw limits come from bust.json (cap the side where the scan's back is weak).
-   The deform constants live in src/stage/deform.ts and are injected into the GLSL string; the JS twin uses the same module.
-4. anchors.ts: 3D anchors projected through the same view-projection, with visibility = smoothstep(0.08,0.4,n·v). Labels dim to 0.42, never vanish.
-5. Fallbacks: no WebGL2, mesh failure or context loss → bust-fallback.webp through the same print (or the 2D fallback).
+RULES THAT MATTER HERE (AGENTS.md)
+- materials/** and every raw mesh stay out of git. Only processed outputs go in public/media/. npm run verify includes verify-public, which fails if a raw file or a byte copy of one would be deployed. Never weaken it.
+- three stays 0.187.x. No new runtime dependency. No animation library. One rAF loop; per-frame work writes uniforms and styles, never React state.
+- Keep the portrait alt text and the DOM equivalents. Canvases stay aria-hidden.
+- Reduced motion, viewports under 900 px and any load failure give the still layout.
+- Budgets: bust.bin ≤ 1.8 MB; first load before interaction ≤ 4 MB; any file ≤ 6 MB.
+
+BUILD (one commit per numbered item)
+1. scripts/scan/prepare.py (Blender, `blender -b -P scripts/scan/prepare.py -- <in> <out-dir>`):
+   - import the GLB; crop at mid-chest (keep the collar for the collar anchors);
+   - normalise: chin-to-crown = 1, eye line at y = 0, the face toward −z (rotate 180° about Y; this is a rotation, not a mirror);
+   - decimate to 120–180k tris with quadric (Collapse) decimation, preserving boundaries. No voxel remesh, and no smoothing of the hair. Then render a check: the hair clumps and the hairline must still read at print scale. If they don't, raise the triangle count inside the budget;
+   - bake AO and cavity into vertex colours;
+   - choose six anchor vertices (L/R temple, L/R cheekbone, L/R collar on the T-shirt neckline) and write their positions and normals;
+   - export materials/scan/head-clean.ply and materials/scan/anchors.json. Record the exact Blender version in the script header.
+2. scripts/pack-bust.mjs (Node, no new dependency):
+   - quantise positions to u16 within the bounds; oct-encode normals to i16×2; AO and cavity as u8×2; Morton-sort the triangles; u32 indices; gzip;
+   - write public/media/bust.bin (≤ 1.8 MB) and public/media/bust.json (bounds, anchors {p, n}, framing, yaw limits). The back is complete, so the yaw limits are symmetric: start at ±0.5 rad and tune to the Experience turn;
+   - render public/media/bust-fallback.webp through the same print look as the still.
+3. src/stage/sources.ts gains a mesh source next to the still:
+   - load bust.bin with a streamed fetch and progress; use DecompressionStream('gzip') only if the bytes start 1F 8B;
+   - render a 2048 shadow map, then the lit figure at ONE PIXEL PER PRINT CELL, then the existing print pass. The print shader is shared, so the bust, the films and the still stay interchangeable;
+   - head turn: a vertex-shader twist across the neck band, with the chest taking 0.36 of the turn, clamped to bust.json's yaw limits. The deform constants live in src/stage/deform.ts and are injected into the GLSL string; the JS twin uses the same module.
+4. src/stage/anchors.ts: the six pins use the 3D anchors, projected through the same view-projection and the same deform as the mesh. Visibility = smoothstep(0.08, 0.4, n·v). Labels dim to 0.42 and never vanish.
+5. Fallbacks and checks:
+   - no WebGL2, a mesh failure or a lost context → bust-fallback.webp through the same print (or the 2D fallback). Reduced motion and < 900 px keep the still layout;
+   - extend scripts/verify-landing.mjs: bust.bin and bust.json exist and are within budget; the stage reports the mesh source on desktop and the still under reduced motion; the pins stay on their faces during a turn.
 
 ACCEPTANCE
-- 60fps on a mid laptop at 1440 (report the measured frame time).
-- First load before interaction ≤4 MB.
+- npm run verify is green locally, and the GitHub checks are green.
+- 60 fps on a mid laptop at 1440 (report the measured frame time).
+- First load before interaction ≤ 4 MB (report the bytes).
 - Pins stay on the same facial points while the head turns.
-- verify-landing passes. Screenshots plus a short screen recording if possible.
+- The bust reads as the owner: compare it with materials/scan/previews/final-closeup.png. Same jaw, same hair; not mirrored.
+- Browser pass per AGENTS.md (1440×900, 1024×768, 390×844, reduced motion), scrolling forward and back. Save screenshots outside the repo and list their paths. Add a short screen recording of the turn if you can.
+- Report in the AGENTS.md §5 format. Push to main only; never push materials/.
 ```
 
 ## P8 — Cover loops (needs `materials/kling/cover-*.mp4`)

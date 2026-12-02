@@ -74,7 +74,7 @@ The visual reference is `docs/design-review/v3/index.html`. Serve `docs/design-r
   npm ci
   npm run verify
   ```
-  `npm run verify` (added in phase B) runs `check`, `lint`, `build`, `verify-landing`, `verify-rooms`, `verify-archive-bundle` and, from phase H on, `verify-holding`. Until phase B lands, run `npm run check`, `npm run lint`, `npm run build`, `node scripts/verify-landing.mjs`, `node scripts/verify-rooms.mjs` and `node scripts/verify-archive-bundle.mjs` one by one.
+  `npm run verify` (added in phase B) runs `check`, `lint`, `build`, `verify-landing`, `verify-rooms`, `verify-archive-bundle`, `verify-holding` (from phase H on) and `verify-public` (no raw material in a deploy folder). Until phase B lands, run `npm run check`, `npm run lint`, `npm run build`, `node scripts/verify-landing.mjs`, `node scripts/verify-rooms.mjs` and `node scripts/verify-archive-bundle.mjs` one by one.
 - The pre-push hook from phase B runs the same gate and blocks the push if it fails. Never bypass it. `git push --no-verify` is forbidden.
 - GitHub runs the gate again on every push. If it is red on `main`, fixing it comes before any other work.
 - Fix the cause of a failure. Never weaken, skip or delete a check to get green. If a check must change because a rule changed, change it in the same commit and say why.

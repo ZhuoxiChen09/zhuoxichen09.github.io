@@ -30,19 +30,19 @@ Everything here goes into **`materials/`**, which is gitignored, so it stays on 
 
 P8 and P9 must run in Codex on your own PC. Your media never goes into this public repo. It lives in the private repo `ZhuoxiChen09/site-materials`, and `npm run materials:sync` copies it into `materials/` (see `materials/README.md`). A cloud agent can see it only if that repo is attached to its session.
 
-**On hold:** the 3D head scan (§1, phase P7). Skip it for now.
+**Done:** the 3D head bust (§1). The owner settled it on 2 Dec 2026, and P7 can run.
 
 ---
 
 ## 0. Decisions (reply in chat or edit `docs/PRD-v3.md` §11)
 
 - [ ] **D1 — source still for Kling:** **photo-real** (recommended: a clean photo of you, which the site prints as dots) or **cartoon**.
-- [x] **D2 — scan on hold.** The owner paused P7 on 1 Dec 2026. Experience uses the still unless Kling clip D arrives.
+- [x] **D2 — scan resumed.** The owner paused P7 on 1 Dec 2026 and resumed it on 2 Dec 2026 with a finished bust (§1). The bust replaces the still as the stage's source.
 - [x] **D3 — archive.** Keep the Sable shelf and dive with the index row, data sheet and scroll runway.
 - [ ] **D4 — optional beat:** a walk clip between Selected work and Experience (adds about 5 MB). Yes or no.
 - [x] **Email.** The owner chose to remove the address on 1 Dec 2026.
 
-## 1. Phone 3D head scan → `materials/scan/` (unlocks P7, the Heliotrope bust) — ON HOLD
+## 1. Phone 3D head scan → `materials/scan/` (unlocks P7, the Heliotrope bust) — DONE
 
 **What you need:** a phone and a helper who walks around you. Use Scaniverse (free), Polycam or KIRI Engine, in object or photo mode (not room mode).
 
@@ -59,9 +59,8 @@ P8 and P9 must run in Codex on your own PC. Your media never goes into this publ
 **Export:** the highest-quality mesh as GLB (or OBJ). The texture is optional.
 
 **Files**
-- [x] `materials/scan/head-raw.glb`: received 2 Dec 2026 (Polycam, two takes). The raw scans live in the owner's **private** repo `ZhuoxiChen09/site-materials` under `scan/`, never in this public repo. Its `scan/SCAN-NOTES.md` records which take is primary and why. Copy the file into `materials/scan/` before P7 runs.
-  - Owner note: the scans read a little wide at the cheeks and jaw. Correct this against the reference photos below (small, measured changes only) when P7 resumes.
-- [ ] `materials/scan/ref-front.jpg`, `ref-left.jpg`, `ref-right.jpg`: phone photos in the same light, front and both three-quarter views. Shoot from at least 2 m away, zoomed in, so the lens doesn't widen the face. A true side profile of each side also helps. The owner offered to send these.
+- [x] `materials/scan/head-final-grey.glb`: the **final bust**, settled 2 Dec 2026. It combines the owner's Polycam scan (face proportions, shoulders levelled, lips closed) with Meshy 7.5 hair (licence: Private), plus a 6% jaw slim. Grey geometry only. It lives in the owner's **private** repo `ZhuoxiChen09/site-materials` under `scan/`, never in this public repo; `npm run materials:sync` copies it into `materials/`. Read `scan/SCAN-NOTES.md` there. The raw scans were retired at the owner's request.
+- [x] `materials/scan/ref-*.jpg`: received 2 Dec 2026 (in the private repo). Phone photos in the same light, front and both three-quarter views. Shoot from at least 2 m away, zoomed in, so the lens doesn't widen the face. A true side profile of each side also helps. The owner offered to send these.
 
 **Tips**
 - Do two scans and keep the cleaner one. Hair will look like a soft blob, and that's fine; the print hides it.
@@ -146,5 +145,5 @@ P8 and P9 must run in Codex on your own PC. Your media never goes into this publ
 ## 6. How to hand it over
 
 1. Put the files in the folders above, on the branch you work on locally.
-2. Tell the agent which phase to run, for example: "Run P7 from docs/UPGRADE-PLAN.md. The scan is in materials/scan/."
+2. Tell the agent which phase to run, for example: "Run P7 from docs/UPGRADE-PLAN.md." It fetches the bust with `npm run materials:sync`.
 3. `materials/` is gitignored. A **cloud** agent can't see it unless you attach your PC folder (Claude desktop app → Settings → Claude Code → Remote Control). Codex and Cursor running locally can see it directly.
