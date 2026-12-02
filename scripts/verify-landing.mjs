@@ -154,7 +154,6 @@ async function bustChecks(browser) {
       const {lit,print,vao} = window.bustProbe;
       const gl = document.querySelector('.print-stage').getContext('webgl2');
       const get = (program,name) => gl.getUniform(program, gl.getUniformLocation(program,name));
-      const rect = get(print,'uRect');
       const viewport = get(print,'uViewport'), canvas = gl.canvas.getBoundingClientRect();
       // Transform feedback runs the shipped vertex shader on the live vertex array.
       // Read back the clip positions and normals without using the JS deform twin.
@@ -165,7 +164,7 @@ async function bustChecks(browser) {
       gl.shaderSource(fs,'#version 300 es\nprecision mediump float; out vec4 c; void main(){c=vec4(1.);}');
       gl.compileShader(fs);
       gl.attachShader(program,fs);
-      gl.transformFeedbackVaryings(program,['gl_Position','normal'],gl.INTERLEAVED_ATTRIBS);
+      gl.transformFeedbackVaryings(program,['gl_Position','normal','world'],gl.INTERLEAVED_ATTRIBS);
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
@@ -174,7 +173,7 @@ async function bustChecks(browser) {
       gl.uniformMatrix4fv(gl.getUniformLocation(program,'uView'),false,get(lit,'uView'));
       gl.bindVertexArray(vao);
       const buffer = gl.createBuffer();
-      const values = new Float32Array(indices.length*7);
+      const values = new Float32Array(indices.length*10);
       gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,buffer);
       gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,values.byteLength,gl.STREAM_READ);
       gl.enable(gl.RASTERIZER_DISCARD);
@@ -192,11 +191,13 @@ async function bustChecks(browser) {
       const labels = document.querySelectorAll('.proof-pins li');
       let pixels = 0, opacity = 0;
       document.querySelectorAll('.pin-leaders g').forEach((group,i) => {
-        const dot = group.querySelector('circle'), k = i*7;
-        const x = rect[0]+(1+values[k])*rect[2]/2, y = rect[1]+(1-values[k+1])*rect[3]/2;
+        const dot = group.querySelector('circle'), k = i*10, w = values[k+3];
+        const x = (1+values[k]/w)*viewport[0]/2, y = (1-values[k+1]/w)*viewport[1]/2;
         pixels = Math.max(pixels,Math.hypot(svg.x+dot.cx.baseVal.value-(canvas.x+x*canvas.width/viewport[0]),
           svg.y+dot.cy.baseVal.value-(canvas.y+y*canvas.height/viewport[1])));
-        const facing = -values[k+6]/Math.hypot(...values.subarray(k+4,k+7));
+        const eye = [-values[k+7], -values[k+8], get(lit,'uDistance')-values[k+9]];
+        const n = values.subarray(k+4,k+7);
+        const facing = eye.reduce((dot,v,j) => dot+v*n[j],0)/(Math.hypot(...eye)*Math.hypot(...n));
         const t = Math.min(1,Math.max(0,(facing-.08)/.32));
         opacity = Math.max(opacity,Math.abs(Number(getComputedStyle(labels[i]).opacity)-(.42+.58*t*t*(3-2*t))));
       });
