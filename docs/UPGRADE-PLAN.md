@@ -28,9 +28,10 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **P11c** | 404: dots that the pointer pushes aside | Codex | after P11b |
 | **P7** | Final bust → live dithered bust | `head-final-grey.glb` (private repo); Blender; runs where `npm run materials:sync` works | **failed review** (2 Dec 2026): the mesh and pack are kept; the renderer and layout are redone in P7-fix-a and P7-fix-b |
 | **P7-fix-a** | The print: Heliotrope-style four-pass renderer, ordered dither, figure out of its box | Codex; prompt supplied privately by Claude (it quotes licensed numbers) | **done** (2 Dec 2026, reviewed on `5b8ff95`; two defects, the lost lime rim and an unproven wake, carried into P7-fix-b) |
-| **P12-0** | Privacy: take the owner's real photo off the holding page, `public/` and `docs/`; replace it with a 16×21 ghost; add a guard | Codex; prompt supplied privately by Claude | **next (urgent)**; then the owner re-runs the holding deploy |
-| **P12-H** | Purge the owner's photos and email from git history (one-time rewrite and force-push, authorised by the owner on 2 Dec 2026), then a GitHub Support request and fresh clones everywhere | Codex on the owner's PC; prompt supplied privately by Claude | right after P12-0; nobody else works on the repo meanwhile |
-| **P7-fix-b** | The motion: full turn and nod, intro, click ring, cursor lamp, scan band, dial; restore the lime rim; prove the wake; dark irises | Codex; prompt supplied privately by Claude | after P12-H and fresh clones |
+| **P12-0** | Privacy: take the owner's real photo off the holding page, `public/` and `docs/`; replace it with a 16×21 ghost; add a guard | Codex; prompt supplied privately by Claude | **done** (2 Dec 2026, reviewed on `db9d18a`: photo out of the tree, guard works, gate green). The live site and two old Pages artifacts still served the photo at review time: the owner redeploys `holding` and deletes the artifacts. Four small defects go into P12-0-fix and the P7-fix-b addendum |
+| **P12-H** | Purge the owner's photos and email from git history (one-time rewrite and force-push, authorised by the owner on 2 Dec 2026), then a GitHub Support request and fresh clones everywhere | Codex on the owner's PC; prompt supplied privately by Claude | **next (urgent)**: after the owner's redeploy and email settings; nobody else works on the repo meanwhile |
+| **P7-fix-b** | The motion: full turn and nod, intro, click ring, cursor lamp, scan band, dial; restore the lime rim; prove the wake; dark irises; plus the addendum in P12 (missing poster in the still layout) | Codex; prompt supplied privately by Claude | after P12-H and fresh clones |
+| **P12-0-fix** | Holding print reaches the viewport bottom without a box or moiré; no broken image; share image regenerated from `content.ts` | Codex; prompt below | after P12-H and fresh clones; can run beside P7-fix-b (different files) |
 | **P12a** | Two models: the Character (cartoon as a palette pixel print), the Specimen/Character switch, the cartoon assets | Codex on the owner's PC; needs `kling/character-idle.mp4` in site-materials | after P7-fix-b is marked done |
 | **P12b** | The instrument hero: dot-matrix name, model card, live readout with "let the model pick", cursor lens, ghost layer | Codex | after P12a is marked done |
 | **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex | after P12b is marked done |
@@ -51,6 +52,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 - P7-fix-a: `src/stage/**` (new `src/stage/engine/`), `src/components/HeroSlot.tsx`, `src/components/Proof.tsx` (markup), new fields in `public/media/bust.json`, `scripts/bust-meta.mjs`, `scripts/verify.mjs` (one line), the stage checks in `scripts/verify-landing.mjs`, renamed symbols in `scripts/template-check.mjs`, `docs/PRD-v3.md` §11
 - P7-fix-b: `src/stage/**`, `src/components/HeroSlot.tsx`, `src/components/Proof.tsx` (markup), new strings in the `arrival` block of `src/content.ts`, the stage checks in `scripts/verify-landing.mjs`, `vendor/scrolltide/manifest.json`
 - P12-0: `public/media/portrait-still.webp` (removed), `public/media/ghost.png`, `scripts/ghost.mjs`, `public/og.jpg`, `scripts/og.mjs`, `holding/`, `scripts/build-holding.mjs`, the preload in `scripts/build.mjs`, the poster recovery in `src/stage/Stage.ts`, fixtures in `scripts/verify-rooms.mjs`, the guard in `scripts/verify-public.mjs`, images in `docs/design-review/`, the privacy rule in `AGENTS.md` and `docs/PRD-v3.md`
+- P12-0-fix: `holding/`, `src/holding/**`, `scripts/verify-holding.mjs`, `public/og.jpg`, new `scripts/og.mjs`, the `og` script in `package.json`
 - P12a: `scripts/character.mjs`, `public/media/character/**`, `public/media/character.json`, `src/stage/**`, the switch in `src/components/Header.tsx`, poster markup in the room components, the `models` block of `src/content.ts`, a pre-paint script in `index.html`, stage checks
 - P12b: `src/components/DotWord.tsx`, `src/lib/dotfont.ts`, `src/components/HeroSlot.tsx`, `src/stage/**`, the `arrival`, `modelCard` and `readout` blocks of `src/content.ts`, stage checks
 - P12c: `src/stage/engine/forward.ts`, its hook-up in `src/stage/`, the Skip button and captions in `src/components/HeroSlot.tsx`, the `intro` block of `src/content.ts`, stage checks
@@ -347,7 +349,45 @@ ACCEPTANCE
 
 **Scrolltide references (mechanisms only, read by the builder through the MCP):** Heliotrope (the print), Valente (lamp, click ripple, scan band, the particles of the opening), either. (the cartoon's head follow and the pick), Ember & Tide (the switch icon), Umbra (the dot-matrix lighting), Lantern and Dither Lens (the lens), Dither Ripple (the ghost's waves).
 
-**Order:** P12-0 → P12-H → P7-fix-b → P12a → P12b → P12c. Claude reviews each in a browser before the next. The prompts quote licensed numbers, so they are not in this repo; the owner pastes them from Claude's private copy.
+**Review of P12-0 (`ffc2061` – `db9d18a`): done.** The photo files are gone from `public/`, `holding/` and `docs/`; no page requests one at any of the four sizes; `ghost.png` is a 16×21 grayscale PNG that nothing shows yet; `verify-public` rejects the nine removed files by SHA-256 and their names, and checks the ghost's size. Gate green locally (137 checks, 138 s) and on GitHub. What it did not reach: at review time the live site still served `/media/portrait-still.webp`, and the two `github-pages` artifacts from 1 Dec contained it. Those are the owner's steps before P12-H. The four P12-0 commits also carry the owner's personal email as author, so every machine switches to the GitHub noreply address before P12-H. Carry-over:
+
+- **P12-0-fix** (prompt below): the share image's middle dot rendered as "?"; the holding print floats above the viewport bottom with square-cut shoulders and a moiré grid; a missing poster shows a broken image on the holding page.
+- **P7-fix-b addendum:** with reduced motion at 1440×900 and `bust-fallback.webp` missing, the landing shows the browser's broken-image icon and the alt text at the top-left of the poster box, because `recoverPoster` in `src/stage/Stage.ts` only runs when the stage mounts. Make the recovery work in the still layout, keep the accessible name, and add a check that blocks the poster in all four modes.
+
+**Order:** P12-0 → P12-H → P7-fix-b (with P12-0-fix beside it) → P12a → P12b → P12c. Claude reviews each in a browser before the next. The P7-fix-b and P12a – P12c prompts quote licensed numbers, and the P12-H prompt maps where the old photos live, so those are not in this repo; the owner pastes them from Claude's private copy. P12-0-fix quotes neither, so its prompt is below.
+
+## P12-0-fix — Holding print, missing poster, share image
+
+```text
+You are the builder. Read AGENTS.md. Work on main. P12-H must be done and this machine must have a FRESH clone made after the history rewrite (never an old clone: see AGENTS.md and the P12-H report). P7-fix-b may run at the same time: it owns src/stage/**, so do not touch it.
+
+Files you own: holding/, src/holding/**, scripts/verify-holding.mjs, public/og.jpg, new scripts/og.mjs, the "og" script in package.json.
+
+FACTS (measured by Claude on db9d18a)
+- public/media/bust-fallback.webp is 540×700. Its lowest opaque row is 643, so the bottom 56 px (8%) are transparent. Its shoulders are opaque at both side edges (alpha 255 at x = 0, 228 at x = 539).
+- The holding page (src/holding/main.ts) samples that image at 3.6 CSS px cells inside .portrait. At 1440×900 the box is x 505–935, y 342–900, so the print ends about 45 px above the viewport bottom with a flat edge, and the shoulders stop in vertical cuts at x ≈ 505 and 935.
+- bust-fallback.webp is already a fine dot screen. Re-screening it at 3.6 px cells puts a moiré grid on the chest and neck (visible at 1440 and 390).
+- If bust-fallback.webp fails, the browser's broken-image icon and the alt text show at the top-left of the portrait box at every size.
+- public/og.jpg (1200×630) reads "UC San Diego ? Class of 2027": the middle dot was lost when it was rendered, and no script in the repo can regenerate it.
+
+DO (one commit per item)
+1. Chest on the floor. At ≥ 900 px wide, the lowest printed dot sits within 4 px of the viewport bottom at every desktop size verify-holding checks. Find the source's lowest opaque row at runtime (do not hard-code 643) and ignore the empty band when you fit the source into the box. Keep the name gap and no-scroll checks passing. On phones the print fills its box to the box's bottom edge.
+2. No box. Fade the print's alpha to zero across the outer part of the box on both sides (a smoothstep over about the outer 12% of the box width), so the shoulders dissolve instead of ending in a vertical cut. The head and neck stay untouched.
+3. No moiré. Low-pass the source before it is sampled (for example a canvas filter blur of about one source dot pitch: measure the pitch), so only tone reaches the cells. The face must stay as readable as now: compare 1440 and 390 screenshots before and after.
+4. Missing poster. If bust-fallback.webp fails (before or after the script runs), hide the image visually (opacity 0, not display:none or visibility:hidden) so no broken-image icon or stray alt text shows, and keep "Two-tone dotted portrait of Zhuoxi Chen" as the accessible name. The layout box stays.
+5. Share image. Add scripts/og.mjs and "og": "node scripts/og.mjs" in package.json. It loads src/content.ts the way scripts/build-holding.mjs does, renders the 1200×630 card in the installed Playwright Chromium with the self-hosted Newsreader and Geist fonts (from node_modules/@fontsource*), and writes public/og.jpg (JPEG, ≤ 120 KB, no metadata). Keep today's layout, colours and lime dot. The kicker reads "UC San Diego · Class of 2027" with a real middle dot. Every string comes from content.ts. No photo, scan or ghost on the card. No new dependency. Not part of npm run verify.
+6. Checks in scripts/verify-holding.mjs, at the sizes it already uses:
+   - lowest printed dot within 4 px of the viewport bottom at 900×700, 1024×768, 1280×800, 1440×900 and 1920×1080 (read the canvas pixels);
+   - mean ink alpha in the outer 6% of the box width is below a quarter of the mean in the central 30%, over the same rows;
+   - with bust-fallback.webp blocked: the img has computed opacity 0, its accessible name is unchanged, and there are no page errors.
+
+ACCEPTANCE
+- npm run verify passes, and each new check fails when you undo its fix (say how you tried this).
+- Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion, with and without the poster. Screenshots outside the repo; list their paths.
+- Attach the new og.jpg to the report.
+- Do not redeploy. The owner does that after Claude's review.
+- Report per AGENTS.md §5.
+```
 
 ## P7 — Final bust → live dithered bust (failed review; see P7-fix)
 
