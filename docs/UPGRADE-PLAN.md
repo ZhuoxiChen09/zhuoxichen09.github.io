@@ -28,8 +28,9 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **P11c** | 404: dots that the pointer pushes aside | Codex | after P11b |
 | **P7** | Final bust → live dithered bust | `head-final-grey.glb` (private repo); Blender; runs where `npm run materials:sync` works | **failed review** (2 Dec 2026): the mesh and pack are kept; the renderer and layout are redone in P7-fix-a and P7-fix-b |
 | **P7-fix-a** | The print: Heliotrope-style four-pass renderer, ordered dither, figure out of its box | Codex; prompt supplied privately by Claude (it quotes licensed numbers) | **done** (2 Dec 2026, reviewed on `5b8ff95`; two defects, the lost lime rim and an unproven wake, carried into P7-fix-b) |
-| **P12-0** | Privacy: take the owner's real photo off the holding page, the share image, `public/` and `docs/`; replace it with a 16×21 ghost; add a guard | Codex; prompt supplied privately by Claude | **next (urgent)**; then the owner re-runs the holding deploy |
-| **P7-fix-b** | The motion: full turn and nod, intro, click ring, cursor lamp, scan band, dial; restore the lime rim; prove the wake; dark irises | Codex; prompt supplied privately by Claude | after P12-0 is pushed |
+| **P12-0** | Privacy: take the owner's real photo off the holding page, `public/` and `docs/`; replace it with a 16×21 ghost; add a guard | Codex; prompt supplied privately by Claude | **next (urgent)**; then the owner re-runs the holding deploy |
+| **P12-H** | Purge the owner's photos and email from git history (one-time rewrite and force-push, authorised by the owner on 2 Dec 2026), then a GitHub Support request and fresh clones everywhere | Codex on the owner's PC; prompt supplied privately by Claude | right after P12-0; nobody else works on the repo meanwhile |
+| **P7-fix-b** | The motion: full turn and nod, intro, click ring, cursor lamp, scan band, dial; restore the lime rim; prove the wake; dark irises | Codex; prompt supplied privately by Claude | after P12-H and fresh clones |
 | **P12a** | Two models: the Character (cartoon as a palette pixel print), the Specimen/Character switch, the cartoon assets | Codex on the owner's PC; needs `kling/character-idle.mp4` in site-materials | after P7-fix-b is marked done |
 | **P12b** | The instrument hero: dot-matrix name, model card, live readout with "let the model pick", cursor lens, ghost layer | Codex | after P12a is marked done |
 | **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex | after P12b is marked done |
@@ -346,7 +347,7 @@ ACCEPTANCE
 
 **Scrolltide references (mechanisms only, read by the builder through the MCP):** Heliotrope (the print), Valente (lamp, click ripple, scan band, the particles of the opening), either. (the cartoon's head follow and the pick), Ember & Tide (the switch icon), Umbra (the dot-matrix lighting), Lantern and Dither Lens (the lens), Dither Ripple (the ghost's waves).
 
-**Order:** P12-0 → P7-fix-b → P12a → P12b → P12c. Claude reviews each in a browser before the next. The prompts quote licensed numbers, so they are not in this repo; the owner pastes them from Claude's private copy.
+**Order:** P12-0 → P12-H → P7-fix-b → P12a → P12b → P12c. Claude reviews each in a browser before the next. The prompts quote licensed numbers, so they are not in this repo; the owner pastes them from Claude's private copy.
 
 ## P7 — Final bust → live dithered bust (failed review; see P7-fix)
 
