@@ -312,7 +312,7 @@ Turn the owner's phone scan into a Heliotrope-style live bust that replaces the 
 
 BUILD
 1. scripts/scan/prepare.py (Blender, run with `blender -b -P`):
-   - FIRST, the owner's natural clean-up (owner request, 2 Dec 2026: "remove the uneven face and shoulders, keep it natural"). Run site-materials scan/tools/sculpt.py on head-raw.glb with --head-sym 0.5 --torso-sym 0.7 --slim 0.04 (the owner chose option C). It levels the shoulders (the right shoulder is ~2 cm low in the raw scan) and moves the face halfway toward symmetric. Then run scan/tools/expr.py (closed, lightly pressed lips instead of the scan's relaxed pout). HAIR IS NOT SETTLED: the owner rejected the procedural hair (hair.py must not be used). STOP and ask the owner which hair source to use: a rescan, a hand sculpt on scan/head-base-grey.glb, or a licensed hair mesh. Only the grey geometry matters (no texture). Only the head and neck matter; the clothing may be replaced later. Read the method, numbers and limits in scan/SCAN-NOTES.md. Do not mirror the model: the scan is already in true orientation;
+   - SOURCE: the owner's final bust is site-materials scan/head-final-grey.glb (Meshy 7.5 hair and bust, with the owner's scanned face proportions and the 4% jaw slim the owner chose). It replaces the earlier sculpt/hair steps. Read scan/SCAN-NOTES.md ("FINAL") first. Grey geometry only; do not mirror it;
    - crop at mid-chest;
    - normalise chin-to-crown = 1, eye line y = 0, facing −z;
    - Laplacian or Taubin smooth; voxel remesh ~1.5mm if non-manifold;
