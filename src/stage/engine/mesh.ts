@@ -34,7 +34,7 @@ export function meshPasses(gl: WebGL2RenderingContext, data: MeshData) {
         gl.uniform2fv(pass.uniforms.uNod,data.info.nod);
       }
     },
-    render(w: number, h: number, yaw: number, pitch: number, camera: Camera) {
+    render(w: number, h: number, yaw: number, pitch: number, light: Float32Array, camera: Camera) {
       scene.size(w,h);
       gl.enable(gl.DEPTH_TEST);
       gl.enable(gl.CULL_FACE);
@@ -45,6 +45,7 @@ export function meshPasses(gl: WebGL2RenderingContext, data: MeshData) {
       gl.useProgram(depthPass.program);
       gl.uniform1f(depthPass.uniforms.uTurn, yaw);
       gl.uniform1f(depthPass.uniforms.uPitch, pitch);
+      gl.uniform3fv(depthPass.uniforms.uKey, light);
       gl.enable(gl.POLYGON_OFFSET_FILL);
       gl.polygonOffset(...LIGHT.offset);
       gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0);
@@ -58,6 +59,7 @@ export function meshPasses(gl: WebGL2RenderingContext, data: MeshData) {
       gl.uniform1f(litPass.uniforms.uDistance,camera.distance);
       gl.uniform1f(litPass.uniforms.uTurn,yaw);
       gl.uniform1f(litPass.uniforms.uPitch,pitch);
+      gl.uniform3fv(litPass.uniforms.uKey, light);
       bindTexture(gl,0,shadow.depth);
       gl.uniform1i(litPass.uniforms.uDepth,0);
       gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0);

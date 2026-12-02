@@ -1,20 +1,18 @@
 import { deformGLSL } from '../deform';
 import { LIGHT, PRINT, WAKE, INKS, scalar as f, vector as v } from './look';
 
-const key = [Math.sin(LIGHT.azimuth)*Math.cos(LIGHT.elevation), Math.sin(LIGHT.elevation),
-  Math.cos(LIGHT.azimuth)*Math.cos(LIGHT.elevation)];
 const meshSpace = `
 layout(location=0) in vec3 position;
 uniform vec3 uMin, uExtent;
 uniform float uTurn, uPitch;
 uniform vec2 uNod;
-const vec3 keyLight = ${v(key)};
+uniform highp vec3 uKey;
 ${deformGLSL}
 vec4 shadowClip(vec3 world) {
   vec3 p = world - ${v(LIGHT.center)};
-  vec3 horizontal = normalize(vec3(keyLight.z, 0., -keyLight.x));
-  vec2 xy = vec2(dot(p, horizontal), dot(p, cross(keyLight, horizontal)));
-  return vec4(xy / ${f(LIGHT.extent)}, -dot(p, keyLight) / ${f(LIGHT.shadowHalfDepth)}, 1.);
+  vec3 horizontal = normalize(vec3(uKey.z, 0., -uKey.x));
+  vec2 xy = vec2(dot(p, horizontal), dot(p, cross(uKey, horizontal)));
+  return vec4(xy / ${f(LIGHT.extent)}, -dot(p, uKey) / ${f(LIGHT.shadowHalfDepth)}, 1.);
 }`;
 
 export const shadowVS = `#version 300 es
@@ -53,6 +51,7 @@ in vec3 world, normal, shadowCoord;
 in vec2 surface;
 uniform sampler2DShadow uDepth;
 uniform float uDistance;
+uniform highp vec3 uKey;
 out vec4 pixel;
 float sunlight() {
   if (any(lessThan(shadowCoord,vec3(0.))) || any(greaterThan(shadowCoord,vec3(1.)))) return 1.;
@@ -64,7 +63,7 @@ float sunlight() {
   return .25 * sum;
 }
 void main() {
-  const vec3 key = ${v(key)};
+  vec3 key = uKey;
   vec3 n = normalize(normal), eye = normalize(vec3(0.,0.,uDistance) - world);
   float ao = surface.x;
   float sun = sunlight();

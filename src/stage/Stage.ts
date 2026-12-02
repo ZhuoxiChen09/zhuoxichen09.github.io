@@ -1,3 +1,4 @@
+import { LIGHT, lightDirection } from './engine/look';
 import { spring, unit } from './engine/motion';
 import { arrival } from '../content';
 import { letterPlayback } from './letter';
@@ -37,6 +38,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
   let last = 0,
     lastMove = -Infinity;
   const followYaw = spring(4.6), followPitch = spring(4.6), followRole = spring(4.6);
+  const lampX = spring(6), lampY = spring(6);
   const pointer = [-1000, -1000];
   const ledger = root.querySelector<HTMLElement>('#experience')!;
   const aside = root.querySelector<HTMLElement>('#aside')!;
@@ -77,6 +79,8 @@ export function mountStage(root: HTMLElement, resuming = false) {
     const {cx,eyeY} = layout.hero;
     const u = unit((pointer[0]-cx)/(width/2));
     const v = unit((pointer[1]-eyeY)/(pointer[1]<eyeY ? eyeY : height-eyeY));
+    const light = lightDirection(LIGHT.azimuth + lampX(idle ? 0 : .45*u, elapsed),
+      LIGHT.elevation + lampY(idle ? 0 : -.25*v, elapsed));
     const phase = time*2*Math.PI/22000;
     const yaw = followYaw(idle ? .9*Math.sin(phase) : 1.25*Math.sign(u)*Math.abs(u)**1.3, elapsed);
     const pitch = followPitch(idle ? .05*Math.cos(phase) : .16*v, elapsed);
@@ -165,7 +169,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
     if (docked && bounds[5].top<height) {
       keep.push(...layout.contactCopy.map(r => ({...r,x:r.x+bounds[5].left,y:r.y+bounds[5].top})));
     }
-    print.render({pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, dissolve, cellCss:cell, seal},time);
+    print.render({pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, light, dissolve, cellCss:cell, seal},time);
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
     const heading = arrival.heading(degrees, idle);

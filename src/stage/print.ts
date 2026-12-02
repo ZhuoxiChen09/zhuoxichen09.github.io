@@ -1,7 +1,7 @@
 import type { MeshData } from './sources';
 import { camera, type Camera, type Placement, type Rect } from './engine/camera';
 import { bindTexture, linkPass, texture } from './engine/gl';
-import { PRINT } from './engine/look';
+import { PRINT, LIGHT, lightDirection } from './engine/look';
 import { meshPasses } from './engine/mesh';
 import { printStats } from './engine/probe';
 import { screenVS, compFS } from './engine/shaders';
@@ -9,7 +9,7 @@ import { cursorTrail } from './engine/trail';
 
 interface Frame {
   view: Camera; pose: Placement; rect: Rect; keep: Rect[];
-  yaw: number; pitch: number; cellCss: number; dissolve: number; seal: number;
+  yaw: number; pitch: number; light: Float32Array; cellCss: number; dissolve: number; seal: number;
 }
 
 export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
@@ -56,7 +56,7 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     const live = mesh && current === source;
     let scene = image, wake = image;
     if (live && mesh && trail) {
-      scene = mesh.render(cellWidth,cellHeight,yaw,frame.pitch,view);
+      scene = mesh.render(cellWidth,cellHeight,yaw,frame.pitch,frame.light,view);
       wake = trail.draw(width,height,now);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
@@ -123,7 +123,7 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
       if (!poll()) throw new Error('Poster program unavailable');
       const pose = {cx:rect.x+rect.w/2,eyeY:rect.y+rect.h/2,headPx:rect.h,angle:rect.angle,clip:null};
       const view = camera(canvas.clientWidth || innerWidth,canvas.clientHeight || innerHeight,pose);
-      render({rect,pose,view,keep:[],yaw:0,pitch:0,cellCss,dissolve:0,seal:0},performance.now());
+      render({rect,pose,view,keep:[],yaw:0,pitch:0,light:lightDirection(LIGHT.azimuth,LIGHT.elevation),cellCss,dissolve:0,seal:0},performance.now());
     },
     dispose() {
       mesh?.dispose(); trail?.dispose();

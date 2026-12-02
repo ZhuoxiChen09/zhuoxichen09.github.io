@@ -174,7 +174,9 @@ async function bustChecks(browser) {
       if (probe.record && this.canvas.classList.contains('print-stage')) {
         const yaw = this.getUniform(probe.active, locate.call(this,probe.active,'uTurn'));
         const pitch = this.getUniform(probe.active,locate.call(this,probe.active,'uPitch'));
-        probe.draws.push({lit:probe.active===probe.lit, yaw, pitch, width:this.getParameter(this.VIEWPORT)[2]});
+        const key = locate.call(this,probe.active,'uKey');
+        const light = key && Array.from(this.getUniform(probe.active,key));
+        probe.draws.push({lit:probe.active===probe.lit, yaw, pitch, light, width:this.getParameter(this.VIEWPORT)[2]});
       }
       return draw.apply(this,args);
     };
@@ -427,7 +429,17 @@ async function printChecks(page,indices) {
       const x = Math.ceil(r.left-pad-.5), y = Math.ceil(r.top-pad-.5);
       return painted(x,y,Math.ceil(r.right+pad-.5)-x,Math.ceil(r.bottom+pad-.5)-y);
     }
-    return {stats, scissor:record.scissor, draws:record.draws,
+    const size = Math.round(.84*stats.headPx);
+    const face = new Uint8Array(size*size*4);
+    const centerY = stats.faceCenter.y;
+    gl.readPixels(Math.round(innerWidth/2-size/2), Math.round(innerHeight-centerY-size/2),size,size,gl.RGBA,gl.UNSIGNED_BYTE,face);
+    const count = [0,0], sum = [0,0];
+    for (let i=0; i<face.length; i+=4) if (face[i+3]) {
+      const half = (i/4)%size < size/2 ? 0 : 1;
+      count[half]++; sum[half] += .2126*face[i]+.7152*face[i+1]+.0722*face[i+2];
+    }
+    const tone = sum.map((v,i) => v/count[i]);
+    return {stats, tone, scissor:record.scissor, draws:record.draws,
       chest:painted(Math.floor(gl.canvas.width/2),Math.ceil(innerHeight*.97),1,Math.floor(innerHeight*.03)),
       copy:inside('.arrival-lede',16)+inside('.figure-caption',16),
       names:inside('.name-left',0)+inside('.name-right',0)};
@@ -440,6 +452,7 @@ async function printChecks(page,indices) {
     'hero scale '+headPx+' CSS px, scene '+cells.join(' × ')+' cells');
   check(rest.chest>0 && rest.scissor===false,'unclipped hero: '+rest.chest+' bottom-column pixels, scissor '+rest.scissor);
   check(rest.copy===0 && rest.stats.keepOutPainted===0,'lede, actions and caption: '+rest.copy+' painted pixels inside padding');
+  const lampTones = [];
   for (const [x,y] of [[0,0],[1440,900],[0,900],[1440,0]]) {
     const yaw = x ? 1.25 : -1.25, pitch = y ? .16 : -.16;
     const frames = await settle(page,x,y,yaw,pitch);
@@ -451,9 +464,17 @@ async function printChecks(page,indices) {
     if (process.env.STAGE_CAPTURES) await page.screenshot({path:process.env.STAGE_CAPTURES+'/turn-'+x+'-nod-'+y+'.png'});
     check(side.names===0,'name boxes at pointer x='+x+': '+side.names+' painted pixels');
     const [shadow,lit] = side.draws;
+    const [lx,ly,lz] = lit.light ?? [];
+    const az = Math.atan2(lx,lz), el = Math.asin(ly);
+    check(lit.light && JSON.stringify(lit.light)===JSON.stringify(shadow.light) &&
+      Math.abs(az-(-.8+(x?.45:-.45)))<.005 && Math.abs(el-(.5+(y?-.25:.25)))<.005,
+      'key direction in both passes: '+[az,el].map(v=>v.toFixed(3))+' at '+[x,y]);
+    if (y===0) lampTones.push(side.tone);
     check(side.draws.length===2 && !shadow.lit && shadow.width===2048 && lit.lit && lit.yaw===shadow.yaw && lit.pitch===shadow.pitch,
       'shadow and scene drew the same pose at x='+x+' · '+JSON.stringify(side.draws));
   }
+  check(lampTones.length===2 && (lampTones[0][0]-lampTones[0][1])*(lampTones[1][0]-lampTones[1][1])<0,
+    'lamp face halves, far left and far right: '+JSON.stringify(lampTones));
   await page.mouse.move(470,460);
   // Capture the resident field even if no draw fits inside the sweep.
   await page.evaluate(() => { window.bustProbe.sweeping = true; });

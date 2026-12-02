@@ -12,6 +12,11 @@ export const LIGHT = {
   sheenEdge: 1.5, sheenSpec: .55, sheenStart: .6,
 } as const;
 
+export function lightDirection(azimuth: number, elevation: number) {
+  return new Float32Array([Math.sin(azimuth)*Math.cos(elevation), Math.sin(elevation),
+    Math.cos(azimuth)*Math.cos(elevation)]);
+}
+
 export const PRINT = {
   cellCss: 1, maxCellCss: 4, maxDpr: 2,
   exposure: 1.1, gamma: 1, rimAmt: .22, sheen: .055, deep: .2,

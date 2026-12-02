@@ -38,5 +38,5 @@ export function printStats(gl: WebGL2RenderingContext, view: Camera, pose: Place
     const data = readArea(gl, rect, dpr, PRINT.padding);
     for (let i=3; i<data.length; i+=4) if (data[i]) keepOutPainted++;
   }
-  return {faceBox, keepOutPainted};
+  return {faceBox, faceCenter:center, keepOutPainted};
 }

@@ -1,5 +1,6 @@
 [
   {"slug": "heliotrope", "kind": "template", "usedIn": "P1, P2, P7"},
+  {"slug": "valente", "kind": "template", "usedIn": "P7-fix-b"},
   {"slug": "ondine", "kind": "template", "usedIn": "P9, P11a"},
   {"slug": "katana", "kind": "template", "usedIn": "P2"},
   {"slug": "grana", "kind": "template", "usedIn": "P3"},
