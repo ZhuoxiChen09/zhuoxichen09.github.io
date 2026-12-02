@@ -115,9 +115,9 @@ export function mountStage(root: HTMLElement, resuming = false) {
     const openingRect = opening.getBoundingClientRect();
     const p = progress(openingRect);
     const seam = beat(p, 0.7, 1);
-    const docked = bounds[2].top <= innerHeight * 0.1;
+    const docked = bounds[2].top <= 0;
     const dissolve = docked
-      ? 1 - beat(innerHeight * 0.1 - bounds[2].top, 0, innerHeight * 0.06)
+      ? 1 - beat(-bounds[2].top, 0, innerHeight * 0.06)
       : seam;
     // Within the sticky opening, the canvas belongs between the name and
     // the SVG annotations. Return it to the fixed film layer for the docks.

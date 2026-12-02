@@ -449,6 +449,43 @@ async function storeCapture(name, data) {
   }
 }
 
+async function dissolvePrint(browser) {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await observePrint(page);
+  await page.goto(base+'/?debug');
+  await page.locator('.film[data-stage=on]').waitFor();
+  const samples=[];
+  for (const p of [...new Set([.75,.8,.9,...Array.from({length:11},(_,i)=>.7+.03*i)])].sort((a,b)=>a-b)) {
+    const result = await page.evaluate(async ({p,save}) => {
+      const travel=document.querySelector('.opening').offsetHeight-innerHeight;
+      scrollTo(0,Math.round(p*travel));
+      await window.nextPrint();
+      const gl=await window.nextPrint(), program=gl.getParameter(gl.CURRENT_PROGRAM);
+      const pixels=window.printPixels(gl), w=gl.canvas.width, h=gl.canvas.height;
+      const cell=Math.round(gl.getUniform(program,gl.getUniformLocation(program,'uCellPx')));
+      const palette=new Set([0xffd0e3e9,0xff365217,0xff23350d,0xff64f2d7]);
+      let ink=0,other=0,split=0;
+      for (let y=0;y<h;y++) for(let x=0;x<w;x++) {
+        const value=pixels[y*w+x];
+        if (value) {
+          if (!palette.has(value)) other++;
+          if (!(x%cell) && !(y%cell)) ink++;
+        }
+        if (pixels[(y-y%cell)*w+x-x%cell]!==value) split++;
+      }
+      return {ink,other,split,cell,png:save && gl.canvas.toDataURL()};
+    },{p,save:Math.abs(p-.8)<1e-6 && Boolean(process.env.STAGE_CAPTURES)});
+    const {png,...stats}=result;
+    await storeCapture('dissolve-08',png);
+    samples.push({p:+p.toFixed(3),...stats});
+  }
+  check(samples[0].ink>10000 && samples.at(-1).ink===0 && samples.every((s,i)=>!i || s.ink<=samples[i-1].ink),
+    'dissolve painted cells: '+samples.map(s=>s.p+'='+s.ink).join(', '));
+  check(samples.every(s=>s.split===0 && s.other<=.01*s.ink*s.cell*s.cell),
+    'dissolve split cells and off-palette pixels: '+samples.map(s=>[s.split,s.other].join('/')).join(', '));
+  await page.close();
+}
+
 async function roleBands(browser) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
   await observePrint(page,40);
@@ -1244,6 +1281,7 @@ let browser;
 try {
   await waitForServer();
   browser = await chromium.launch();
+  await dissolvePrint(browser);
   await roleBands(browser);
   await loadingAndReplay(browser);
   await printedBand(browser);

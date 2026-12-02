@@ -178,10 +178,19 @@ void main() {
   uint seed = uint(cell.x)*0x9e3779b9u + uint(cell.y)*0x85ebca6bu;
   float cellsPerPx = uDpr/uCellPx;
   if (uDissolve>0.) {
-    float fall = noise(seed);
-    if (fall < uDissolve) return;
-    sampleAt += uDissolve*cellsPerPx*vec2(${f(PRINT.dissolveDrift)}*(noise(seed+1u)-.5),${f(PRINT.fallStart)}+${f(PRINT.fallRange)}*fall);
+    // Invert a cell-aligned translation: each source column falls at its
+    // own speed. Cull and screen the source cell, so its dot travels intact.
+    if (uDissolve>=1.) return;
+    float drift = round(uDissolve*cellsPerPx*${f(PRINT.dissolveDrift)}*.25);
+    sampleAt.x -= drift;
+    float column = noise(uint(int(sampleAt.x))*0x9e3779b9u);
+    sampleAt.y += round(uDissolve*cellsPerPx*(${f(PRINT.fallStart)}+${f(PRINT.fallRange)}*column));
+    ivec2 source = ivec2(sampleAt);
+    seed = uint(source.x)*0x9e3779b9u+uint(source.y)*0x85ebca6bu;
+    if (noise(seed)<uDissolve) return;
+    threshold = rank4(source);
   }
+  vec2 contourAt = sampleAt;
   float ring = 0.;
   bool leading = false;
   for (int i=0; i<uRingCount; i++) {
@@ -216,14 +225,14 @@ void main() {
   if (sampleInk.a<.5) return;
   // Only the contour facing the rim source receives lime. Use the mesh
   // coverage before the copy keep-outs, so text cutouts never gain outlines.
-  bool rim = !uImage && samplePage(vec2(cell)).a >= .5 && samplePage(vec2(cell)+vec2(2.,1.)).a < .5;
+  bool rim = !uImage && samplePage(contourAt).a >= .5 && samplePage(contourAt+vec2(2.,1.)).a < .5;
   vec3 color;
   if (rim || (scanning && below<1.)) {
     color = ${ink(INKS.sun)};
   } else if (sampleInk.r>threshold) {
     color = spark ? ${ink(INKS.sun)} : ${ink(INKS.paper)};
   } else {
-    color = sampleInk.r<${f(PRINT.deep)}*rank4(cell+ivec2(1,3)) ? ${ink(INKS.deep)} : ${ink(INKS.ink)};
+    color = sampleInk.r<${f(PRINT.deep)}*rank4(ivec2(contourAt)+ivec2(1,3)) ? ${ink(INKS.deep)} : ${ink(INKS.ink)};
   }
   pixel = vec4(color,1.);
 }`;
