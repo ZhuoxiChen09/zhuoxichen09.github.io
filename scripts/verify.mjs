@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 // npm supplies its CLI path to package scripts, including on Windows.
 const npm = process.env.npm_execpath ? [process.execPath, process.env.npm_execpath] : ['npm'];
 const steps = [
+  ['bust-meta', [process.execPath, 'scripts/bust-meta.mjs', '--check']],
   ['check', [...npm, 'run', 'check']],
   ['lint', [...npm, 'run', 'lint']],
   ['build', [...npm, 'run', 'build']],
