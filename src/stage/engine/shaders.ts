@@ -121,7 +121,7 @@ uniform vec4 uRect, uKeep[4];
 uniform int uCount, uRingCount;
 uniform vec3 uRings[3];
 uniform vec2 uViewport;
-uniform float uScan, uCellPx, uDpr, uTime, uDissolve, uSeal, uAngle;
+uniform float uIntro, uScan, uCellPx, uDpr, uTime, uDissolve, uSeal, uAngle;
 out vec4 pixel;
 
 float rank4(ivec2 p) {
@@ -163,6 +163,7 @@ void main() {
   vec2 point = css(vec2(cell));
   float ordered = rank4(cell);
   pixel = vec4(0.);
+  if (uIntro < 1. && uIntro <= .62*ordered+.38*clamp(1.-point.y/uViewport.y,0.,1.)) return;
   for (int i=0;i<uCount;i++) {
     vec2 outside = max(uKeep[i].xy-point,point-uKeep[i].zw) - ${f(PRINT.padding)};
     if (length(max(outside,0.)) < ordered*${f(PRINT.feather)}) return;

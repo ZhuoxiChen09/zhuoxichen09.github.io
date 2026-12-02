@@ -87,6 +87,8 @@ export const arrival = {
   gloss: 'Machine learning and checks where the answer depends on how it was measured.',
   caption: 'Fig. 1 — Zhuoxi Chen, head study', source: 'Halftone print · final bust',
   workLink: ui.viewWork + ' ' + glyph.download,
+  loading: (percent: number) => 'Loading scan · '+percent+'%',
+  replay: 'Replay', replayLabel: 'Replay the print',
   heading: (degrees: number, idle: boolean) =>
     'Heading ' + (degrees < 0 ? '−' : '') + String(Math.abs(degrees)).padStart(3,'0') + '° · ' + (idle ? 'drifting' : 'following you'),
 };

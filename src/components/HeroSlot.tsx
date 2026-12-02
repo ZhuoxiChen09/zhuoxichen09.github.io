@@ -58,7 +58,10 @@ export function ArrivalNotes() {
       <div className="figure-caption">
         <p>{arrival.caption}</p><small>{arrival.source}</small>
         <div className="heading-dial" aria-hidden="true"><i className="heading-needle" /></div>
-        <small data-heading="">{arrival.heading(0,true)}</small>
+        <div className="print-controls">
+          <small data-heading="">{arrival.heading(0,true)}</small>
+          <button data-replay="" type="button" aria-label={arrival.replayLabel}>{arrival.replay}</button>
+        </div>
       </div>
     </div>
   );

@@ -88,6 +88,7 @@ async function arrivalGap(browser) {
     await page.goto(base+'/?debug');
     await page.locator('.film[data-stage="on"]').waitFor();
     await page.evaluate(() => document.fonts.ready);
+    await page.waitForFunction(() => window.__stage.probe().intro===1);
     const gap = await page.evaluate(() => {
       const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
       const canvas = document.querySelector('.print-stage'), gl = canvas.getContext('webgl2');
@@ -448,6 +449,76 @@ async function storeCapture(name, data) {
   }
 }
 
+async function loadingAndReplay(browser) {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await observePrint(page,50);
+  await page.addInitScript(() => {
+    // Split the real delivery file, keeping its headers and content. Hold the
+    // second chunk until the loading readout has been inspected.
+    const fetch = window.fetch.bind(window);
+    window.fetch = async (...args) => {
+      const response = await fetch(...args);
+      if (!response.url.endsWith('/media/bust.bin')) return response;
+      const bytes = new Uint8Array(await response.arrayBuffer()), cut = Math.round(bytes.length*.42);
+      return new Response(new ReadableStream({start(controller) {
+        controller.enqueue(bytes.slice(0,cut));
+        window.finishMesh=()=>{controller.enqueue(bytes.slice(cut)); controller.close();};
+      }}), {headers:response.headers});
+    };
+  });
+  await page.goto(base+'/?debug&isolate=intro',{waitUntil:'domcontentloaded'});
+  const readout = page.locator('[data-heading]');
+  await page.waitForFunction(expected => document.querySelector('[data-heading]')?.textContent===expected,
+    'Loading scan · 42%');
+  check(await readout.isVisible() && await page.locator('.film[data-stage=loading]').count()===1,
+    'streamed mesh readout before first render: '+await readout.innerText());
+  if (process.env.STAGE_CAPTURES) await page.screenshot({path:process.env.STAGE_CAPTURES+'/loading.png'});
+  const save = Boolean(process.env.STAGE_CAPTURES);
+  await page.evaluate(save => {
+    window.trackIntro = async () => {
+      const samples=[], images=[];
+      let previous=-1, band=false;
+      for (let frames=0; frames<200; frames++) {
+        const gl=await window.nextPrint(), p=gl.getParameter(gl.CURRENT_PROGRAM);
+        const u=key=>gl.getUniform(p,gl.getUniformLocation(p,key));
+        const progress=u('uIntro');
+        if (progress===1 && !samples.length) continue;
+        const pixels=window.printPixels(gl);
+        let painted=0;
+        for (const color of pixels) if (color) painted++;
+        samples.push({progress,painted});
+        for (const [i,point] of [.3/1.1,.7/1.1,1].entries())
+          if (save && previous<point && progress>=point) images[i]=gl.canvas.toDataURL();
+        previous=progress;
+        if (progress===1) { band=u('uScan')>-10000; break; }
+      }
+      return {samples,images,band};
+    };
+    window.introResult=window.trackIntro();
+    window.finishMesh();
+  },save);
+  const first = await page.evaluate(()=>window.introResult);
+  for (const [i,png] of first.images.entries()) await storeCapture(['intro-03','intro-07','intro-done'][i],png);
+  const replay = page.getByRole('button',{name:content.arrival.replayLabel});
+  await page.locator('.arrival-lede a[href="/cv"]').focus();
+  await page.keyboard.press('Tab');
+  const focus = await replay.evaluate(el=>el.matches(':focus-visible'));
+  if (process.env.STAGE_CAPTURES) await page.screenshot({path:process.env.STAGE_CAPTURES+'/replay-focus.png'});
+  await page.evaluate(()=>{window.introResult=window.trackIntro();});
+  await page.keyboard.press('Enter');
+  const second=await page.evaluate(()=>window.introResult);
+  for (const [i,run] of [first,second].entries()) {
+    const {samples,band}=run, counts=samples.map(s=>s.painted), last=counts.at(-1);
+    check(focus && band && counts.length>=3 && counts[0]<last*.05 && last>10000 &&
+      counts.every((count,j)=>!j || count>=counts[j-1]),
+      (i?'keyboard Replay':'mesh intro')+' painted cells on '+counts.length+' frames: '+counts.join(',')+'; band '+band);
+  }
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('.film[data-stage=still]').waitFor();
+  check(await replay.count()===0,'still layout has no accessible Replay button');
+  await page.close();
+}
+
 async function printedBand(browser) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
   await observePrint(page,100);
@@ -606,6 +677,10 @@ async function wakePrint(browser) {
 }
 
 async function printChecks(page,indices) {
+  await page.waitForFunction(() => {
+    const gl = document.querySelector('.print-stage').getContext('webgl2'), p = window.bustProbe.print;
+    return gl.getUniform(p,gl.getUniformLocation(p,'uIntro'))===1 && gl.getUniform(p,gl.getUniformLocation(p,'uScan'))<0;
+  });
   const eye = await page.evaluate(() => window.__stage.probe().eyeY);
   await settle(page,720,eye,0,0);
   const inspect = () => page.evaluate(() => {
@@ -1127,6 +1202,7 @@ let browser;
 try {
   await waitForServer();
   browser = await chromium.launch();
+  await loadingAndReplay(browser);
   await printedBand(browser);
   await ringPrint(browser);
   await wakePrint(browser);

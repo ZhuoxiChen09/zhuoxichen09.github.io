@@ -12,12 +12,17 @@ import { measurePins } from './anchors';
 import { progress, beat } from './scenes';
 import { nextFrame, cancelFrame } from './clock';
 
+// A client-side return, context restore, or motion preference change keeps the
+// visit in the same document. A browser reload starts a new intro.
+let openingPrinted = false;
+
 export function mountStage(root: HTMLElement, resuming = false) {
   const query = new URLSearchParams(location.search);
   const isolateWake = query.has('debug') && query.get('isolate') === 'wake';
   const fixedPose = isolateWake || (query.has('debug') && ['ring','scan','intro'].includes(query.get('isolate') ?? ''));
   const rings = clickRings(), scanner = scanBand();
-  let lastScan = 0;
+  let lastScan = 0, introStart: number | undefined;
+  const replay = root.querySelector<HTMLButtonElement>('[data-replay]')!;
   const canvas = root.querySelector<HTMLCanvasElement>('.print-stage')!;
   const sections = Array.from(
     root.querySelectorAll<HTMLElement>('[data-scene]')
@@ -69,6 +74,8 @@ export function mountStage(root: HTMLElement, resuming = false) {
     }
     if (!print.poll()) { schedule(); return; }
     if (root.dataset.source !== 'mesh') {
+      if (!openingPrinted && (!fixedPose || query.get('isolate')==='intro')) introStart = time;
+      openingPrinted = true;
       root.dataset.source = 'mesh';
       root.dataset.stage = 'on';
       delete root.dataset.resuming;
@@ -179,8 +186,13 @@ export function mountStage(root: HTMLElement, resuming = false) {
       scanner.start(time,1200,'idle');
       lastScan = time;
     }
+    const intro = introStart === undefined ? 1 : Math.min(1, Math.max(0,(time-introStart)/1100));
+    if (introStart!==undefined && intro>=1) {
+      introStart = undefined;
+      if (!docked && p<.08) { scanner.start(time,1200,'intro'); lastScan=time; }
+    }
     const band = scanner.frame(time,project([0,mesh.crown,0],view).y,project([0,mesh.bottom,0],view).y);
-    print.render({band, pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, light, rings:rings.frame(time), dissolve, cellCss:cell, seal},time);
+    print.render({intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, light, rings:rings.frame(time), dissolve, cellCss:cell, seal},time);
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
     const heading = arrival.heading(degrees, idle);
@@ -196,6 +208,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
   function stop() {
     generation++;
     request?.abort();
+    introStart = undefined;
     rings.reset(); scanner.reset(); lastScan = performance.now();
     mesh = undefined;
     measureLayout = undefined; layout = undefined; lastDock = undefined;
@@ -223,9 +236,15 @@ export function mountStage(root: HTMLElement, resuming = false) {
       if (generation !== token) return;
       print = makePrint(canvas, source);
       if (!print) { stop(); return; }
+      if (root.dataset.stage!=='on') root.dataset.stage='loading';
+      const loading = (fraction: number) => {
+        root.dataset.meshProgress = String(fraction);
+        readout.textContent = arrival.loading(Math.round(100*Number(root.dataset.meshProgress)));
+      };
+      loading(0);
       request = new AbortController();
       const data = await loadMesh(request.signal, (bytes, total) => {
-        if (token === generation) root.dataset.meshProgress = String(Math.min(1, bytes / total));
+        if (token === generation) loading(Math.min(1, bytes / total));
       });
       if (generation !== token) return;
       print.useMesh(data);
@@ -236,6 +255,12 @@ export function mountStage(root: HTMLElement, resuming = false) {
       if (generation === token) stop();
     }
   }
+  replay.addEventListener('click',() => {
+    if (root.dataset.stage !== 'on') return;
+    introStart = performance.now();
+    scanner.reset();
+    lastScan = introStart;
+  },opts);
   opening.addEventListener('pointerdown', e => {
     if (!(e.target instanceof Element)) return;
     const control = e.target.closest('a,button,input,select,textarea,label,summary,[contenteditable],[role=button],[role=link],[tabindex]');
