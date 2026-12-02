@@ -1,4 +1,5 @@
 import type { Pose } from './scenes';
+import { NECK } from './engine/look';
 
 export type Vec3 = [number, number, number];
 export interface Anchor { p: Vec3; n: Vec3 }
@@ -12,7 +13,7 @@ export interface BustInfo {
 }
 
 // In chin-to-crown units, the band starts at the shirt and ends under the jaw.
-const lower = -.68, upper = -.45, chest = .36;
+const { lower, upper, chest } = NECK;
 export const deformGLSL = `
 void twist(inout vec3 p, inout vec3 n, float yaw) {
   float t = clamp((p.y - (${lower})) / ${upper - lower}, 0., 1.);
