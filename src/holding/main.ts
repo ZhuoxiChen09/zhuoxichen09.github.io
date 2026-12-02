@@ -12,7 +12,19 @@ function smoothstep(low: number, high: number, n: number) {
 }
 
 type Dot = { x: number; y: number; dx: number; dy: number; delay: number; radius: number };
-function print(context: CanvasRenderingContext2D, intro: boolean) {
+function printedSourceHeight(context: CanvasRenderingContext2D) {
+  const { naturalWidth: width, naturalHeight: height } = portrait;
+  canvas.width = width;
+  canvas.height = height;
+  context.drawImage(portrait, 0, 0);
+  const { data } = context.getImageData(0, 0, width, height);
+  for (let alpha = data.length - 1; alpha > 0; alpha -= 4) {
+    if (data[alpha]) return Math.floor(alpha / (4 * width)) + 1;
+  }
+  return height;
+}
+
+function print(context: CanvasRenderingContext2D, sourceHeight: number, intro: boolean) {
   const { width, height } = portrait.getBoundingClientRect();
   const cols = Math.ceil(width / cell), rows = Math.ceil(height / cell);
   // Average the source's existing halftone to one sample per print cell.
@@ -20,9 +32,9 @@ function print(context: CanvasRenderingContext2D, intro: boolean) {
   canvas.width = cols;
   canvas.height = rows;
   context.imageSmoothingQuality = 'high';
-  const scale = Math.max(width / portrait.naturalWidth, height / portrait.naturalHeight);
+  const scale = Math.max(width / portrait.naturalWidth, height / sourceHeight);
   const sw = width / scale, sh = height / scale;
-  context.drawImage(portrait, (portrait.naturalWidth - sw) / 2, (portrait.naturalHeight - sh) / 2,
+  context.drawImage(portrait, (portrait.naturalWidth - sw) / 2, sourceHeight - sh,
     sw, sh, 0, 0, width / cell, height / cell);
   const pixels = context.getImageData(0, 0, cols, rows).data;
   const inks = new Map<string, Dot[]>();
@@ -80,10 +92,11 @@ let frame = 0;
 try {
   if (ctx) {
     await portrait.decode();
-    print(ctx, animate.matches);
+    const sourceHeight = printedSourceHeight(ctx);
+    print(ctx, sourceHeight, animate.matches);
     const redraw = () => {
       cancelAnimationFrame(frame);
-      print(ctx, false);
+      print(ctx, sourceHeight, false);
     };
     window.addEventListener('resize', redraw);
     animate.addEventListener('change', redraw);
