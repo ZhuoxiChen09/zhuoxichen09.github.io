@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#175236">
 <title>Zhuoxi Chen · Design draft v3</title>
+<link rel="icon" href="data:,">
 <style>
 @font-face{font-family:Newsreader;src:url(../assets/newsreader.woff2) format("woff2");font-weight:200 800;font-display:swap}
 @font-face{font-family:Geist;src:url(../assets/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
@@ -109,7 +110,7 @@ body[data-tone=paper] .progress a[aria-current]{color:var(--ink)}
 .plate-in{position:sticky;top:0;height:100svh;display:grid;grid-template-columns:minmax(260px,.82fr) 1.5fr;gap:clamp(20px,3vw,48px);align-items:center;padding:calc(var(--bar) + 16px) var(--gutter) 64px}
 .sheet{display:grid;gap:18px;align-content:center}
 .sheet .num{display:flex;gap:12px;align-items:center}
-.sheet .num i{display:inline-block;width:42px;height:54px;background:url(../assets/portrait-still.webp) center/cover;border-radius:2px;filter:grayscale(.1)}
+.sheet .num i{display:inline-block;width:42px;height:54px;background:url(../assets/bust-print.webp) center/cover;border-radius:2px;filter:grayscale(.1)}
 .sheet h3{margin:0;font:400 clamp(30px,3vw,46px)/1 var(--serif);letter-spacing:-.04em}
 .sheet .q{font-size:17px;max-width:36ch;margin:0}
 .sheet dl{margin:0;display:grid;gap:10px;border-top:1px solid var(--rule);padding-top:14px}
@@ -371,12 +372,14 @@ $('#toggle').onclick = (e) => { const c = document.body.classList.toggle('clean'
 // ---------- halftone portrait (stand-in for the dithered scan) ----------
 const B4 = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map((v) => (v + .5) / 16);
 const img = new Image();
-img.src = '../assets/portrait-still.webp';
+img.src = '../assets/bust-print.webp';
 let lum = null, LW = 0, LH = 0;
 img.onload = () => {
   LW = 216; LH = 280;
   const c = document.createElement('canvas'); c.width = LW; c.height = LH;
-  const g = c.getContext('2d'); g.drawImage(img, 0, 0, LW, LH);
+  const g = c.getContext('2d');
+  g.fillStyle = '#175236'; g.fillRect(0, 0, LW, LH);
+  g.drawImage(img, 0, 0, LW, LH);
   const d = g.getImageData(0, 0, LW, LH).data;
   lum = new Float32Array(LW * LH);
   for (let i = 0; i < LW * LH; i++) lum[i] = (d[i*4]*.30 + d[i*4+1]*.59 + d[i*4+2]*.11) / 255;

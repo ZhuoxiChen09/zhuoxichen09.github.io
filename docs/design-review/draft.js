@@ -10,39 +10,19 @@ const cases = [
 const stage = document.querySelector('#stage');
 const figure = stage.closest('figure');
 const print = stage.querySelector('.print');
-const canvas = document.querySelector('#turn');
-const ctx = canvas.getContext('2d');
-const previous = document.createElement('canvas');
-previous.width = canvas.width;
-previous.height = canvas.height;
-const previousCtx = previous.getContext('2d');
-const staticMode = matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse), (max-width: 740px)');
 const compactPins = matchMedia('(max-width: 959px)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const center = 6;
-const fadeMs = 80;
-const atlas = new Image();
-let angle = 0, target = 0, frame = center, fadeStart = -Infinity, lastTime = 0, raf = 0;
-let following = false;
-
-// Endpoints sampled on the right temple and left jaw of each plate, in source pixels.
-const templeX = [336,337,338,339,339,340,340,340,339,340,340,340,340];
-const jawX = [118,118,118,119,119,119,119,119,119,120,121,122,123];
 function placePins() {
   if (!figure.offsetWidth) return;
   const bounds = figure.getBoundingClientRect();
   const art = print.getBoundingClientRect();
-  const scale = art.width / canvas.width;
-  const fixed = staticMode.matches;
-  const anchors = {
-    midi: [fixed ? 332 : templeX[frame], fixed ? 202 : 183],
-    roi: [fixed ? 123 : jawX[frame], fixed ? 333 : 310]
-  };
+  // Position the leaders on the temple and jaw of the static scan print.
+  const anchors = { midi: [.74, .34], roi: [.33, .56] };
   for (const [name, anchor] of Object.entries(anchors)) {
     const label = figure.querySelector('.pin.' + name).getBoundingClientRect();
     const group = figure.querySelector('[data-pin="' + name + '"]');
-    const x = art.left - bounds.left + anchor[0] * scale;
-    const y = art.top - bounds.top + anchor[1] * scale;
+    const x = art.left - bounds.left + anchor[0] * art.width;
+    const y = art.top - bounds.top + anchor[1] * art.height;
     const right = name === 'midi';
     const direction = right ? 1 : -1;
     const path = group.querySelector('path');
@@ -62,63 +42,6 @@ function placePins() {
 }
 new ResizeObserver(placePins).observe(figure);
 document.fonts.ready.then(placePins);
-
-function paint(index) {
-  ctx.drawImage(atlas, index * canvas.width, 0, canvas.width, canvas.height,
-    0, 0, canvas.width, canvas.height);
-}
-function resetTurn() {
-  cancelAnimationFrame(raf);
-  raf = 0;
-  angle = target = 0;
-  frame = center;
-  fadeStart = -Infinity;
-  stage.dataset.frame = center;
-  canvas.hidden = true;
-  placePins();
-}
-function animate(now) {
-  angle += (target - angle) * (1 - Math.exp(-(now-lastTime)/200));
-  lastTime = now;
-  if (Math.abs(target-angle) < .012) angle = target;
-  const next = center + Math.round(angle / 3);
-  if (next !== frame) {
-    previousCtx.drawImage(canvas,0,0);
-    frame = next;
-    fadeStart = now;
-    stage.dataset.frame = frame;
-    placePins();
-  }
-  const weight = Math.min(1,(now-fadeStart)/fadeMs);
-  if (weight < 1) ctx.drawImage(previous,0,0);
-  ctx.globalAlpha = weight;
-  paint(frame);
-  ctx.globalAlpha = 1;
-  raf = (weight < 1 || angle !== target) ? requestAnimationFrame(animate) : 0;
-}
-function wake() {
-  if (!following || staticMode.matches || !atlas.complete || !atlas.naturalWidth) return;
-  if (canvas.hidden) { paint(center); canvas.hidden = false; }
-  if (!raf) { lastTime = performance.now(); raf = requestAnimationFrame(animate); }
-}
-atlas.addEventListener('load',wake);
-function syncMotion() {
-  following = false;
-  resetTurn();
-  if (!staticMode.matches && !atlas.getAttribute('src')) atlas.src='assets/portrait-turn.webp';
-}
-staticMode.addEventListener('change',syncMotion);
-syncMotion();
-stage.addEventListener('pointermove', event => {
-  if (staticMode.matches || event.pointerType === 'touch') return;
-  const box=stage.getBoundingClientRect();
-  const offset=Math.max(-0.5,Math.min(0.5,(event.clientX-box.left)/box.width-0.5));
-  target = Math.sign(offset)*Math.max(0,Math.abs(offset)-.04)/.46*18;
-  following = true;
-  wake();
-});
-stage.addEventListener('pointerleave',()=>{target=0;wake();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){following=false;resetTurn();}});
 
 const shelf = document.querySelector('#shelf');
 const reader = document.querySelector('#reader');

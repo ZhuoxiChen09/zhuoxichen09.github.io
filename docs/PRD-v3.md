@@ -182,7 +182,7 @@ Three different rooms, each built from Scrolltide components that are plain DOM 
   | All motion media | ≤ 25 MB |
   | First load before interaction | ≤ 4 MB (bust plus fonts plus JS) |
 
-- **Fallbacks:** if WebGL2 is unavailable, the mesh fails or the context is lost, use `portrait-still.webp`, drawn by the same 2D print as in the draft.
+- **Fallbacks:** if WebGL2 is unavailable, the mesh fails or the context is lost, show the scan print from `bust-fallback.webp` in the still layout. If the print is missing, retain the image's alt text.
 
 ## 5. The phone 3D scan (owner capture, then our pipeline)
 
@@ -276,7 +276,7 @@ materials/                      (gitignored; owner drop-off)
   stills/source-front.png | cartoon-*.png   cover-*.png (we export these)
   kling/arrive.mp4  walk.mp4  turn.mp4  contact.mp4  contact-last.png  cover-*.mp4
 public/media/                   (built by us, committed)
-  bust.bin  bust.json  bust-fallback.webp  portrait-still.webp
+  bust.bin  bust.json  bust-fallback.webp  ghost.png
   arrive/  d/###.webp  m/###.webp          (frame sequences, 24 fps)
   contact.mp4  contact-last.webp  contact-cut.webp
   cover-<name>.mp4  cover-<name>-m.mp4  cover-<name>.webp  cover-<name>-thumb.webp
@@ -367,6 +367,8 @@ Lighthouse 12.8.2 measured the locally previewed production pages with a fresh C
 - In the Rollup module audit the entry fell from 460,493 to 320,824 bytes (150,823 to 104,253 gzip). Case figures, populated room decks and the Signalor readout load on demand. Three stays in the lazy Archive chunk.
 
 ## 11. Owner decisions
+
+- **Photo privacy (2 Dec 2026).** The owner's real photo is never shown recognisably anywhere (site, share image, docs, repo). It exists only as `public/media/ghost.png` (16x21). The 3D scan print and the cartoon are allowed.
 
 - **D1 — source still:** photo-real reference (recommended) or cartoon. See §6.1.
 - **D2 — scan resumed.** The owner paused P7 on 1 Dec 2026 and resumed it on 2 Dec 2026. The final bust is `materials/scan/head-final-grey.glb` (from the private repo via `npm run materials:sync`): the owner's scanned face with Meshy 7.5 hair and a 6% jaw slim, grey geometry only, not mirrored. It replaces §5.1's `head-raw.glb`, and §5.2 starts from it. Kling clip A remains optional for the Arrive paint-back.

@@ -15,7 +15,7 @@ Everything here goes into **`materials/`**, which is gitignored, so it stays on 
 **P12: the Character model (your cartoon), new 2 Dec 2026**
 1. Now: add the Kling clip you already made (`kling_20261130_VIDEO_Same_3D_ca_2165_0.mp4`) to the private repo `site-materials` as `kling/character-idle.mp4`. Codex needs it for P12a.
 2. When you can: make the turning clip in §3c below and add it as `kling/character-turn.mp4`. Until it exists, the cartoon idles (looks around, blinks, smiles); once it exists, it follows the cursor.
-3. Your real photo is never shown recognisably on the site (decided 2 Dec 2026). Do not hand in new photos of yourself for the site.
+3. Keep recognisable photos of yourself out of the site, its share image, the docs and the public repo. Only the 16×21 grayscale mosaic at `public/media/ghost.png` may come from your photo. The scan print and cartoon are approved (2 Dec 2026).
 
 **P8: six cover loops** (no approval needed; these are not your face)
 1. On your PC, in the repo folder, run `git pull`, then `npm ci`, then `node scripts/export-covers.mjs`. It makes six start pictures in `materials/stills/`.

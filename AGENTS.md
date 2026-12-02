@@ -26,6 +26,7 @@ The visual reference is `docs/design-review/v3/index.html`. Serve `docs/design-r
 ## 3. Hard rules (never break these)
 
 **Content and claims**
+- The owner's real photo is never shown recognisably anywhere (site, share image, docs, repo). It exists only as public/media/ghost.png (16x21). The 3D scan print and the cartoon are allowed.
 - Every visitor-facing string lives in `src/content.ts`. Do not hard-code copy in components.
 - Do not invent or round claims. 0.663 stays 0.663. Do not add metrics, testimonials, an email address, employers or company sites. Case Limits are mandatory.
 - Signalor: no customer data, tenant names, payloads or link to a private repo. ImageJ: no animal-identifying images.

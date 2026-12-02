@@ -14,7 +14,6 @@ h1,h2,h3,p,figure,dl,dd{margin:0}h1,h2,h3{font-family:var(--serif);font-weight:4
 @media(max-width:960px){.hero{grid-template-columns:1fr 1fr;gap:4%}.headline{max-width:21ch}.cover{flex-basis:34%}}
 @media(max-width:740px){.frame{width:90%}header.frame{height:58px}.desktop-nav{display:none}.mobile-nav{display:block;position:relative}.mobile-nav summary{font-size:14px;list-style:none}.mobile-nav summary::-webkit-details-marker{display:none}.mobile-nav nav{position:absolute;right:0;top:32px;min-width:160px;display:grid;background:var(--deep);padding:12px 18px;border:1px solid var(--line);z-index:4}.mobile-nav nav>*{text-align:left;padding:7px 0}.hero{display:flex;flex-direction:column;align-items:stretch;gap:15px;padding-block:24px 14px}.identity{display:contents}.eyebrow{margin:0;order:0}.hero h1{font-size:clamp(60px,14vw,84px);order:1}.hero h1 span{display:inline}.headline{max-width:none;order:2;font-size:25px;margin:0}.intro{order:4}.seeking{order:5;margin:0}.actions{order:6;margin:0 0 10px}.proof dl{padding-block:14px}.proof dl>div{padding-inline:7%}dd{font-size:27px}dd small{display:block;font-size:10px;white-space:normal}dt{font-size:9px;letter-spacing:.035em}.paper{padding:32px 0}.experience,.education{padding-block:0 28px}.cover{flex-basis:72%}.shelf{gap:15px}.split{grid-template-columns:1fr;gap:20px;padding-top:24px}footer.frame{align-items:start;gap:20px;flex-direction:column}footer nav{gap:24px}}
 /* The projected halftone sits on its own field; both render layers share one crop. */
-.ink-filter { position:absolute; pointer-events:none }
 .portrait { position:relative; min-width:0; isolation:isolate }
 .stage {
   height:clamp(425px,40vw,640px); position:relative; overflow:hidden;
@@ -25,13 +24,10 @@ h1,h2,h3,p,figure,dl,dd{margin:0}h1,h2,h3{font-family:var(--serif);font-weight:4
   background:url(assets/grain.png) repeat; opacity:.038;
 }
 .print {
-  /* Source still has ~50px of empty field above the hair. Shift up so the hair
-     meets the top of the stage and the collar stays in frame. */
-  position:absolute; left:50%; top:-11%; height:124%; aspect-ratio:432/560;
-  transform:translateX(-50%); filter:url(#paper-ink); pointer-events:none;
+  position:absolute; left:50%; top:-11%; height:124%; aspect-ratio:540/700;
+  transform:translateX(-50%); pointer-events:none;
 }
-.print picture,.print img,.print canvas { display:block; width:100%; height:100% }
-.print canvas { position:absolute; inset:0 }
+.print img { display:block; width:100%; height:100% }
 .leaders { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none }
 .leaders path { stroke:var(--paper); stroke-opacity:.73; fill:none; stroke-width:1 }
 .leaders circle { fill:var(--deep); stroke:var(--paper); stroke-width:1 }
