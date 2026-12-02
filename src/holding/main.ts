@@ -49,13 +49,15 @@ function print(context: CanvasRenderingContext2D, sourceHeight: number, intro: b
       const luminance = (.30 * pixels[i] + .59 * pixels[i + 1] + .11 * pixels[i + 2]) / 255;
       const tone = clamp((luminance - .262) / .586);
       const jitter = (bayer[col % 4 + (row % 4) * 4] / 16 - .47) * .035;
-      const alpha = smoothstep(.025, .105, tone + jitter) * pixels[i + 3] / 255;
+      const x = (col + .5) * cell;
+      const edge = smoothstep(0, width * .12, Math.min(x, width - x));
+      const alpha = smoothstep(.025, .105, tone + jitter) * pixels[i + 3] / 255 * edge;
       if (alpha < .012) continue;
       const mix = smoothstep(.08, .17, tone);
       const ink = `rgba(${Math.round(13 + 220 * mix)},${Math.round(53 + 174 * mix)},${Math.round(35 + 173 * mix)},${alpha.toFixed(2)})`;
       let dots = inks.get(ink);
       if (!dots) inks.set(ink, dots = []);
-      dots.push({ x: (col + .5) * cell, y: (row + .5) * cell, dx: 60 * random() - 30,
+      dots.push({ x, y: (row + .5) * cell, dx: 60 * random() - 30,
         dy: 40 + 180 * random(), delay: (1 - row / rows) * 800, radius: Math.sqrt(tone) * .58 * cell });
     }
   }
