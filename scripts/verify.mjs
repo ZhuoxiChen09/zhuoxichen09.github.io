@@ -10,6 +10,7 @@ const steps = [
   ['verify-rooms', [process.execPath, 'scripts/verify-rooms.mjs']],
   ['verify-archive-bundle', [process.execPath, 'scripts/verify-archive-bundle.mjs']],
   ['verify-holding', [process.execPath, 'scripts/verify-holding.mjs']],
+  ['verify-public', [process.execPath, 'scripts/verify-public.mjs', 'dist', 'dist-holding']],
 ];
 
 const start = performance.now();

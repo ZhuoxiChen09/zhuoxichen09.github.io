@@ -15,6 +15,7 @@
     "check": "node scripts/template-check.mjs",
     "verify": "node scripts/verify.mjs",
     "scrolltide:sync": "node scripts/scrolltide-sync.mjs",
+    "materials:sync": "node scripts/materials-sync.mjs",
     "prepare": "node scripts/prepare.mjs"
   },
   "dependencies": {
