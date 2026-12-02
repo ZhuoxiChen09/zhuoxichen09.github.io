@@ -28,7 +28,7 @@ Everything here goes into **`materials/`**, which is gitignored, so it stays on 
 6. Save both in `materials/kling/`. Tell Codex on your PC: "Run P9 from docs/UPGRADE-PLAN.md." Codex takes the last frame itself.
 7. Optional: `turn.mp4` (clip D) lets your figure turn between roles in Experience. Without it, the figure stays still there.
 
-P8 and P9 must run in Codex on your own PC. Your media never goes into git, so a cloud agent can't see it.
+P8 and P9 must run in Codex on your own PC. Your media never goes into this public repo. It lives in the private repo `ZhuoxiChen09/site-materials`, and `npm run materials:sync` copies it into `materials/` (see `materials/README.md`). A cloud agent can see it only if that repo is attached to its session.
 
 **On hold:** the 3D head scan (§1, phase P7). Skip it for now.
 

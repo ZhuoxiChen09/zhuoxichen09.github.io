@@ -1,5 +1,21 @@
 # Materials drop-off
 
+## Where the real files live
+
+Raw media of the owner (3D scans, reference photos, source stills, Kling clips) lives in the **private** repo [`ZhuoxiChen09/site-materials`](https://github.com/ZhuoxiChen09/site-materials), in the same folder layout as here (`scan/`, `stills/`, `kling/`, `inbox/`). This repo is public, so this folder stays gitignored and only ever holds a local copy.
+
+- **Get the files:** `npm run materials:sync` copies the private repo into `materials/`. It uses your normal git login, or `MATERIALS_TOKEN` in CI.
+- **Add new files:** commit them to `site-materials`, not here.
+- **Deploys:** `pages.yml` runs the sync before a `site` build, then `scripts/verify-public.mjs` fails the deploy if any raw file (or a renamed copy of one) would be published. `npm run verify` runs the same guard. Only processed outputs, such as `public/media/bust.bin`, reach the public site.
+
+### One-time setup for deploys (owner)
+
+1. GitHub → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token.
+   - Repository access: **Only select repositories** → `site-materials`.
+   - Permissions: **Contents: Read-only**. Nothing else.
+   - Set an expiry and note it. When it expires, the sync step fails with a clear message; make a new token and update the secret.
+2. In this repo: Settings → Secrets and variables → **Actions** → New repository secret. Name it `MATERIALS_TOKEN` and paste the token.
+
 **Current checklist: [`docs/OWNER-MATERIALS.md`](../docs/OWNER-MATERIALS.md)** (scan, stills, Kling prompts, Aside). The table below is older.
 
 Use this folder (and `vendor/scrolltide/`) to stage files before an agent runs [`docs/PRD.md`](../docs/PRD.md). Nothing under the gitignored paths is committed or pushed.
