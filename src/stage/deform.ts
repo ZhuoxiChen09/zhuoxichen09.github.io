@@ -1,4 +1,3 @@
-import type { Pose } from './scenes';
 import { NECK } from './engine/look';
 
 export type Vec3 = [number, number, number];
@@ -8,6 +7,7 @@ export interface BustInfo {
   bounds: { min: Vec3; max: Vec3 };
   anchors: Record<typeof landmarks[number], Anchor>;
   framing: { centerY: number; height: number };
+  crown: number; bottom: number; chin: number;
   yaw: [number, number];
   bytes: number;
 }
@@ -16,6 +16,8 @@ export interface BustInfo {
 const { lower, upper, chest } = NECK;
 export const deformGLSL = `
 void twist(inout vec3 p, inout vec3 n, float yaw) {
+  p.xz = -p.xz;
+  n.xz = -n.xz;
   float t = clamp((p.y - (${lower})) / ${upper - lower}, 0., 1.);
   float a = yaw * mix(${chest}, 1., t*t*(3.-2.*t));
   float slope = yaw * ${(1-chest)*6/(upper-lower)} * t*(1.-t);
@@ -31,14 +33,5 @@ export function deform({p,n}: Anchor, yaw: number): Anchor {
   const slope = yaw * (1-chest) * 6*t*(1-t) / (upper-lower);
   const c = Math.cos(a), s = Math.sin(a);
   const rotate = (x: number, y: number, z: number): Vec3 => [c*x+s*z, y, c*z-s*x];
-  return { p: rotate(...p), n: rotate(n[0], n[1] - slope*(n[0]*p[2]-n[2]*p[0]), n[2]) };
-}
-
-// Orthographic camera on -Z with +Y up. Camera right is model -X.
-export function viewProjection({ framing }: BustInfo, pose: Pose) {
-  const sy = 2 / framing.height;
-  return new Float32Array([
-    -sy * pose.h / pose.w, 0, 0, 0, 0, sy, 0, 0,
-    0, 0, .75, 0, 0, -sy * framing.centerY, 0, 1,
-  ]);
+  return { p: rotate(-p[0], p[1], -p[2]), n: rotate(-n[0], n[1] - slope*(n[0]*p[2]-n[2]*p[0]), -n[2]) };
 }

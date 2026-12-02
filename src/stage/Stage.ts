@@ -2,7 +2,8 @@ import { arrival } from '../content';
 import { letterPlayback } from './letter';
 import { makePrint } from './print';
 import { loadMesh, portrait, still } from './sources';
-import { viewProjection, type BustInfo } from './deform';
+import type { BustInfo } from './deform';
+import { camera } from './engine/camera';
 import { measurePins } from './anchors';
 import { dockPose, progress, beat, mix, type Pose } from './scenes';
 import { nextFrame, cancelFrame } from './clock';
@@ -41,7 +42,6 @@ export function mountStage(root: HTMLElement, resuming = false) {
   let last = 0,
     yaw = 0,
     velocity = 0,
-    wake = 0,
     lastMove = -Infinity;
   const pointer = [-1000, -1000];
   const ledger = root.querySelector<HTMLElement>('#experience')!;
@@ -59,10 +59,14 @@ export function mountStage(root: HTMLElement, resuming = false) {
 
   function draw(time: number) {
     frame = 0;
-    if (!print || document.hidden || !root.getClientRects().length) {
+    if (!print || !mesh || document.hidden || !root.getClientRects().length) {
       ending.pause();
       return;
     }
+    if (!print.poll()) { schedule(); return; }
+    root.dataset.source = 'mesh';
+    root.dataset.stage = 'on';
+    delete root.dataset.resuming;
     const dt = Math.min(0.05, (time - last) / 1000);
     last = time;
     const idle = time - lastMove > 3400;
@@ -74,7 +78,6 @@ export function mountStage(root: HTMLElement, resuming = false) {
       decay = Math.exp(-4.6 * dt);
     yaw = target + (delta + spring * dt) * decay;
     velocity = (velocity - 4.6 * spring * dt) * decay;
-    wake *= Math.pow(0.5, dt / 0.55);
     const bounds = sections.map((s) => s.getBoundingClientRect());
     const letterBeat = beat(
       innerHeight * 0.9 - bounds[5].top,
@@ -158,7 +161,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
       ? Math.max(0, 1 - (time - roleChange) / 250) * 0.4
       : 0;
     const cell =
-      Math.min(3.6, Math.max(1.1, pose.w / 36)) * (1 + 3 * dissolve + coarsen);
+      print.cellCss * (1 + 3 * dissolve + coarsen);
     const seal =
       beat(innerHeight * 0.8 - bounds[4].top, 0, innerHeight * 0.6) *
       (1 - asideWeight) *
@@ -166,9 +169,12 @@ export function mountStage(root: HTMLElement, resuming = false) {
     const angle = mesh ? Math.max(mesh.yaw[0], Math.min(mesh.yaw[1], turn + roleYaw)) : turn;
     // Cache indistinguishable sub-pixel turns at rest. Pins use this exact pose.
     const renderedYaw = Math.round(angle * 1000) / 1000;
-    const view = mesh && pose.w > 0 && pose.h > 0 ? viewProjection(mesh, pose) : undefined;
-    if (mesh && view) syncPins(p, pose, renderedYaw, mesh, view);
-    print.draw(pose, renderedYaw, pointer, wake, dissolve, cell, seal, view);
+    const headPx = Math.max(1, pose.h / mesh.framing.height);
+    const placement = {cx:pose.x+pose.w/2, eyeY:pose.y+pose.h/2+mesh.framing.centerY*headPx,
+      headPx, angle:pose.angle, clip:docked ? pose : null};
+    const view = camera(canvas.clientWidth,canvas.clientHeight,placement);
+    syncPins(p, renderedYaw, mesh, view);
+    print.render({pose:placement, view, rect:pose, keep:[], yaw:renderedYaw, dissolve, cellCss:cell, seal},time);
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
     const heading = arrival.heading(degrees, idle);
@@ -179,7 +185,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
     try { draw(time); } catch { stop(); }
   }
   function schedule() {
-    if (print && !frame && !document.hidden) frame = nextFrame(renderFrame);
+    if (print && mesh && !frame && !document.hidden) frame = nextFrame(renderFrame);
   }
   function stop() {
     generation++;
@@ -215,10 +221,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
       if (generation !== token) return;
       print.useMesh(data);
       mesh = data.info;
-      root.dataset.source = 'mesh';
-      root.dataset.stage = 'on';
-      delete root.dataset.resuming;
-      draw(performance.now());
+      renderFrame(performance.now());
     } catch {
       if (generation === token) stop();
     }
@@ -243,8 +246,8 @@ export function mountStage(root: HTMLElement, resuming = false) {
     (e) => {
       pointer[0] = e.clientX;
       pointer[1] = e.clientY;
-      wake = 1;
       lastMove = performance.now();
+      if (e.pointerType !== 'touch') print?.move(e.clientX,e.clientY,lastMove);
     },
     opts
   );
@@ -268,8 +271,12 @@ export function mountStage(root: HTMLElement, resuming = false) {
   );
   const resize = new ResizeObserver(schedule);
   resize.observe(root);
+  const debugWindow = window as Window & { __stage?: { probe(): unknown } };
+  if (new URLSearchParams(location.search).has('debug'))
+    debugWindow.__stage = { probe: () => print?.probe() ?? {ready:false} };
   void configure();
   return () => {
+    delete debugWindow.__stage;
     events.abort();
     resize.disconnect();
     stop();

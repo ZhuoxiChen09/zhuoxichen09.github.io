@@ -1,0 +1,202 @@
+import { deformGLSL } from '../deform';
+import { LIGHT, PRINT, WAKE, INKS, scalar as f, vector as v } from './look';
+
+const key = [Math.sin(LIGHT.azimuth)*Math.cos(LIGHT.elevation), Math.sin(LIGHT.elevation),
+  Math.cos(LIGHT.azimuth)*Math.cos(LIGHT.elevation)];
+const meshSpace = `
+layout(location=0) in vec3 position;
+uniform vec3 uMin, uExtent;
+uniform float uTurn;
+const vec3 keyLight = ${v(key)};
+${deformGLSL}
+vec4 shadowClip(vec3 world) {
+  vec3 p = world - ${v(LIGHT.center)};
+  vec3 horizontal = normalize(vec3(keyLight.z, 0., -keyLight.x));
+  vec2 xy = vec2(dot(p, horizontal), dot(p, cross(keyLight, horizontal)));
+  return vec4(xy / ${f(LIGHT.extent)}, -dot(p, keyLight) / 2.5, 1.);
+}`;
+
+export const shadowVS = `#version 300 es
+${meshSpace}
+void main() {
+  vec3 p = uMin + position*uExtent, unused = vec3(0.);
+  twist(p, unused, uTurn);
+  gl_Position = shadowClip(p);
+}`;
+export const shadowFS = `#version 300 es
+precision mediump float;
+void main() {}`;
+
+export const sceneVS = `#version 300 es
+${meshSpace}
+layout(location=1) in vec2 oct;
+layout(location=2) in vec2 baked;
+uniform mat4 uView;
+out vec3 world, normal, shadowCoord;
+out vec2 surface;
+void main() {
+  world = uMin + uExtent*position;
+  normal = vec3(oct, 1.-abs(oct.x)-abs(oct.y));
+  normal.xy -= max(-normal.z,0.) * mix(vec2(-1.),vec2(1.),greaterThanEqual(oct,vec2(0.)));
+  twist(world, normal, uTurn);
+  normal = normalize(normal);
+  shadowCoord = .5 + .5*shadowClip(world + normal*${f(LIGHT.normalBias)}).xyz;
+  surface = baked;
+  gl_Position = uView * vec4(world,1.);
+}`;
+
+export const sceneFS = `#version 300 es
+precision highp float;
+precision highp sampler2DShadow;
+in vec3 world, normal, shadowCoord;
+in vec2 surface;
+uniform sampler2DShadow uDepth;
+uniform float uDistance;
+out vec4 pixel;
+float sunlight() {
+  if (any(lessThan(shadowCoord,vec3(0.))) || any(greaterThan(shadowCoord,vec3(1.)))) return 1.;
+  float sum = 0.;
+  for (int j=-1; j<=1; j+=2) for (int i=-1; i<=1; i+=2) {
+    vec2 offset = vec2(i,j) * ${f(LIGHT.tapSpacing / LIGHT.shadowSize)};
+    sum += texture(uDepth, vec3(shadowCoord.xy + offset, shadowCoord.z));
+  }
+  return .25 * sum;
+}
+void main() {
+  const vec3 key = ${v(key)};
+  vec3 n = normalize(normal), eye = normalize(vec3(0.,0.,uDistance) - world);
+  float ao = surface.x;
+  float sun = sunlight();
+  float wrapped = clamp((dot(n,key) + ${f(LIGHT.wrap)}) / ${f(1+LIGHT.wrap)}, 0., 1.);
+  float direct = pow(wrapped, ${f(LIGHT.falloff)}) * mix(${f(LIGHT.shadowFloor)},1.,sun);
+  float sky = (.5 + .5*n.y) * ${f(LIGHT.skyWeight)};
+  float bounce = max(0.,dot(n,normalize(${v(LIGHT.fill)}))) * ${f(LIGHT.fillWeight)};
+  float tone = (sky + bounce)*ao*ao + direct*${f(LIGHT.keyWeight)}*mix(${f(LIGHT.occludedKey)},1.,ao);
+  float crease = smoothstep(${f(LIGHT.cavityStart)}, ${f(LIGHT.cavityEnd)}, 1.-surface.y);
+  tone *= 1. - ${f(LIGHT.creaseWeight)}*crease;
+
+  float glint = sun*ao*pow(max(dot(n,normalize(eye+key)),0.), ${f(LIGHT.specPower)});
+  float grazing = pow(1.-clamp(dot(n,eye),0.,1.), ${f(LIGHT.fresnelPower)});
+  float edge = grazing*smoothstep(${f(LIGHT.rimMask[0])},${f(LIGHT.rimMask[1])},dot(n,normalize(${v(LIGHT.rim)})));
+  tone += ${f(LIGHT.specWeight)}*glint + ${f(PRINT.rimAmt)}*edge;
+  tone = pow(clamp(tone*${f(PRINT.exposure)},0.,1.), ${f(PRINT.gamma)});
+  float sheen = clamp(1.5*edge + .55*glint*smoothstep(.6,1.,tone),0.,1.);
+  pixel = vec4(tone, sheen * ${f(PRINT.sheen)}, 0., 1.);
+}`;
+
+export const screenVS = `#version 300 es
+void main() {
+  const vec2 corners[3] = vec2[3](vec2(-1.,-1.),vec2(3.,-1.),vec2(-1.,3.));
+  gl_Position = vec4(corners[gl_VertexID],0.,1.);
+}`;
+
+export const trailFS = `#version 300 es
+precision highp float;
+uniform sampler2D uHistory;
+uniform vec2 uViewport;
+uniform vec4 uStroke;
+uniform float uStrength, uDecay;
+out vec4 pixel;
+void main() {
+  ivec2 site = ivec2(gl_FragCoord.xy);
+  vec3 old = texelFetch(uHistory, site, 0).rgb;
+  vec2 point = gl_FragCoord.xy * uViewport / vec2(textureSize(uHistory,0));
+  vec2 segment = uStroke.zw-uStroke.xy;
+  float square = max(dot(segment,segment),.0001);
+  float along = clamp(dot(point-uStroke.xy,segment)/square,0.,1.);
+  vec2 delta = point - (uStroke.xy + along*segment);
+  float deposit = uStrength * exp(-dot(delta,delta)/${f(WAKE.radius ** 2)});
+  float remaining = max(0.,old.r*uDecay-${f(WAKE.floorDecay)});
+  vec2 direction = mix(old.gb, .5+.5*segment*inversesqrt(square), deposit);
+  pixel = vec4(remaining+(1.-remaining)*deposit,direction,1.);
+}`;
+
+const ink = (value: readonly number[]) => v(value.map(channel => channel/255));
+
+export const compFS = `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uSource, uTrail;
+uniform bool uImage;
+uniform vec4 uRect, uKeep[4];
+uniform int uCount;
+uniform vec2 uViewport;
+uniform float uCellPx, uDpr, uTime, uDissolve, uSeal, uAngle;
+out vec4 pixel;
+
+float rank4(ivec2 p) {
+  // Interleave two base-four digits to build the ordered threshold.
+  ivec2 q = p & 3;
+  int swapBits = q.x ^ q.y;
+  int rank = (swapBits & 1)*8 + (q.y & 1)*4 + (swapBits & 2) + (q.y >> 1);
+  return (float(rank)+.5)*.0625;
+}
+float noise(uint seed) {
+  seed ^= seed >> 16;
+  seed *= 0x7feb352du;
+  seed ^= seed >> 15;
+  seed *= 0x846ca68bu;
+  return float(seed ^ (seed >> 16)) * (1./4294967296.);
+}
+vec2 css(vec2 cell) {
+  vec2 p = (cell+.5)*uCellPx/uDpr;
+  return vec2(p.x,uViewport.y-p.y);
+}
+vec4 samplePage(vec2 cell) {
+  ivec2 size = textureSize(uSource,0);
+  ivec2 sampleCell = ivec2(floor(cell));
+  if (uImage) {
+    vec2 local = css(cell) - (uRect.xy+.5*uRect.zw);
+    float c = cos(uAngle), s = sin(uAngle);
+    local = mat2(c,-s,s,c)*local;
+    if (any(greaterThan(abs(local),.5*uRect.zw))) return vec4(0.);
+    float scale = max(uRect.z/float(size.x), uRect.w/float(size.y));
+    sampleCell = ivec2(floor(.5*vec2(size)+local/scale));
+  }
+  if (any(lessThan(sampleCell,ivec2(0))) || any(greaterThanEqual(sampleCell,size))) return vec4(0.);
+  vec4 value = texelFetch(uSource,sampleCell,0);
+  if (uImage) value.rg = vec2(dot(value.rgb,vec3(.299,.587,.114)),0.);
+  return value;
+}
+void main() {
+  ivec2 cell = ivec2(floor(gl_FragCoord.xy/uCellPx));
+  vec2 point = css(vec2(cell));
+  float ordered = rank4(cell);
+  pixel = vec4(0.);
+  for (int i=0;i<uCount;i++) {
+    vec2 outside = max(uKeep[i].xy-point,point-uKeep[i].zw) - ${f(PRINT.padding)};
+    if (length(max(outside,0.)) < ordered*${f(PRINT.feather)}) return;
+  }
+  if (uSeal>0. && length((point-uRect.xy)/uRect.zw-.5) > mix(1.,.5,uSeal)) return;
+  vec2 sampleAt = vec2(cell);
+  vec2 uv = (sampleAt+.5)*uCellPx/(uViewport*uDpr);
+  vec3 trail = uImage ? vec3(0.) : texture(uTrail,uv).rgb;
+  float amount = smoothstep(.025,.9,trail.r);
+  float threshold = ordered;
+  bool spark = false;
+  uint seed = uint(cell.x)*0x9e3779b9u + uint(cell.y)*0x85ebca6bu;
+  float cellsPerPx = uDpr/uCellPx;
+  if (uDissolve>0.) {
+    float fall = noise(seed);
+    if (fall < uDissolve) return;
+    sampleAt += uDissolve*cellsPerPx*vec2(180.*(noise(seed+1u)-.5),60.+420.*fall);
+  }
+  if (amount>0.) {
+    seed += uint(floor(uTime*${f(PRINT.grainHz)}))*0x27d4eb2du;
+    vec2 jitter = vec2(noise(seed),noise(seed+1u))*2.-1.;
+    vec2 path = (trail.gb*2.-1.) * (${f(PRINT.smear)}*noise(seed+2u));
+    path.y += ${f(PRINT.lift)}*noise(seed+3u);
+    sampleAt += cellsPerPx*amount*(${f(PRINT.scatter)}*jitter-amount*path);
+    threshold = mix(ordered, noise(seed+4u), smoothstep(.04,.45,amount));
+    spark = noise(seed+5u) > 1.-${f(PRINT.sparks)}*amount*amount;
+  }
+  vec4 sampleInk = samplePage(sampleAt);
+  if (sampleInk.a<.5) return;
+  vec3 color;
+  if (sampleInk.r>threshold) {
+    color = spark || sampleInk.g>rank4(cell+ivec2(2,1)) ? ${ink(INKS.sun)} : ${ink(INKS.paper)};
+  } else {
+    color = sampleInk.r<${f(PRINT.deep)}*rank4(cell+ivec2(1,3)) ? ${ink(INKS.deep)} : ${ink(INKS.ink)};
+  }
+  pixel = vec4(color,1.);
+}`;
