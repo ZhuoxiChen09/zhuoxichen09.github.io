@@ -30,10 +30,20 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Raw media lives in the private repo ZhuoxiChen09/site-materials. Pull it into
+      # the gitignored materials/ so the build can use it. The secret is a fine-grained
+      # token with read-only Contents access to that repo only (see materials/README.md).
+      - if: inputs.target == 'site'
+        name: Sync private materials
+        env:
+          MATERIALS_TOKEN: ${{ secrets.MATERIALS_TOKEN }}
+        run: npm run materials:sync
       - if: inputs.target == 'holding'
         run: npm run build:holding
       - if: inputs.target == 'site'
         run: npm run build
+      - name: Check no raw material is published
+        run: node scripts/verify-public.mjs ${{ inputs.target == 'site' && 'dist' || 'dist-holding' }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
