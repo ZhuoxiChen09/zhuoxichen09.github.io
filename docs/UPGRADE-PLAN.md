@@ -305,7 +305,7 @@ ACCEPTANCE
 **On hold since 1 Dec 2026 (owner decision).** Do not start it. The figure stays the still. The prompt is kept for later.
 
 ```text
-Read AGENTS.md and docs/PRD-v3.md §5 and §4. Check that materials/scan/head-raw.glb (or .obj) exists. If not, STOP and tell the owner what is missing (see docs/OWNER-MATERIALS.md).
+Read AGENTS.md and docs/PRD-v3.md §5 and §4. Check that materials/scan/head-raw.glb (or .obj) exists. The owner keeps the raw scans in the private repo ZhuoxiChen09/site-materials (scan/); copy head-raw.glb and any ref-*.jpg from there, and read scan/SCAN-NOTES.md there first. Never commit raw scans to this public repo. If not, STOP and tell the owner what is missing (see docs/OWNER-MATERIALS.md).
 
 GOAL
 Turn the owner's phone scan into a Heliotrope-style live bust that replaces the still as the stage's source, with the six pins riding 3D anchors.

@@ -59,8 +59,9 @@ P8 and P9 must run in Codex on your own PC. Your media never goes into git, so a
 **Export:** the highest-quality mesh as GLB (or OBJ). The texture is optional.
 
 **Files**
-- [ ] `materials/scan/head-raw.glb`
-- [ ] `materials/scan/ref-front.jpg`, `ref-left.jpg`, `ref-right.jpg`: phone photos in the same light, front and both three-quarter views.
+- [x] `materials/scan/head-raw.glb`: received 2 Dec 2026 (Polycam, two takes). The raw scans live in the owner's **private** repo `ZhuoxiChen09/site-materials` under `scan/`, never in this public repo. Its `scan/SCAN-NOTES.md` records which take is primary and why. Copy the file into `materials/scan/` before P7 runs.
+  - Owner note: the scans read a little wide at the cheeks and jaw. Correct this against the reference photos below (small, measured changes only) when P7 resumes.
+- [ ] `materials/scan/ref-front.jpg`, `ref-left.jpg`, `ref-right.jpg`: phone photos in the same light, front and both three-quarter views. Shoot from at least 2 m away, zoomed in, so the lens doesn't widen the face. A true side profile of each side also helps. The owner offered to send these.
 
 **Tips**
 - Do two scans and keep the cleaner one. Hair will look like a soft blob, and that's fine; the print hides it.
