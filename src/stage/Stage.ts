@@ -159,7 +159,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
     // Cache indistinguishable sub-pixel turns at rest. Pins use this exact pose.
     const renderedYaw = Math.round(angle * 1000) / 1000;
     const view = mesh && pose.w > 0 && pose.h > 0 ? viewProjection(mesh, pose) : undefined;
-    syncPins(p, pose, renderedYaw);
+    if (mesh && view) syncPins(p, pose, renderedYaw, mesh, view);
     print.draw(pose, renderedYaw, pointer, wake, dissolve, cell, seal, view);
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
