@@ -85,7 +85,7 @@ export const arrival = {
   first: 'Zhuoxi', last: 'Chen', field: 'Machine learning', measurement: 'and measurement.',
   word: 'meas·ure·ment', part: 'N.',
   gloss: 'Machine learning and checks where the answer depends on how it was measured.',
-  caption: 'Fig. 1 — Zhuoxi Chen, head study', source: 'Halftone still · scan pending',
+  caption: 'Fig. 1 — Zhuoxi Chen, head study', source: 'Halftone print · final bust',
   workLink: ui.viewWork + ' ' + glyph.download,
   heading: (degrees: number, idle: boolean) =>
     'Heading ' + (degrees < 0 ? '−' : '') + String(Math.abs(degrees)).padStart(3,'0') + '° · ' + (idle ? 'drifting' : 'following you'),

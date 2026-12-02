@@ -1,7 +1,7 @@
 import { arrival } from '../content';
 import { letterPlayback } from './letter';
 import { makePrint } from './print';
-import { loadMesh, still } from './sources';
+import { loadMesh, portrait, still } from './sources';
 import { viewProjection, type BustInfo } from './deform';
 import { measurePins } from './anchors';
 import { dockPose, progress, beat, mix, type Pose } from './scenes';
@@ -25,6 +25,14 @@ export function mountStage(root: HTMLElement, resuming = false) {
   );
   const events = new AbortController();
   const opts = { signal: events.signal };
+  function recoverPoster(image: EventTarget | null) {
+    if (image instanceof HTMLImageElement && image.getAttribute('src') === portrait)
+      image.src = '/media/portrait-still.webp';
+  }
+  root.addEventListener('error', e => recoverPoster(e.target), { ...opts, capture: true });
+  root.querySelectorAll<HTMLImageElement>('img').forEach(image => {
+    if (image.complete && !image.naturalWidth) recoverPoster(image);
+  });
   let print: ReturnType<typeof makePrint>,
     generation = 0,
     frame = 0;
@@ -165,10 +173,13 @@ export function mountStage(root: HTMLElement, resuming = false) {
     needle.style.transform = 'rotate(' + degrees + 'deg)';
     const heading = arrival.heading(degrees, idle);
     if (readout.textContent !== heading) readout.textContent = heading;
-    frame = nextFrame(draw);
+    frame = nextFrame(renderFrame);
+  }
+  function renderFrame(time: number) {
+    try { draw(time); } catch { stop(); }
   }
   function schedule() {
-    if (print && !frame && !document.hidden) frame = nextFrame(draw);
+    if (print && !frame && !document.hidden) frame = nextFrame(renderFrame);
   }
   function stop() {
     generation++;

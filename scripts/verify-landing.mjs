@@ -12,6 +12,7 @@
 // Values come from src/content.ts, so the check follows the content.
 import { preview } from 'vite';
 import { existsSync, readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import ts from 'typescript';
 
 const source = ts.transpileModule(readFileSync('src/content.ts', 'utf8'), {
@@ -94,6 +95,143 @@ async function arrivalGap(browser) {
         rect('.name-right .name-type').left - dock.right);
     });
     check(gap >= 16, width + 'px: smallest name–figure gap ' + gap.toFixed(2) + 'px');
+    await page.close();
+  }
+}
+
+async function bustChecks(browser) {
+  const bin = readFileSync('dist/media/bust.bin');
+  const json = readFileSync('dist/media/bust.json');
+  const info = JSON.parse(json);
+  check(bin.length === info.bytes && bin.length <= 1_800_000 && json.length < 6_000_000,
+    'processed bust and framing: ' + bin.length + ' + ' + json.length + ' bytes');
+  const packed = gunzipSync(bin);
+  const names = ['left-temple','left-cheek','left-collar','right-temple','right-cheek','right-collar'];
+  // Locate the actual GPU vertices independently, within the half-step quantization error.
+  const indices = names.map(name => {
+    const encoded = info.anchors[name].p.map((v,k) => Math.round((v-info.bounds.min[k])*65535 /
+      (info.bounds.max[k]-info.bounds.min[k])));
+    for (let i = 0; i < packed.readUInt32LE(4); i++)
+      if (encoded.every((v,k) => packed.readUInt16LE(16+i*12+k*2) === v)) return i;
+    throw new Error('Anchor missing from the delivery mesh: ' + name);
+  });
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.addInitScript(() => {
+    const proto = WebGL2RenderingContext.prototype;
+    const locate = proto.getUniformLocation, draw = proto.drawElements;
+    const probe = window.bustProbe = {};
+    proto.getUniformLocation = function(program, name) {
+      const location = locate.call(this, program, name);
+      if (this.canvas.classList.contains('print-stage') && location) {
+        if (name === 'uView') probe.lit = program;
+        if (name === 'uRect') probe.print = program;
+      }
+      return location;
+    };
+    proto.drawElements = function(...args) {
+      if (!probe.vao && this.canvas.classList.contains('print-stage') &&
+          this.getParameter(this.CURRENT_PROGRAM) === probe.lit) {
+        probe.vao = this.getParameter(this.VERTEX_ARRAY_BINDING);
+        probe.depth = this.getParameter(this.DEPTH_BITS);
+      }
+      return draw.apply(this,args);
+    };
+  });
+  await page.goto(base, {waitUntil:'networkidle'});
+  await page.locator('.film[data-source="mesh"][data-stage="on"]').waitFor();
+  check(await page.evaluate(() => window.bustProbe.depth >= 16), 'lit target depth-tests the front surface against the back');
+  const bytes = await page.evaluate(() => [...performance.getEntriesByType('navigation'),
+    ...performance.getEntriesByType('resource')].reduce((sum,e) => sum + e.transferSize, 0));
+  check(bytes >= bin.length && bytes <= 4_000_000, 'cold desktop first load: ' + bytes + ' transfer bytes');
+  await page.locator('.opening').evaluate(el => scrollTo(0,(el.offsetHeight-innerHeight)*.61));
+  for (const x of [20,1420]) {
+    await page.mouse.move(x,400);
+    await page.waitForFunction(sign => {
+      const {lit} = window.bustProbe, gl = document.querySelector('.print-stage').getContext('webgl2');
+      return gl.getUniform(lit, gl.getUniformLocation(lit,'uTurn')) * sign > .15;
+    }, x < 720 ? -1 : 1);
+    const result = await page.evaluate(indices => {
+      const {lit,print,vao} = window.bustProbe;
+      const gl = document.querySelector('.print-stage').getContext('webgl2');
+      const get = (program,name) => gl.getUniform(program, gl.getUniformLocation(program,name));
+      const rect = get(print,'uRect');
+      const viewport = get(print,'uViewport'), canvas = gl.canvas.getBoundingClientRect();
+      // Transform feedback runs the shipped vertex shader on the live vertex array.
+      // Read back the clip positions and normals without using the JS deform twin.
+      const program = gl.createProgram();
+      const vs = gl.getAttachedShaders(lit).find(s => gl.getShaderParameter(s,gl.SHADER_TYPE) === gl.VERTEX_SHADER);
+      gl.attachShader(program,vs);
+      const fs = gl.createShader(gl.FRAGMENT_SHADER);
+      gl.shaderSource(fs,'#version 300 es\nprecision mediump float; out vec4 c; void main(){c=vec4(1.);}');
+      gl.compileShader(fs);
+      gl.attachShader(program,fs);
+      gl.transformFeedbackVaryings(program,['gl_Position','normal'],gl.INTERLEAVED_ATTRIBS);
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+      gl.useProgram(program);
+      for (const key of ['uMin','uExtent']) gl.uniform3fv(gl.getUniformLocation(program,key),get(lit,key));
+      gl.uniform1f(gl.getUniformLocation(program,'uTurn'),get(lit,'uTurn'));
+      gl.uniformMatrix4fv(gl.getUniformLocation(program,'uView'),false,get(lit,'uView'));
+      gl.bindVertexArray(vao);
+      const buffer = gl.createBuffer();
+      const values = new Float32Array(indices.length*7);
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,buffer);
+      gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,values.byteLength,gl.STREAM_READ);
+      gl.enable(gl.RASTERIZER_DISCARD);
+      gl.beginTransformFeedback(gl.POINTS);
+      for (const i of indices) gl.drawArrays(gl.POINTS,i,1);
+      gl.endTransformFeedback();
+      gl.disable(gl.RASTERIZER_DISCARD);
+      gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER,0,values);
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,null);
+      gl.bindVertexArray(null);
+      gl.useProgram(print);
+      gl.deleteBuffer(buffer);
+      gl.deleteShader(fs); gl.deleteProgram(program);
+      const svg = document.querySelector('.pin-leaders').getBoundingClientRect();
+      const labels = document.querySelectorAll('.proof-pins li');
+      let pixels = 0, opacity = 0;
+      document.querySelectorAll('.pin-leaders g').forEach((group,i) => {
+        const dot = group.querySelector('circle'), k = i*7;
+        const x = rect[0]+(1+values[k])*rect[2]/2, y = rect[1]+(1-values[k+1])*rect[3]/2;
+        pixels = Math.max(pixels,Math.hypot(svg.x+dot.cx.baseVal.value-(canvas.x+x*canvas.width/viewport[0]),
+          svg.y+dot.cy.baseVal.value-(canvas.y+y*canvas.height/viewport[1])));
+        const facing = -values[k+6]/Math.hypot(...values.subarray(k+4,k+7));
+        const t = Math.min(1,Math.max(0,(facing-.08)/.32));
+        opacity = Math.max(opacity,Math.abs(Number(getComputedStyle(labels[i]).opacity)-(.42+.58*t*t*(3-2*t))));
+      });
+      return {pixels,opacity};
+    }, indices);
+    check(result.pixels < .1 && result.opacity < .001,
+      'six pins during ' + (x<720?'left':'right') + ' turn: GPU error ' + result.pixels.toFixed(3) +
+      'px, label opacity error ' + result.opacity.toFixed(5));
+  }
+  await page.evaluate(() => document.querySelector('.print-stage').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+  await page.locator('.film[data-stage="still"][data-source="still"]').waitFor();
+  check(await page.locator('#portrait-mount img').evaluate(img => img.naturalWidth > 0 &&
+    img.src.endsWith('bust-fallback.webp') && getComputedStyle(img).opacity === '1'), 'lost context: printed bust in flow');
+  await page.close();
+
+  for (const mode of ['reduced','phone','no WebGL2','invalid mesh','HTTP-decoded mesh']) {
+    const page = await browser.newPage({viewport:{width:mode==='phone'?390:1440,height:900},
+      reducedMotion:mode==='reduced'?'reduce':'no-preference'});
+    if (mode === 'no WebGL2') await page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function(type,...args) {
+        return type === 'webgl2' ? null : get.call(this,type,...args);
+      };
+    });
+    let requested = false;
+    await page.route('**/bust.bin', route => {
+      requested = true;
+      return route.fulfill({body:mode==='HTTP-decoded mesh'?packed:Buffer.from('damaged')});
+    });
+    await page.goto(base,{waitUntil:'networkidle'});
+    const live = mode === 'HTTP-decoded mesh';
+    await page.locator('.film[data-source="'+(live?'mesh':'still')+'"]').waitFor();
+    check(requested === (live || mode==='invalid mesh') &&
+      await page.locator('#portrait-mount img').evaluate(el => el.complete && el.naturalWidth > 0),
+      mode + ': ' + (live?'mesh rendered':'poster in flow'));
     await page.close();
   }
 }
@@ -472,6 +610,7 @@ let browser;
 try {
   await waitForServer();
   browser = await chromium.launch();
+  await bustChecks(browser);
   await invalidReload(browser, false);
   await invalidReload(browser, true);
   await reducedReload(browser);
