@@ -31,12 +31,20 @@ main:not([data-archive-mode=shelf]) .print-stage { visibility:hidden; }
 .arrival .actions { margin-top:16px; }
 .figure-caption small { display:block; color:#cad1bd; margin-top:5px; }
 .heading-dial,.figure-caption [data-heading] { display:none; }
-.film[data-stage=on] .arrival { --figure-width:min(62svh,41vw); --name-offset:calc(var(--figure-width)/2 + clamp(18px,1.6vw,24px)); height:100svh; display:block; }
+.film[data-stage=on] .arrival { --gutter:clamp(24px,2.8vw,48px); height:100svh; display:block; }
 .film[data-stage=on] .arrival > :not(h1) { position:absolute; }
 .film[data-stage=on] .arrival .definition { left:var(--gutter); top:calc(var(--bar) + 24px); }
-.film[data-stage=on] .arrival .dock { width:var(--figure-width); left:50%; bottom:7svh; transform:translateX(-50%); }
-.film[data-stage=on] .name-left { right:calc(50% + var(--name-offset)); top:31%; text-align:right; }
-.film[data-stage=on] .name-right { left:calc(50% + var(--name-offset)); top:31%; }
+.film[data-stage=on] .arrival .dock { width:min(62svh,41vw); left:50%; bottom:7svh; transform:translateX(-50%); }
+.film[data-stage=on] .name-type { font-size:var(--name-size,7.4vw); }
+.film[data-stage=on] .name-left {
+  right:calc(50% + var(--name-offset,20vw));
+  bottom:calc(100% - var(--name-y,45%) - var(--name-size,7.4vw)*.45); text-align:right;
+}
+.film[data-stage=on] .name-right {
+  left:calc(50% + var(--name-offset,20vw)); top:calc(var(--name-y,45%) - var(--name-size,7.4vw)*.45);
+  max-width:calc(50% - var(--name-offset,20vw) - var(--gutter));
+}
+.film[data-stage=on] .name-right .headline { font-size:calc(var(--name-size,7.4vw)*.42); }
 .film[data-stage=on] .arrival-lede { left:var(--gutter); bottom:6svh; max-width:min(32ch,25vw); }
 .film[data-stage=on] .figure-caption { right:var(--gutter); bottom:6svh; text-align:right; }
 .film[data-stage=on] .heading-dial { display:block; width:58px; height:58px; margin:10px 0 0 auto; position:relative; border:1px solid var(--color-hair); border-radius:50%; }
@@ -49,8 +57,11 @@ main:not([data-archive-mode=shelf]) .print-stage { visibility:hidden; }
 .film:not([data-stage=on]) .name-left { align-self:start; }
 .film:not([data-stage=on]) .name-right { padding-top:23px; }
 .film:not([data-stage=on]) .arrival .dock { margin:12px auto; }
+@media (min-width:900px) and (max-width:1150px) {
+  .film[data-stage=on] .arrival-lede { max-width:min(34vw,34ch); bottom:3svh; font-size:14px; }
+  .film[data-stage=on] .figure-caption { bottom:3svh; }
+}
 @media (max-height:660px) and (min-width:900px) {
   .film[data-stage=on] .arrival .definition p { max-width:30ch; }
-  .film[data-stage=on] .name-left,.film[data-stage=on] .name-right { top:32%; }
   .film[data-stage=on] .arrival-lede { font-size:13px; }
 }

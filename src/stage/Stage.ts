@@ -2,9 +2,11 @@ import { arrival } from '../content';
 import { letterPlayback } from './letter';
 import { makePrint } from './print';
 import { loadMesh, portrait, still } from './sources';
-import { viewProjection, type BustInfo } from './deform';
+import type { BustInfo } from './deform';
+import { camera, type Placement } from './engine/camera';
+import { box, dockedLayout, heroLayout, imageRect } from './engine/layout';
 import { measurePins } from './anchors';
-import { dockPose, progress, beat, mix, type Pose } from './scenes';
+import { progress, beat } from './scenes';
 import { nextFrame, cancelFrame } from './clock';
 
 export function mountStage(root: HTMLElement, resuming = false) {
@@ -13,6 +15,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
     root.querySelectorAll<HTMLElement>('[data-scene]')
   );
   const opening = root.querySelector<HTMLElement>('.opening')!;
+  const openingPin = opening.querySelector<HTMLElement>('.opening-pin')!;
   const heroDock = opening.querySelector<HTMLElement>('[data-dock=arrive]')!;
   const docks = sections.map(
     (s) => s.querySelector<HTMLElement>('[data-dock]') ?? heroDock
@@ -41,7 +44,6 @@ export function mountStage(root: HTMLElement, resuming = false) {
   let last = 0,
     yaw = 0,
     velocity = 0,
-    wake = 0,
     lastMove = -Infinity;
   const pointer = [-1000, -1000];
   const ledger = root.querySelector<HTMLElement>('#experience')!;
@@ -51,7 +53,11 @@ export function mountStage(root: HTMLElement, resuming = false) {
     roleChange = -1000,
     roleYaw = 0,
     roleVelocity = 0;
-  let lastDock: Pose | undefined;
+  let lastDock: Placement | undefined;
+  let measureLayout: ReturnType<typeof heroLayout> | undefined;
+  let layout: ReturnType<NonNullable<typeof measureLayout>> | undefined;
+  let layoutWidth = 0, layoutHeight = 0;
+  function invalidate() { layout = undefined; schedule(); }
   const letter = root.querySelector<HTMLElement>('#contact')!;
   const ending = letterPlayback(letter);
   let part = 0,
@@ -59,9 +65,20 @@ export function mountStage(root: HTMLElement, resuming = false) {
 
   function draw(time: number) {
     frame = 0;
-    if (!print || document.hidden || !root.getClientRects().length) {
+    if (!print || !mesh || !measureLayout || document.hidden || !root.getClientRects().length) {
       ending.pause();
       return;
+    }
+    if (!print.poll()) { schedule(); return; }
+    if (root.dataset.source !== 'mesh') {
+      root.dataset.source = 'mesh';
+      root.dataset.stage = 'on';
+      delete root.dataset.resuming;
+    }
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    if (!layout || width !== layoutWidth || height !== layoutHeight) {
+      layout = measureLayout(width,height);
+      layoutWidth = width; layoutHeight = height;
     }
     const dt = Math.min(0.05, (time - last) / 1000);
     last = time;
@@ -74,7 +91,6 @@ export function mountStage(root: HTMLElement, resuming = false) {
       decay = Math.exp(-4.6 * dt);
     yaw = target + (delta + spring * dt) * decay;
     velocity = (velocity - 4.6 * spring * dt) * decay;
-    wake *= Math.pow(0.5, dt / 0.55);
     const bounds = sections.map((s) => s.getBoundingClientRect());
     const letterBeat = beat(
       innerHeight * 0.9 - bounds[5].top,
@@ -98,14 +114,10 @@ export function mountStage(root: HTMLElement, resuming = false) {
     const dissolve = docked
       ? 1 - beat(innerHeight * 0.1 - bounds[2].top, 0, innerHeight * 0.06)
       : seam;
-    const pose = docked
-      ? dockPose(docks, bounds)
-      : dockPose([heroDock], [openingRect]);
-    const shrink = 0.06 * dissolve;
-    pose.x += (pose.w * shrink) / 2;
-    pose.y += (pose.h * shrink) / 2;
-    pose.w *= 1 - shrink;
-    pose.h *= 1 - shrink;
+    // Within the sticky opening, the canvas belongs between the name and
+    // the SVG annotations. Return it to the fixed film layer for the docks.
+    if (!docked && canvas.parentElement !== openingPin) openingPin.append(canvas);
+    if (docked && canvas.parentElement !== root) root.insertBefore(canvas, opening);
     root.dataset.docked = String(docked);
     opening.style.setProperty('--sheet-shade', String(0.35 * seam));
     const exit = beat(p, 0.08, 0.28);
@@ -114,10 +126,8 @@ export function mountStage(root: HTMLElement, resuming = false) {
     root.style.setProperty('--intro-opacity', String(1 - exit));
     root.style.setProperty('--intro-hit', exit < 0.9 ? 'auto' : 'none');
     root.style.setProperty('--name-travel', exit * innerWidth * 0.15 + 'px');
-    root.style.setProperty(
-      '--readout-opacity',
-      String(beat(p, 0.43, 0.6) * (1 - beat(p, 0.65, 0.7)))
-    );
+    const readoutOpacity = beat(p, 0.43, 0.6) * (1 - beat(p, 0.65, 0.7));
+    root.style.setProperty('--readout-opacity',String(readoutOpacity));
     const inLedger =
       bounds[3].top < innerHeight * 0.65 && bounds[4].top > innerHeight * 0.45;
     const index = Number(ledger.dataset.roleIndex);
@@ -137,38 +147,36 @@ export function mountStage(root: HTMLElement, resuming = false) {
     const asideWeight =
       beat(innerHeight * 0.68 - asideRect.top, 0, innerHeight * 0.25) *
       (1 - beat(-mark.bottom, 0, innerHeight * 0.4));
-    if (asideWeight > 0) {
-      pose.x = mix(pose.x, mark.left, asideWeight);
-      pose.y = mix(pose.y, mark.top, asideWeight);
-      pose.w = mix(pose.w, mark.width, asideWeight);
-      pose.h = mix(pose.h, mark.height, asideWeight);
-    }
-    if (
-      docked &&
-      lastDock &&
-      Math.abs(lastDock.y - pose.y) < innerHeight * 0.6
-    ) {
-      const position = 1 - Math.exp(-dt * 14);
-      for (const k of ['x', 'y', 'w', 'h'] as const)
-        pose[k] = mix(lastDock[k], pose[k], position);
-      pose.angle = mix(lastDock.angle, pose.angle, 1 - Math.exp(-dt * 9));
-    }
-    lastDock = docked ? { ...pose } : undefined;
+    const viewport = {x:0,y:0,w:width,h:height};
+    const pose = docked
+      ? dockedLayout(mesh,layout.hero,viewport,bounds,docks,{x:mark.x,y:mark.y,w:mark.width,h:mark.height},asideWeight,lastDock,dt)
+      : {...layout.hero};
+    lastDock = docked ? pose : undefined;
+    pose.headPx *= 1-.06*dissolve;
     const coarsen = inLedger
       ? Math.max(0, 1 - (time - roleChange) / 250) * 0.4
       : 0;
     const cell =
-      Math.min(3.6, Math.max(1.1, pose.w / 36)) * (1 + 3 * dissolve + coarsen);
+      print.cellCss * (1 + 3 * dissolve + coarsen);
     const seal =
       beat(innerHeight * 0.8 - bounds[4].top, 0, innerHeight * 0.6) *
       (1 - asideWeight) *
       (1 - beat(innerHeight * 0.8 - bounds[5].top, 0, innerHeight * 0.6));
-    const angle = mesh ? Math.max(mesh.yaw[0], Math.min(mesh.yaw[1], turn + roleYaw)) : turn;
-    // Cache indistinguishable sub-pixel turns at rest. Pins use this exact pose.
+    const angle = Math.max(mesh.yaw[0], Math.min(mesh.yaw[1], turn + roleYaw));
+    // Keep the existing milliradian turn steps for the dial, mesh and pins.
     const renderedYaw = Math.round(angle * 1000) / 1000;
-    const view = mesh && pose.w > 0 && pose.h > 0 ? viewProjection(mesh, pose) : undefined;
-    if (mesh && view) syncPins(p, pose, renderedYaw, mesh, view);
-    print.draw(pose, renderedYaw, pointer, wake, dissolve, cell, seal, view);
+    const view = camera(width,height,pose);
+    syncPins(p, renderedYaw, mesh, view);
+    const keep = [];
+    if (!docked && (exit<1 || readoutOpacity>0)) {
+      const region = box(openingPin);
+      const copy = readoutOpacity>0 ? layout.proofCopy : layout.arrivalCopy;
+      keep.push(...copy.map(r => ({...r,x:r.x+region.x,y:r.y+region.y})));
+    }
+    if (docked && bounds[5].top<height) {
+      keep.push(...layout.contactCopy.map(r => ({...r,x:r.x+bounds[5].left,y:r.y+bounds[5].top})));
+    }
+    print.render({pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, dissolve, cellCss:cell, seal},time);
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
     const heading = arrival.heading(degrees, idle);
@@ -179,12 +187,14 @@ export function mountStage(root: HTMLElement, resuming = false) {
     try { draw(time); } catch { stop(); }
   }
   function schedule() {
-    if (print && !frame && !document.hidden) frame = nextFrame(renderFrame);
+    if (print && mesh && !frame && !document.hidden) frame = nextFrame(renderFrame);
   }
   function stop() {
     generation++;
     request?.abort();
     mesh = undefined;
+    measureLayout = undefined; layout = undefined; lastDock = undefined;
+    if (canvas.parentElement === openingPin) root.insertBefore(canvas,opening);
     ending.source(false);
     cancelFrame(frame);
     frame = 0;
@@ -215,10 +225,8 @@ export function mountStage(root: HTMLElement, resuming = false) {
       if (generation !== token) return;
       print.useMesh(data);
       mesh = data.info;
-      root.dataset.source = 'mesh';
-      root.dataset.stage = 'on';
-      delete root.dataset.resuming;
-      draw(performance.now());
+      measureLayout = heroLayout(root,data);
+      renderFrame(performance.now());
     } catch {
       if (generation === token) stop();
     }
@@ -243,8 +251,12 @@ export function mountStage(root: HTMLElement, resuming = false) {
     (e) => {
       pointer[0] = e.clientX;
       pointer[1] = e.clientY;
-      wake = 1;
       lastMove = performance.now();
+      if (e.pointerType !== 'touch') {
+        const samples = e.getCoalescedEvents?.();
+        for (const sample of samples?.length ? samples : [e])
+          print?.move(sample.clientX,sample.clientY,sample.timeStamp);
+      }
     },
     opts
   );
@@ -266,10 +278,17 @@ export function mountStage(root: HTMLElement, resuming = false) {
     },
     opts
   );
-  const resize = new ResizeObserver(schedule);
+  window.addEventListener('resize', invalidate, opts);
+  document.fonts.addEventListener('loadingdone', invalidate, opts);
+  const resize = new ResizeObserver(invalidate);
   resize.observe(root);
+  const debugWindow = window as Window & { __stage?: { probe(): unknown } };
+  if (new URLSearchParams(location.search).has('debug'))
+    debugWindow.__stage = { probe: () => ({...(print?.probe() ?? {ready:false}),
+      silhouetteHalf:layout?.half, nameGap:layout?.gap}) };
   void configure();
   return () => {
+    delete debugWindow.__stage;
     events.abort();
     resize.disconnect();
     stop();

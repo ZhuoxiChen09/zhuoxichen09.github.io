@@ -85,14 +85,25 @@ async function frozen(browser, label, options) {
 async function arrivalGap(browser) {
   for (const [width, height] of [[900,768], [1024,768], [1280,800], [1440,900]]) {
     const page = await browser.newPage({ viewport: {width, height}, reducedMotion: 'no-preference' });
-    await page.goto(base);
+    await page.goto(base+'/?debug');
     await page.locator('.film[data-stage="on"]').waitFor();
     await page.evaluate(() => document.fonts.ready);
     const gap = await page.evaluate(() => {
       const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
-      const dock = rect('[data-dock="arrive"]');
-      return Math.min(dock.left - rect('.name-left .name-type').right,
-        rect('.name-right .name-type').left - dock.right);
+      const canvas = document.querySelector('.print-stage'), gl = canvas.getContext('webgl2');
+      const left = rect('.name-left .name-type'), right = rect('.name-right .name-type');
+      const dpr = canvas.width/canvas.clientWidth;
+      const top = Math.floor(dpr*Math.min(left.top,right.top));
+      const bottom = Math.ceil(dpr*Math.max(left.bottom,right.bottom));
+      const pixels = new Uint8Array(canvas.width*(bottom-top)*4);
+      window.__stage.probe();
+      gl.readPixels(0,canvas.height-bottom,canvas.width,bottom-top,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      let first = Infinity, last = -Infinity;
+      for (let i=3; i<pixels.length; i+=4) if (pixels[i]) {
+        const x = ((i-3)/4)%canvas.width;
+        first = Math.min(first,x); last = Math.max(last,x);
+      }
+      return Number.isFinite(first) ? Math.min(first/dpr-left.right,right.left-(last+1)/dpr) : -1;
     });
     check(gap >= 16, width + 'px: smallest name–figure gap ' + gap.toFixed(2) + 'px');
     await page.close();
@@ -118,13 +129,39 @@ async function bustChecks(browser) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
   await page.addInitScript(() => {
     const proto = WebGL2RenderingContext.prototype;
-    const locate = proto.getUniformLocation, draw = proto.drawElements;
+    const locate = proto.getUniformLocation, draw = proto.drawElements, triangle = proto.drawArrays, use = proto.useProgram;
     const probe = window.bustProbe = {};
+    function sampleWake(gl) {
+      if (!probe.sweepEnd || probe.wake || !probe.field) return;
+      const previous = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+      const {buffer,w,h} = probe.field;
+      const pixels = new Uint8Array(w*h*4);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,buffer);
+      gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      const observed = performance.now()-probe.sweepEnd;
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,previous);
+      let peak = 0;
+      for (let i=0; i<pixels.length; i+=4) peak = Math.max(peak,pixels[i]);
+      if (peak/255>=.5 || observed>=100) probe.wake = {peak:peak/255,observed};
+    }
+    addEventListener('pointermove',e => {
+      if (probe.sweeping && e.clientX===974) {
+        probe.sweepEnd = e.timeStamp;
+        // The previous eleven inputs can already have raised the field.
+        // Read the resident texture before waiting for another full mesh draw.
+        sampleWake(document.querySelector('.print-stage').getContext('webgl2'));
+      }
+    });
+    proto.useProgram = function(program) {
+      if (this.canvas.classList.contains('print-stage')) probe.active = program;
+      return use.call(this,program);
+    };
     proto.getUniformLocation = function(program, name) {
       const location = locate.call(this, program, name);
       if (this.canvas.classList.contains('print-stage') && location) {
         if (name === 'uView') probe.lit = program;
         if (name === 'uRect') probe.print = program;
+        if (name === 'uHistory') probe.trail = program;
       }
       return location;
     };
@@ -134,16 +171,44 @@ async function bustChecks(browser) {
         probe.vao = this.getParameter(this.VERTEX_ARRAY_BINDING);
         probe.depth = this.getParameter(this.DEPTH_BITS);
       }
+      if (probe.record && this.canvas.classList.contains('print-stage')) {
+        const yaw = this.getUniform(probe.active, locate.call(this,probe.active,'uTurn'));
+        probe.draws.push({lit:probe.active===probe.lit, yaw, width:this.getParameter(this.VIEWPORT)[2]});
+      }
       return draw.apply(this,args);
     };
+    proto.drawArrays = function(...args) {
+      if (probe.record && probe.active === probe.print && this.canvas.classList.contains('print-stage'))
+        probe.scissor = this.isEnabled(this.SCISSOR_TEST);
+      const result = triangle.apply(this,args);
+      if (probe.sweeping && !probe.wake && probe.active === probe.trail && this.canvas.classList.contains('print-stage')) {
+        const [, ,w,h] = this.getParameter(this.VIEWPORT);
+        probe.field = {w,h,buffer:this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)};
+        sampleWake(this);
+      }
+      return result;
+    };
   });
-  await page.goto(base, {waitUntil:'networkidle'});
+  await page.goto(base+'/?debug', {waitUntil:'networkidle'});
   await page.locator('.film[data-source="mesh"][data-stage="on"]').waitFor();
   check(await page.evaluate(() => window.bustProbe.depth >= 16), 'lit target depth-tests the front surface against the back');
   const bytes = await page.evaluate(() => [...performance.getEntriesByType('navigation'),
     ...performance.getEntriesByType('resource')].reduce((sum,e) => sum + e.transferSize, 0));
   check(bytes >= bin.length && bytes <= 4_000_000, 'cold desktop first load: ' + bytes + ' transfer bytes');
+  await printChecks(page);
   await page.locator('.opening').evaluate(el => scrollTo(0,(el.offsetHeight-innerHeight)*.61));
+  await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.proof-readout')).opacity)>.99);
+  const readoutClear = await page.evaluate(() => {
+    const { keepOutPainted } = window.__stage.probe();
+    const canvas = document.querySelector('.print-stage'), gl = canvas.getContext('webgl2');
+    const rect = document.querySelector('.proof-readout').getBoundingClientRect();
+    const x = Math.floor(rect.left), y = Math.floor(rect.top);
+    const w = Math.ceil(rect.right)-x, h = Math.ceil(rect.bottom)-y;
+    const pixels = new Uint8Array(w*h*4);
+    gl.readPixels(x,canvas.height-y-h,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+    return keepOutPainted===0 && !pixels.some((v,i) => i%4===3 && v!==0);
+  });
+  check(readoutClear,'Measure: the evidence caption clears the printed chest');
   for (const x of [20,1420]) {
     await page.mouse.move(x,400);
     await page.waitForFunction(sign => {
@@ -154,7 +219,6 @@ async function bustChecks(browser) {
       const {lit,print,vao} = window.bustProbe;
       const gl = document.querySelector('.print-stage').getContext('webgl2');
       const get = (program,name) => gl.getUniform(program, gl.getUniformLocation(program,name));
-      const rect = get(print,'uRect');
       const viewport = get(print,'uViewport'), canvas = gl.canvas.getBoundingClientRect();
       // Transform feedback runs the shipped vertex shader on the live vertex array.
       // Read back the clip positions and normals without using the JS deform twin.
@@ -165,7 +229,7 @@ async function bustChecks(browser) {
       gl.shaderSource(fs,'#version 300 es\nprecision mediump float; out vec4 c; void main(){c=vec4(1.);}');
       gl.compileShader(fs);
       gl.attachShader(program,fs);
-      gl.transformFeedbackVaryings(program,['gl_Position','normal'],gl.INTERLEAVED_ATTRIBS);
+      gl.transformFeedbackVaryings(program,['gl_Position','normal','world'],gl.INTERLEAVED_ATTRIBS);
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
@@ -174,7 +238,7 @@ async function bustChecks(browser) {
       gl.uniformMatrix4fv(gl.getUniformLocation(program,'uView'),false,get(lit,'uView'));
       gl.bindVertexArray(vao);
       const buffer = gl.createBuffer();
-      const values = new Float32Array(indices.length*7);
+      const values = new Float32Array(indices.length*10);
       gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,buffer);
       gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,values.byteLength,gl.STREAM_READ);
       gl.enable(gl.RASTERIZER_DISCARD);
@@ -190,21 +254,32 @@ async function bustChecks(browser) {
       gl.deleteShader(fs); gl.deleteProgram(program);
       const svg = document.querySelector('.pin-leaders').getBoundingClientRect();
       const labels = document.querySelectorAll('.proof-pins li');
-      let pixels = 0, opacity = 0;
+      let pixels = 0, opacity = 0, leaders = 0;
+      let markers = true;
       document.querySelectorAll('.pin-leaders g').forEach((group,i) => {
-        const dot = group.querySelector('circle'), k = i*7;
-        const x = rect[0]+(1+values[k])*rect[2]/2, y = rect[1]+(1-values[k+1])*rect[3]/2;
-        pixels = Math.max(pixels,Math.hypot(svg.x+dot.cx.baseVal.value-(canvas.x+x*canvas.width/viewport[0]),
-          svg.y+dot.cy.baseVal.value-(canvas.y+y*canvas.height/viewport[1])));
-        const facing = -values[k+6]/Math.hypot(...values.subarray(k+4,k+7));
+        const dot = group.querySelector('circle'), k = i*10, w = values[k+3];
+        const x = (1+values[k]/w)*viewport[0]/2, y = (1-values[k+1]/w)*viewport[1]/2;
+        const line = group.querySelector('path'), end = line.getPointAtLength(line.getTotalLength());
+        const gpuX = canvas.x+x*canvas.width/viewport[0], gpuY = canvas.y+y*canvas.height/viewport[1];
+        pixels = Math.max(pixels,Math.hypot(svg.x+end.x-gpuX, svg.y+end.y-gpuY));
+        pixels = Math.max(pixels,Math.hypot(svg.x+dot.cx.baseVal.value-gpuX,svg.y+dot.cy.baseVal.value-gpuY));
+        const eye = [-values[k+7], -values[k+8], get(lit,'uDistance')-values[k+9]];
+        const n = values.subarray(k+4,k+7);
+        const facing = eye.reduce((dot,v,j) => dot+v*n[j],0)/(Math.hypot(...eye)*Math.hypot(...n));
         const t = Math.min(1,Math.max(0,(facing-.08)/.32));
         opacity = Math.max(opacity,Math.abs(Number(getComputedStyle(labels[i]).opacity)-(.42+.58*t*t*(3-2*t))));
+        leaders = Math.max(leaders,Math.abs(Number(getComputedStyle(line).opacity)-.55*t*t*(3-2*t)));
+        const inner = group.querySelector('circle:last-child'), lime = 'rgb(215, 242, 100)';
+        markers &&= dot.r.baseVal.value===5.5 && Math.abs(inner.r.baseVal.value-1.6)<.0001 &&
+          getComputedStyle(dot).stroke===lime && parseFloat(getComputedStyle(dot).strokeWidth)===1.2 &&
+          getComputedStyle(inner).fill===lime;
       });
-      return {pixels,opacity};
+      return {pixels,opacity,leaders,markers};
     }, indices);
     check(result.pixels < .1 && result.opacity < .001,
       'six pins during ' + (x<720?'left':'right') + ' turn: GPU error ' + result.pixels.toFixed(3) +
       'px, label opacity error ' + result.opacity.toFixed(5));
+    check(result.markers && result.leaders<.001,'six lime ring-and-dot pairs, leader opacity error '+result.leaders.toFixed(5));
   }
   await page.evaluate(() => document.querySelector('.print-stage').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
   await page.locator('.film[data-stage="still"][data-source="still"]').waitFor();
@@ -212,7 +287,7 @@ async function bustChecks(browser) {
     img.src.endsWith('bust-fallback.webp') && getComputedStyle(img).opacity === '1'), 'lost context: printed bust in flow');
   await page.close();
 
-  for (const mode of ['reduced','phone','no WebGL2','invalid mesh','HTTP-decoded mesh']) {
+  for (const mode of ['reduced','phone','no WebGL2','invalid mesh','link failure','HTTP-decoded mesh']) {
     const page = await browser.newPage({viewport:{width:mode==='phone'?390:1440,height:900},
       reducedMotion:mode==='reduced'?'reduce':'no-preference'});
     if (mode === 'no WebGL2') await page.addInitScript(() => {
@@ -221,19 +296,102 @@ async function bustChecks(browser) {
         return type === 'webgl2' ? null : get.call(this,type,...args);
       };
     });
+    if (mode === 'link failure') await page.addInitScript(() => {
+      const proto = WebGL2RenderingContext.prototype, attach = proto.attachShader, query = proto.getProgramParameter;
+      proto.attachShader = function(program, shader) {
+        if (this.canvas.classList.contains('print-stage') && this.getShaderParameter(shader,this.SHADER_TYPE)===this.FRAGMENT_SHADER) {
+          return;
+        }
+        return attach.call(this,program,shader);
+      };
+      proto.getProgramParameter = function(program,key) {
+        const value = query.call(this,program,key);
+        if (this.canvas.classList.contains('print-stage') && key===this.LINK_STATUS && !value)
+          window.failedStageLink = true;
+        return value;
+      };
+    });
     let requested = false;
     await page.route('**/bust.bin', route => {
       requested = true;
-      return route.fulfill({body:mode==='HTTP-decoded mesh'?packed:Buffer.from('damaged')});
+      return route.fulfill({body:mode==='HTTP-decoded mesh' || mode==='link failure' ? packed : Buffer.from('damaged')});
     });
     await page.goto(base,{waitUntil:'networkidle'});
     const live = mode === 'HTTP-decoded mesh';
+    if (mode === 'link failure') await page.waitForFunction(() => window.failedStageLink &&
+      !document.querySelector('.film').hasAttribute('data-mesh-progress'));
     await page.locator('.film[data-source="'+(live?'mesh':'still')+'"]').waitFor();
-    check(requested === (live || mode==='invalid mesh') &&
+    check(requested === (live || mode==='invalid mesh' || mode==='link failure') &&
       await page.locator('#portrait-mount img').evaluate(el => el.complete && el.naturalWidth > 0),
       mode + ': ' + (live?'mesh rendered':'poster in flow'));
     await page.close();
   }
+}
+
+async function printChecks(page) {
+  await page.mouse.move(-40,-40);
+  await page.waitForTimeout(4000);
+  const inspect = () => page.evaluate(() => {
+    const record = window.bustProbe;
+    record.draws = [];
+    record.record = true;
+    const stats = window.__stage.probe();
+    record.record = false;
+    const gl = document.querySelector('.print-stage').getContext('webgl2');
+    // This page runs at DPR 1. Sample the final composited alpha independently
+    // of the layout cache or any rectangles passed to the renderer.
+    function painted(x,y,w,h) {
+      const data = new Uint8Array(w*h*4);
+      gl.readPixels(x,gl.canvas.height-y-h,w,h,gl.RGBA,gl.UNSIGNED_BYTE,data);
+      let count = 0;
+      for (let i=3; i<data.length; i+=4) if (data[i]) count++;
+      return count;
+    }
+    function inside(selector, pad) {
+      const r = document.querySelector(selector).getBoundingClientRect();
+      const x = Math.ceil(r.left-pad-.5), y = Math.ceil(r.top-pad-.5);
+      return painted(x,y,Math.ceil(r.right+pad-.5)-x,Math.ceil(r.bottom+pad-.5)-y);
+    }
+    return {stats, scissor:record.scissor, draws:record.draws,
+      chest:painted(Math.floor(gl.canvas.width/2),Math.ceil(innerHeight*.97),1,Math.floor(innerHeight*.03)),
+      copy:inside('.arrival-lede',16)+inside('.figure-caption',16),
+      names:inside('.name-left',0)+inside('.name-right',0)};
+  });
+  const rest = await inspect();
+  const {faceBox:f, headPx, cells} = rest.stats;
+  check(f.cover>0 && f.other<=1,'face print purity and distribution (%): '+JSON.stringify(f));
+  check(f.paper>=45 && f.paper<=72 && f.deep>=2 && f.sun<=3,'face paper, deep and sun are in range');
+  check(headPx>=500 && headPx<=540 && cells[0]===1440 && cells[1]===900,
+    'hero scale '+headPx+' CSS px, scene '+cells.join(' × ')+' cells');
+  check(rest.chest>0 && rest.scissor===false,'unclipped hero: '+rest.chest+' bottom-column pixels, scissor '+rest.scissor);
+  check(rest.copy===0 && rest.stats.keepOutPainted===0,'lede, actions and caption: '+rest.copy+' painted pixels inside padding');
+  for (const x of [20,1420]) {
+    await page.mouse.move(x,400);
+    await page.waitForTimeout(2500);
+    const side = await inspect();
+    check(side.names===0,'name boxes at pointer x='+x+': '+side.names+' painted pixels');
+    const [shadow,lit] = side.draws;
+    check(side.draws.length===2 && !shadow.lit && shadow.width===2048 && lit.lit && lit.yaw===shadow.yaw,
+      'shadow and scene drew the same pose at x='+x+' · '+JSON.stringify(side.draws));
+  }
+  await page.mouse.move(470,460);
+  await page.waitForTimeout(2500);
+  await page.evaluate(() => { window.bustProbe.sweeping = true; });
+  // Send timestamped physical input independently of the renderer's frame
+  // rate. A software GPU may deliver several samples in one pointer event.
+  const input = await page.context().newCDPSession(page);
+  const start = Date.now();
+  await Promise.all(Array.from({length:12},async (_,i) => {
+    const at = (i+1)*200/12;
+    await new Promise(resolve => setTimeout(resolve,at));
+    await input.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:470+(i+1)*42,y:460,timestamp:(start+at)/1000});
+  }));
+  await page.waitForFunction(() => window.bustProbe.wake);
+  await page.waitForTimeout(Math.max(0,await page.evaluate(() => window.bustProbe.sweepEnd+2500-performance.now())));
+  const wake = await page.evaluate(() => ({...window.bustProbe.wake,healed:window.__stage.probe().wakeMax}));
+  await input.detach();
+  check(wake.peak>=.5 && wake.observed<=100 && wake.healed<=.05,
+    '12-move wake: '+JSON.stringify(wake));
 }
 
 async function shelfTitles(browser) {
@@ -304,14 +462,20 @@ async function limeBudget(browser, width, height) {
   const page = await browser.newPage({viewport:{width,height}, reducedMotion:'no-preference'});
   await page.goto(base, {waitUntil:'networkidle'});
   const end = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-  let maximum = 0;
+  let maximum = 0, measureMaximum = 0;
   for (let step = 0; step < end + height; step += height) {
     const y = Math.min(step, end);
     await page.evaluate(y => scrollTo(0,y), y);
     await page.waitForTimeout(120);
-    const matches = await page.evaluate(() => {
+    const result = await page.evaluate(() => {
       const lime = 'rgb(215, 242, 100)';
       const found = [];
+      const markers = new Set();
+      const opening = document.querySelector('.opening').getBoundingClientRect();
+      const p = -opening.top/(opening.height-innerHeight);
+      const canvas = document.querySelector('.film[data-stage=on] .print-stage');
+      const bust = Number(!!canvas?.checkVisibility({opacityProperty:true,visibilityProperty:true}));
+      const measure = bust && p>=.24 && p<.70;
       for (const el of document.querySelectorAll('body *')) {
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height || r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight ||
@@ -320,17 +484,30 @@ async function limeBudget(browser, width, height) {
         const properties = ['color','backgroundColor','borderTopColor','borderRightColor','borderBottomColor','borderLeftColor','outlineColor'];
         if (el instanceof SVGElement) properties.push('stroke','fill');
         if (!properties.some(key => css[key] === lime)) continue;
+        if (measure && el.matches('.pin-leaders > g > circle')) {
+          markers.add(el.parentElement);
+          continue;
+        }
         const parent = el.closest('section[id], header');
         const name = (parent?.id ? '#' + parent.id + ' ' : '') + el.localName +
           (el.id ? '#' + el.id : '') + [...el.classList].map(c => '.' + c).join('');
         found.push(name);
       }
-      return found;
+      return {found, markers:markers.size, bust};
     });
-    maximum = Math.max(maximum, matches.length);
-    if (matches.length > 4) check(false, width + 'px lime at y=' + y + ': ' + matches.length + ' [' + matches.join(', ') + ']');
+    const count = result.found.length+result.markers+result.bust;
+    // The owner reserves the larger budget exclusively for the six paired
+    // proof markers and the bust. Other accents retain the ordinary limit.
+    if (result.markers && !result.found.length) {
+      measureMaximum = Math.max(measureMaximum,count);
+      if (result.markers>6 || count>7) check(false,'Measure accent budget at '+y+': '+count);
+    } else {
+      maximum = Math.max(maximum,count);
+      if (count>4) check(false,width+'px lime at y='+y+': '+count+' · '+JSON.stringify(result));
+    }
   }
   check(maximum <= 4, width + 'px: maximum lime elements ' + maximum + ' (budget 4)');
+  if (measureMaximum) check(measureMaximum<=7,'Measure markers plus bust: '+measureMaximum+' (budget 7)');
   await page.close();
 }
 
