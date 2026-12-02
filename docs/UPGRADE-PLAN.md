@@ -30,9 +30,10 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **P7-fix-a** | The print: Heliotrope-style four-pass renderer, ordered dither, figure out of its box | Codex; prompt supplied privately by Claude (it quotes licensed numbers) | **done** (2 Dec 2026, reviewed on `5b8ff95`; two defects, the lost lime rim and an unproven wake, carried into P7-fix-b) |
 | **P12-0** | Privacy: take the owner's real photo off the holding page, `public/` and `docs/`; replace it with a 16×21 ghost; add a guard | Codex; prompt supplied privately by Claude | **done** (2 Dec 2026, reviewed on `db9d18a`: photo out of the tree, guard works, gate green). The live site and two old Pages artifacts still served the photo at review time: the owner redeploys `holding` and deletes the artifacts. Four small defects go into P12-0-fix and the P7-fix-b addendum |
 | **P12-H** | Purge the owner's photos and email from git history (one-time rewrite and force-push, authorised by the owner on 2 Dec 2026), then a GitHub Support request and fresh clones everywhere | Codex on the owner's PC; prompt supplied privately by Claude | **next (urgent)**: after the owner's redeploy and email settings; nobody else works on the repo meanwhile |
-| **P7-fix-b** | The motion: full turn and nod, intro, click ring, cursor lamp, scan band, dial; restore the lime rim; prove the wake; dark irises; plus the addendum in P12 (missing poster in the still layout) | Codex; prompt supplied privately by Claude | after P12-H and fresh clones |
+| **P7-fix-b** | The motion: full turn and nod, intro, click ring, cursor lamp, scan band, dial; restore the lime rim; prove the wake; dark irises; plus the addendum in P12 (missing poster in the still layout) | Codex; prompt supplied privately by Claude | **done with carry-over** (2 Dec 2026, reviewed on `f2485e4`: items 1–4 and 7–11 accepted; the wake and click ring are proven only in `?isolate` mode; the owner rejected the irises (item 12)). Carry-over in P7-fix-c |
+| **P7-fix-c** | Stone eyes (remove the irises), the statue rest pose, the wake and click ring proven in normal use | Codex; prompt below | next; after P12-0-fix has pushed (both touch what `bust-fallback.webp` shows) |
 | **P12-0-fix** | Holding print reaches the viewport bottom without a box or moiré; no broken image; share image regenerated from `content.ts` | Codex; prompt below | after P12-H and fresh clones; can run beside P7-fix-b (different files) |
-| **P12a** | Two models: the Character (cartoon as a palette pixel print), the Specimen/Character switch, the cartoon assets | Codex on the owner's PC; needs `kling/character-idle.mp4` in site-materials | after P7-fix-b is marked done |
+| **P12a** | Two models: the Character (cartoon as a palette pixel print), the Specimen/Character switch, the cartoon assets | Codex on the owner's PC; needs `kling/character-idle.mp4` in site-materials | after P7-fix-c is marked done |
 | **P12b** | The instrument hero: dot-matrix name, model card, live readout with "let the model pick", cursor lens, ghost layer | Codex | after P12a is marked done |
 | **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex | after P12b is marked done |
 | P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
@@ -52,6 +53,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 - P7-fix-a: `src/stage/**` (new `src/stage/engine/`), `src/components/HeroSlot.tsx`, `src/components/Proof.tsx` (markup), new fields in `public/media/bust.json`, `scripts/bust-meta.mjs`, `scripts/verify.mjs` (one line), the stage checks in `scripts/verify-landing.mjs`, renamed symbols in `scripts/template-check.mjs`, `docs/PRD-v3.md` §11
 - P7-fix-b: `src/stage/**`, `src/components/HeroSlot.tsx`, `src/components/Proof.tsx` (markup), new strings in the `arrival` block of `src/content.ts`, the stage checks in `scripts/verify-landing.mjs`, `vendor/scrolltide/manifest.json`
 - P12-0: `public/media/portrait-still.webp` (removed), `public/media/ghost.png`, `scripts/ghost.mjs`, `public/og.jpg`, `scripts/og.mjs`, `holding/`, `scripts/build-holding.mjs`, the preload in `scripts/build.mjs`, the poster recovery in `src/stage/Stage.ts`, fixtures in `scripts/verify-rooms.mjs`, the guard in `scripts/verify-public.mjs`, images in `docs/design-review/`, the privacy rule in `AGENTS.md` and `docs/PRD-v3.md`
+- P7-fix-c: `src/stage/**`, `public/media/bust.json`, `public/media/bust-fallback.webp`, `scripts/bust-meta.mjs`, `scripts/pack-bust.mjs` (poster pose only), the `arrival` block of `src/content.ts`, the stage checks in `scripts/verify-landing.mjs`
 - P12-0-fix: `holding/`, `src/holding/**`, `scripts/verify-holding.mjs`, `public/og.jpg`, new `scripts/og.mjs`, the `og` script in `package.json`
 - P12a: `scripts/character.mjs`, `public/media/character/**`, `public/media/character.json`, `src/stage/**`, the switch in `src/components/Header.tsx`, poster markup in the room components, the `models` block of `src/content.ts`, a pre-paint script in `index.html`, stage checks
 - P12b: `src/components/DotWord.tsx`, `src/lib/dotfont.ts`, `src/components/HeroSlot.tsx`, `src/stage/**`, the `arrival`, `modelCard` and `readout` blocks of `src/content.ts`, stage checks
@@ -343,7 +345,7 @@ ACCEPTANCE
 1. **Privacy.** The owner's real photo is never shown recognisably anywhere: site, share image, docs or repo. It survives only as a 16×21 "ghost" mosaic. P12-0 removes the remaining copies and adds a guard.
 2. **One site, two models.** A header switch chooses how the owner appears: **Specimen** (the 3D scan as a four-ink Bayer print, the default) or **Character** (his Kling cartoon as a fixed-palette pixel print). Copy, structure and links never change. Measure always uses the Specimen, because the six pins ride the scan. R1 becomes "one print engine, two quantisers".
 3. **The instrument hero.** A dot-matrix name that lights up near the cursor; a model card in place of the dictionary definition; a live `p(specimen) · p(character)` readout with "let the model pick"; a round cursor lens that shows the other model; behind everything, the ghost in slow waves and pixel blocks. The palette does not change.
-4. **Dark irises** on the scan (the scan cannot capture eyes; the owner approved restoring them).
+4. ~~**Dark irises** on the scan.~~ **Withdrawn by the owner on 2 Dec 2026** after seeing them on `f2485e4`: the eyes stay blank, like a marble statue's. P7-fix-c removes them. "No substitute face in code" applies again with no exception.
 5. **The forward pass.** A once-per-visit opening of about 2.6 s, styled as one pass through a convolutional network: the ghost as input → pixels rush toward the viewer → three receding feature maps of the cartoon → flatten → the pixel cartoon → the dithered bust. It is skippable, never blocks the name, navigation or CV, and never plays on phones or with reduced motion.
 6. **D1 is decided: the cartoon.** The owner supplies a second Kling clip (a full head turn on flat blue) so the Character can follow the cursor; until then it idles. Instructions are in `docs/OWNER-MATERIALS.md` §3c.
 
@@ -354,7 +356,72 @@ ACCEPTANCE
 - **P12-0-fix** (prompt below): the share image's middle dot rendered as "?"; the holding print floats above the viewport bottom with square-cut shoulders and a moiré grid; a missing poster shows a broken image on the holding page.
 - **P7-fix-b addendum:** with reduced motion at 1440×900 and `bust-fallback.webp` missing, the landing shows the browser's broken-image icon and the alt text at the top-left of the poster box, because `recoverPoster` in `src/stage/Stage.ts` only runs when the stage mounts. Make the recovery work in the still layout, keep the accessible name, and add a check that blocks the poster in all four modes.
 
-**Order:** P12-0 → P12-H → P7-fix-b (with P12-0-fix beside it) → P12a → P12b → P12c. Claude reviews each in a browser before the next. The P7-fix-b and P12a – P12c prompts quote licensed numbers, and the P12-H prompt maps where the old photos live, so those are not in this repo; the owner pastes them from Claude's private copy. P12-0-fix quotes neither, so its prompt is below.
+**Order:** P12-0 → P12-H → P7-fix-b (with P12-0-fix beside it) → P7-fix-c → P12a → P12b → P12c. Claude reviews each in a browser before the next. The P7-fix-b and P12a – P12c prompts quote licensed numbers, and the P12-H prompt maps where the old photos live, so those are not in this repo; the owner pastes them from Claude's private copy. P12-0-fix quotes neither, so its prompt is below.
+
+**Review of P7-fix-b (`74093a8` – `f2485e4`): done with carry-over.** Fresh clone: `npm ci` and `npm run verify` pass (186 checks, 200 s). GitHub checks are green on `f2485e4`. All twelve commits carry the noreply author. The `valente` line is the only vendor change; no prompt text or template code is in the tree. Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion: no page errors, and the only images requested are `bust-fallback.webp` and the six schematic covers.
+- Accepted: (1) with the poster blocked, all five portrait imgs keep their box, opacity 0 and the alt text, in the still layout at 1440 reduced and 390; (2) the full turn reaches a clean profile at −72° with no neck tear; the corner checks hold pins within 1.5 px; (3) the shadow and scene share the key; (4) the lime rim is back as a thin line on the right contour; the face box stays within budget; (7) – (9) the scan band, the "Loading scan · NN%" readout, the 1.1 s reveal, Replay as a real button (hidden in the still layout), and the 450 ms role band; (10) the dissolve; (11) dial ticks at 0° and ±72° and a nod indicator.
+- Not proven in normal use: the wake (5) and click ring (6) are checked only under `?debug&isolate=…`, which freezes the pose. On the plain page at 1440×900 (software WebGL, 118 ms a frame), a 30-step cursor sweep across the face and a click on the paper beside the head left no visible trace in screenshots taken at 150 – 700 ms.
+- Rejected by the owner: (12) the dark irises. The owner wants the eyes blank, "like a marble statue".
+- New owner request: a statue's rest pose. The head is turned well to one side, like Michelangelo's David: the chest stays square to the viewer and the neck carries the turn.
+- Small: on load the idle sweep starts at once, so the head swings to about 46° while the print is still coming in.
+
+## P7-fix-c — Stone eyes, the statue rest pose, the wake and ring in normal use
+
+```text
+You are the builder. Read AGENTS.md first; it wins over this prompt. Work on main in the fresh clone made after P12-H (never an old clone). git pull --rebase before you start and before every push. Never force-push, never --no-verify. Start only after P12-0-fix has pushed: you regenerate public/media/bust-fallback.webp, which the holding page also prints.
+
+Files you own: src/stage/**, public/media/bust.json, public/media/bust-fallback.webp, scripts/bust-meta.mjs, scripts/pack-bust.mjs (the poster pose only), the arrival block of src/content.ts, the stage checks in scripts/verify-landing.mjs, and one forbidden-symbol rule in scripts/template-check.mjs. Touch nothing else. If something else must change, stop and ask.
+
+CONTEXT (measured by Claude on f2485e4 at 1440×900)
+- The owner saw the dark irises and withdrew them: the eyes must be blank stone, like a marble statue. This removes the one exception to "no substitute face in code". Nothing may paint pupils, irises, catch-lights or eye outlines, now or later.
+- The owner wants the rest pose of a classical statue (Michelangelo's David is the reference: head turned well to one side, chest square, the neck carrying the turn, chin level or slightly lifted, a slight head tilt). Do not copy any artwork. The pose comes only from our own deform of our own mesh.
+- In src/stage/Stage.ts, pointer left gives negative yaw, and the face turns to the viewer's left (verified: pointer at x=0 shows a clean left profile, readout −072°).
+- On the plain page (no ?isolate), the wake and click ring left no visible trace in screenshots during a 30-step cursor sweep (y=520, x 420→1020, 20 ms apart) or 150, 300, 500 and 700 ms after a click at (1100, 300). Frames were 118 ms (software WebGL). ringSerial went to 1, so the ring started. The gate proves both only under ?debug&isolate=wake|ring, which freezes the pose and disables the lamp. Nothing yet proves the effects a visitor actually sees.
+- On load, idle is true immediately (lastMove = −Infinity), so the ±0.9 sweep starts during the 1.1 s reveal. The readout went 005° → 046° "drifting" in the first 2.2 s.
+
+DO (one commit per item, in this order)
+
+1. Remove the irises completely.
+   - Delete the eyes field from public/media/bust.json and the eye-socket finder from scripts/bust-meta.mjs. Keep the scalar "eye" and every other field. bust.json must still pass the loader in src/stage/sources.ts: delete the eyes clause there, nothing else.
+   - In src/stage/engine/mesh.ts and shaders.ts, delete uDiscs, uEyeNormals, uEyeSamples, restPoint (if nothing else uses it), the iris loop in sceneFS, the iris branch in compFS and the iris exclusions on rim, spark and scan. The scene target goes back to vec4(tone, 0., 0., 1.). Do not bring back the old sheen in .g.
+   - Delete inspectEyes and its calls from scripts/verify-landing.mjs. Replace them with one check at rest and at yaw ±0.8: every texel of the lit scene target has g = 0 and b = 0.
+   - In scripts/template-check.mjs, fail if src/stage/** contains any of: uEyeSamples, uDiscs, uEyeNormals, iris, pupil, catchlight (case-insensitive). Say in the commit why: owner decision of 2 Dec 2026.
+   - Show the new checks fail: put the iris loop back on a scratch branch you never push, and paste both failures into the report.
+
+2. The statue rest pose.
+   - Add REST = { yaw: 0.62, pitch: 0.03, roll: 0.05 } in src/stage/engine/look.ts, in radians, with one comment naming the owner decision. Meaning: the face turned about 36° to the viewer's RIGHT (positive yaw, the opposite side from the pointer-left profile above); the chin lifted slightly (with pitch 0.03 the nose-tip anchor projects HIGHER on screen than at pitch 0; flip the sign in the code if your convention is the other way, not the meaning); the crown tilted slightly toward the viewer's LEFT (the crown point projects further left than at roll 0).
+   - Roll is new. Add it to the single rotations table in src/stage/deform.ts as a third entry, rotating the x/y pair about the same nod pivot as pitch, with base 0 (the chest does not roll), applied after yaw and pitch. The GLSL twist and the JS deform must both come from that table, as now; no second copy of the maths. Pass uRoll wherever uPitch goes: the shadow pass, the lit pass, the pins and the probe.
+   - Where REST applies: on Arrive only. The pose blends REST → front-on with the same (1 − exit) factor already used for turn and nod, so Measure stays front-on with its ±0.3 yaw and ±0.06 pitch pointer range, and the six pins keep their current checks. The docks (shelf, roles, aside, letter) do not change.
+   - Pointer: unchanged formulas. With the pointer active, yaw and pitch follow the pointer as now (the full ±1.25 and ±0.16), and roll eases to 0. Before the first pointer move of the visit, and whenever idle (3.4 s with no move), the targets are REST.
+   - Idle: replace the ±0.9 sweep and the ±0.05 nod with a statue's breath around REST: yaw REST.yaw ± 0.05 and pitch REST.pitch ± 0.012, sinusoidal, period 22 s, roll held at REST.roll. Same springs (ω 4.6).
+   - Intro: the head stays at REST for the whole reveal and the scan band after it. Pointer moves during the reveal are recorded but take effect only once intro reaches 1. Replay does the same.
+   - Readout: in the arrival block of src/content.ts, the idle word changes from "drifting" to "at rest". No other copy changes.
+   - Lamp: keep the key light as it is unless the face checks below fail at REST. If they fail, you may move LIGHT.azimuth by up to ±0.3 rad, and nothing else. Report the value and the before and after numbers.
+   - Still poster: regenerate public/media/bust-fallback.webp with the same pipeline in scripts/pack-bust.mjs, at REST (yaw, pitch and roll), with the default key light. Same pixel size and transparency as now. If pack-bust needs materials this machine does not have, stop item 2 at this step and report it blocked; do not hand-edit the image. After regenerating, run npm run verify again: verify-holding must still pass, including P12-0-fix's chest-to-floor check, which reads the lowest opaque row at runtime.
+
+3. Prove the wake and the click ring in normal use.
+   - First find out why they are invisible on the plain page. Reproduce my sequence above without ?isolate, pointer live and lamp live, and explain the cause in the report in plain words (for example: the trail is written but the pose change rewrites every cell anyway, or the trail decays by wall time and is gone within one 118 ms frame, or the composite drops the ring on a moving figure). Fix the cause, not the measurement.
+   - Then add a probe method, available only with ?debug, that renders the current frame twice into an offscreen target, with the same pose, light, time, cell size and keep-outs: once as is, and once with the trail cleared and the ring count set to 0. Return the per-pixel difference. The page must stay on its normal path (no isolate flag, pointer following and lamp on).
+   - New checks at 1440×900 on the plain page (/?debug, no isolate):
+     a) Wake: settle the pointer at (470,460), wait for REST to be left and the pose to settle, then send the same 12 timestamped moves to x = 974 that wakePrint uses. On the first composited frame after the last move: ≥ 25% of painted pixels within 40 px of the path differ between the two renders, and ≤ 2% beyond 160 px. Then count frames, not milliseconds, until the trail is gone: ≤ 2% differ after 3 s, and report the frame count and the median frame time.
+     b) Ring: settle, then click at (1100,300). Over the next 0.9 s, compare the two renders on every frame. In at least one frame, ≥ 20% of painted pixels inside the ring's 28 px band differ, and ≤ 2% of painted pixels outside the band differ. Lime pixels inside the band stay ≤ 2% of the band's painted pixels.
+     c) Both with reduced motion: the stage is not mounted, so there is nothing to compare; assert that no canvas exists and that the click does not throw.
+   - Keep the existing isolate checks. They test the shader alone; the new ones test what a visitor sees.
+
+4. Checks that the rest pose changes. Update them, do not loosen them:
+   - rest dial: needle = round(REST.yaw in degrees) = 36, nod indicator at round(REST.pitch / 0.16 × 8) px, ticks still −72, 0, 72; readout "Heading 036° · at rest".
+   - A new check: before any pointer move, and again after 3.4 s idle followed by enough frames to settle (count them and report the count), the rendered yaw, pitch and roll are each within 0.002 rad of REST (allowing for the breath, compare against REST plus the breath at that frame's time).
+   - The face checks run at REST: four-ink purity (other ≤ 1%), paper 45 – 72%, deep ≥ 2%, sun ≤ 3% in the face box; head 500 – 540 px chin to crown; no print inside the copy keep-outs; the names at least 16 px clear at 1024, 1280, 1440 and 1920 wide.
+   - The rim band check runs at REST and at yaw ±0.8 instead of 0 and ±0.8.
+   - Pins: at Measure (front-on) unchanged. Add one corner pair with roll at REST to prove that roll passes through deform to the pins (≤ 1.5 px).
+   - Each new or changed check must be shown to fail when its fix is undone (say how, in the report).
+
+ACCEPTANCE
+- npm run verify passes on a clean install. GitHub checks green on your last push. Any check with a time limit counts frames, or applies its millisecond limit only when the median frame is ≤ 33 ms.
+- Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion. Scroll the whole page forward and back. Screenshots outside the repo, paths listed. Include: the rest pose on load; the eyes close-up at REST and at −72° (blank stone, no dark disc); a wake frame and a ring frame from the plain page; the new bust-fallback.webp.
+- Do not deploy. Claude reviews, then the owner decides.
+- Report per AGENTS.md §5, with the cause you found in item 3.
+```
 
 ## P12-0-fix — Holding print, missing poster, share image
 
