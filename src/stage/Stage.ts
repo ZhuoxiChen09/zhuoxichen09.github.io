@@ -1,4 +1,5 @@
 import { LIGHT, lightDirection } from './engine/look';
+import { clickRings } from './engine/effects';
 import { spring, unit } from './engine/motion';
 import { arrival } from '../content';
 import { letterPlayback } from './letter';
@@ -14,6 +15,8 @@ import { nextFrame, cancelFrame } from './clock';
 export function mountStage(root: HTMLElement, resuming = false) {
   const query = new URLSearchParams(location.search);
   const isolateWake = query.has('debug') && query.get('isolate') === 'wake';
+  const fixedPose = isolateWake || (query.has('debug') && query.get('isolate')==='ring');
+  const rings = clickRings();
   const canvas = root.querySelector<HTMLCanvasElement>('.print-stage')!;
   const sections = Array.from(
     root.querySelectorAll<HTMLElement>('[data-scene]')
@@ -77,10 +80,10 @@ export function mountStage(root: HTMLElement, resuming = false) {
     const elapsed = Math.max(0, (time - last) / 1000);
     const dt = Math.min(0.05, elapsed);
     last = time;
-    const idle = !isolateWake && time - lastMove > 3400;
+    const idle = !fixedPose && time - lastMove > 3400;
     const {cx,eyeY} = layout.hero;
-    const u = isolateWake ? 0 : unit((pointer[0]-cx)/(width/2));
-    const v = isolateWake ? 0 : unit((pointer[1]-eyeY)/(pointer[1]<eyeY ? eyeY : height-eyeY));
+    const u = fixedPose ? 0 : unit((pointer[0]-cx)/(width/2));
+    const v = fixedPose ? 0 : unit((pointer[1]-eyeY)/(pointer[1]<eyeY ? eyeY : height-eyeY));
     const light = lightDirection(LIGHT.azimuth + lampX(idle ? 0 : .45*u, elapsed),
       LIGHT.elevation + lampY(idle ? 0 : -.25*v, elapsed));
     const phase = time*2*Math.PI/22000;
@@ -171,7 +174,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
     if (docked && bounds[5].top<height) {
       keep.push(...layout.contactCopy.map(r => ({...r,x:r.x+bounds[5].left,y:r.y+bounds[5].top})));
     }
-    print.render({pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, light, dissolve, cellCss:cell, seal},time);
+    print.render({pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, light, rings:rings.frame(time), dissolve, cellCss:cell, seal},time);
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
     const heading = arrival.heading(degrees, idle);
@@ -187,6 +190,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
   function stop() {
     generation++;
     request?.abort();
+    rings.reset();
     mesh = undefined;
     measureLayout = undefined; layout = undefined; lastDock = undefined;
     if (canvas.parentElement === openingPin) root.insertBefore(canvas,opening);
@@ -226,6 +230,13 @@ export function mountStage(root: HTMLElement, resuming = false) {
       if (generation === token) stop();
     }
   }
+  opening.addEventListener('pointerdown', e => {
+    if (!(e.target instanceof Element)) return;
+    const control = e.target.closest('a,button,input,select,textarea,label,summary,[contenteditable],[role=button],[role=link],[tabindex]');
+    if (isolateWake || root.dataset.stage !== 'on' || !e.isPrimary || e.button !== 0 ||
+        (e.pointerType !== 'mouse' && e.pointerType !== 'pen') || (control && opening.contains(control))) return;
+    rings.start(e.clientX,e.clientY,canvas.clientWidth,canvas.clientHeight,performance.now());
+  },opts);
   opening.addEventListener(
     'focusin',
     (e) => {
@@ -247,7 +258,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
       pointer[0] = e.clientX;
       pointer[1] = e.clientY;
       lastMove = performance.now();
-      if (e.pointerType !== 'touch') {
+      if (e.pointerType !== 'touch' && (!fixedPose || isolateWake)) {
         const samples = e.getCoalescedEvents?.();
         for (const sample of samples?.length ? samples : [e])
           print?.move(sample.clientX,sample.clientY,sample.timeStamp);
@@ -280,7 +291,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
   const debugWindow = window as Window & { __stage?: { probe(): unknown } };
   if (query.has('debug'))
     debugWindow.__stage = { probe: () => ({...(print?.probe() ?? {ready:false}),
-      silhouetteHalf:layout?.half, nameGap:layout?.gap}) };
+      ringSerial:rings.serial, silhouetteHalf:layout?.half, nameGap:layout?.gap}) };
   void configure();
   return () => {
     delete debugWindow.__stage;

@@ -407,8 +407,19 @@ async function settle(page, x, y, yaw, pitch) {
 
 // Sample after the default framebuffer draw, before Chromium discards it.
 // Measurements use the production shader and the delivered canvas at DPR 1.
-async function observePrint(page) {
-  await page.addInitScript(() => {
+async function observePrint(page, frameStep = 0) {
+  await page.addInitScript(step => {
+    // For short transients, advance the page clock once per presented frame.
+    // Software rendering can otherwise skip an entire 28px annulus between samples.
+    if (step) {
+      const raf = requestAnimationFrame.bind(window);
+      let time = performance.now(), previous = -1;
+      performance.now = () => time;
+      window.requestAnimationFrame = callback => raf(timestamp => {
+        if (timestamp!==previous) { time+=step; previous=timestamp; }
+        callback(time);
+      });
+    }
     const proto = WebGL2RenderingContext.prototype;
     const draw = proto.drawArrays;
     let pending;
@@ -427,7 +438,7 @@ async function observePrint(page) {
       gl.readPixels(0,0,gl.canvas.width,gl.canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
       return new Uint32Array(bytes.buffer);
     };
-  });
+  }, frameStep);
 }
 
 async function storeCapture(name, data) {
@@ -435,6 +446,73 @@ async function storeCapture(name, data) {
     const {writeFile} = await import('node:fs/promises');
     await writeFile(process.env.STAGE_CAPTURES+'/'+name+'.png',Buffer.from(data.split(',')[1],'base64'));
   }
+}
+
+async function ringPrint(browser) {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await observePrint(page,40);
+  await page.goto(base+'/?debug&isolate=ring');
+  await page.locator('.film[data-stage=on]').waitFor();
+  const point = {x:720,y:495};
+  await page.evaluate(async ({point,save}) => {
+    const gl = await window.nextPrint(), rest = window.printPixels(gl);
+    window.ringResult = (async () => {
+      const samples = [];
+      let png = null;
+      for (let frames=0; frames<120 && samples.length<2; frames++) {
+        await window.nextPrint();
+        const program = gl.getParameter(gl.CURRENT_PROGRAM);
+        const at = name => gl.getUniform(program,gl.getUniformLocation(program,name));
+        if (!at('uRingCount')) continue;
+        const radius = at('uRings[0]')[2], pixels = window.printPixels(gl);
+        let inside = 0, outside = 0, sparks = 0, misplaced = 0, cells = 0;
+        for (let i=0; i<pixels.length; i++) {
+          const depth = radius-Math.hypot(i%innerWidth+.5-point.x,innerHeight-Math.floor(i/innerWidth)-.5-point.y);
+          const band = depth>=0 && depth<28;
+          cells += band;
+          if (rest[i]===pixels[i]) continue;
+          if (band) inside++; else outside++;
+          if (pixels[i]===0xff64f2d7 && rest[i]!==0xff64f2d7) {
+            sparks++;
+            if (depth<0 || depth>3) misplaced++;
+          }
+        }
+        if (inside && radius>28) {
+          samples.push({radius,inside,outside,sparks,cells,misplaced});
+          if (save && !png) png=gl.canvas.toDataURL();
+        }
+      }
+      return {samples,png};
+    })();
+  },{point,save:Boolean(process.env.STAGE_CAPTURES)});
+  await page.mouse.click(point.x,point.y);
+  const {samples,png} = await page.evaluate(() => window.ringResult);
+  await storeCapture('ring',png);
+  check(samples.length===2 && samples[1].radius>samples[0].radius &&
+    samples.every(s=>s.inside>0 && !s.outside && !s.misplaced && s.sparks>0 && s.sparks<=.02*s.cells),
+    'click ring, consecutive printed annuli: '+JSON.stringify(samples));
+  const limits = await page.evaluate(async () => {
+    const hero=document.querySelector('#hero');
+    const down=(pointerType,button=0,isPrimary=true) => hero.dispatchEvent(new PointerEvent('pointerdown',
+      {bubbles:true,clientX:720,clientY:495,pointerType,button,isPrimary}));
+    down('touch'); down('mouse',2); down('pen',0,false);
+    hero.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:'Enter'}));
+    const excluded=window.__stage.probe().ringSerial;
+    for (let i=0;i<4;i++) down('pen');
+    const gl=await window.nextPrint(), program=gl.getParameter(gl.CURRENT_PROGRAM);
+    return {excluded,total:window.__stage.probe().ringSerial,
+      count:gl.getUniform(program,gl.getUniformLocation(program,'uRingCount'))};
+  });
+  check(limits.excluded===1 && limits.total===5 && limits.count===3,'primary pen and three-ring limit: '+JSON.stringify(limits));
+  const cv = page.locator('.arrival-lede a[href="/cv"]');
+  const before = await page.evaluate(() => window.__stage.probe().ringSerial);
+  await cv.hover();
+  await page.mouse.down();
+  const after = await page.evaluate(() => window.__stage.probe().ringSerial);
+  await page.mouse.up();
+  await page.waitForURL('**/cv');
+  check(after===before && before===5,'CV opens with '+(after-before)+' new rings');
+  await page.close();
 }
 
 async function wakePrint(browser) {
@@ -1009,6 +1087,7 @@ let browser;
 try {
   await waitForServer();
   browser = await chromium.launch();
+  await ringPrint(browser);
   await wakePrint(browser);
   await blockedPosters(browser);
   await bustChecks(browser);

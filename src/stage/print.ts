@@ -9,6 +9,7 @@ import { cursorTrail } from './engine/trail';
 
 interface Frame {
   view: Camera; pose: Placement; rect: Rect; keep: Rect[];
+  rings?: {uniforms:Float32Array; count:number};
   yaw: number; pitch: number; light: Float32Array; cellCss: number; dissolve: number; seal: number;
 }
 
@@ -83,6 +84,8 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     gl.uniform1f(u.uSeal,seal);
     gl.uniform1f(u.uDissolve,dissolve);
     gl.uniform1f(u.uTime,now/1000);
+    gl.uniform1i(u.uRingCount,frame.rings?.count ?? 0);
+    if (frame.rings?.count) gl.uniform3fv(u.uRings,frame.rings.uniforms);
     gl.uniform1f(u.uDpr,dpr);
     gl.uniform1f(u.uCellPx,cellPx);
     keep.forEach((r,i) => rectangles.set([r.x,r.y,r.x+r.w,r.y+r.h],4*i));

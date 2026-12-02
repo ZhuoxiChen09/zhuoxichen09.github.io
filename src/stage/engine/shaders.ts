@@ -118,7 +118,8 @@ precision highp int;
 uniform sampler2D uSource, uTrail;
 uniform bool uImage;
 uniform vec4 uRect, uKeep[4];
-uniform int uCount;
+uniform int uCount, uRingCount;
+uniform vec3 uRings[3];
 uniform vec2 uViewport;
 uniform float uCellPx, uDpr, uTime, uDissolve, uSeal, uAngle;
 out vec4 pixel;
@@ -180,6 +181,17 @@ void main() {
     if (fall < uDissolve) return;
     sampleAt += uDissolve*cellsPerPx*vec2(${f(PRINT.dissolveDrift)}*(noise(seed+1u)-.5),${f(PRINT.fallStart)}+${f(PRINT.fallRange)}*fall);
   }
+  float ring = 0.;
+  bool leading = false;
+  for (int i=0; i<uRingCount; i++) {
+    float depth = uRings[i].z-distance(point,uRings[i].xy);
+    if (depth>=0. && depth<28.) {
+      ring = max(ring,1.-smoothstep(0.,28.,depth));
+      leading = leading || depth<3.;
+    }
+  }
+  float wakeAmount = amount;
+  amount = max(amount,ring);
   if (amount>0.) {
     seed += uint(floor(uTime*${f(PRINT.grainHz)}))*0x27d4eb2du;
     vec2 jitter = vec2(noise(seed),noise(seed+1u))*2.-1.;
@@ -188,13 +200,13 @@ void main() {
     sampleAt += cellsPerPx*amount*(${f(PRINT.scatter)}*jitter-amount*path);
     // Reverse the screen in the wake core so the grain survives quantization.
     threshold = mix(ordered, mix(1.-ordered,noise(seed+4u),.35), smoothstep(${f(WAKE.grainStart)},${f(WAKE.grainFull)},amount));
-    spark = noise(seed+5u) > 1.-${f(PRINT.sparks)}*amount*amount;
+    spark = noise(seed+5u) > 1.-${f(PRINT.sparks)}*wakeAmount*wakeAmount || (leading && noise(seed+6u)<.02);
   }
   vec4 sampleInk = samplePage(sampleAt);
   if (sampleInk.a<.5) return;
   // Only the contour facing the rim source receives lime. Use the mesh
   // coverage before the copy keep-outs, so text cutouts never gain outlines.
-  bool rim = !uImage && samplePage(sampleAt + vec2(2.,1.)).a < .5;
+  bool rim = !uImage && samplePage(vec2(cell)).a >= .5 && samplePage(vec2(cell)+vec2(2.,1.)).a < .5;
   vec3 color;
   if (rim) {
     color = ${ink(INKS.sun)};
