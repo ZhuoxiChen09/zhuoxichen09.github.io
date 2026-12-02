@@ -1,4 +1,5 @@
 import { yawScale } from './anchors';
+import { compileProgram, meshSource, type loadMesh } from './sources';
 import type { Pose } from './scenes';
 
 // One point per CSS print cell. Sampling the mip chain averages the dots
@@ -9,6 +10,7 @@ uniform sampler2D uSource;
 uniform vec4 uRect;
 uniform vec2 uViewport, uPointer;
 uniform float uCell, uDpr, uYaw, uWake, uAngle, uDissolve, uFront, uSeal;
+uniform bool uMesh;
 out vec3 ink;
 out float coverage;
 const float bayer[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
@@ -21,7 +23,7 @@ void main(){
   float scale = max(uRect.z/pixels.x,uRect.w/pixels.y);
   float lod = max(0.,log2(uCell/scale));
   vec2 sampleUV = (uv-.5)*uRect.zw/(pixels*scale)+.5;
-  vec4 sampled = textureLod(uSource,sampleUV,lod);
+  vec4 sampled = uMesh ? textureLod(uSource,vec2(uv.x,1.-uv.y),0.) : textureLod(uSource,sampleUV,lod);
   vec3 rgb = sampled.rgb;
   float tone = clamp((dot(rgb,vec3(.30,.59,.11))-.262)/.586,0.,1.);
   float jitter = (bayer[(cell.x%4)+(cell.y%4)*4] / 16. - .47)*.035;
@@ -60,27 +62,13 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     premultipliedAlpha: false,
   });
   if (!gl) return;
-  const program = gl.createProgram()!;
+  const program = compileProgram(gl, vertex, fragment);
   const texture = gl.createTexture();
+  let mesh: ReturnType<typeof meshSource> | undefined;
   function dispose() {
+    mesh?.dispose();
     gl!.deleteProgram(program);
     gl!.deleteTexture(texture);
-  }
-  for (const [type, code] of [
-    [gl.VERTEX_SHADER, vertex],
-    [gl.FRAGMENT_SHADER, fragment],
-  ] as const) {
-    const shader = gl.createShader(type)!;
-    gl.shaderSource(shader, code);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-    gl.deleteShader(shader);
-  }
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    const message = gl.getProgramInfoLog(program);
-    dispose();
-    throw new Error(message ?? 'Print shader link failed');
   }
   gl.useProgram(program);
   gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -109,14 +97,19 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
       'Dissolve',
       'Front',
       'Seal',
+      'Mesh',
     ].map((k) => [k, loc('u' + k)])
   );
   return {
     dispose,
+    useMesh(data: Awaited<ReturnType<typeof loadMesh>>) {
+      mesh = meshSource(gl, data);
+    },
     setSource(next?: HTMLVideoElement | HTMLCanvasElement) {
       const input = next ?? source;
       const time = next instanceof HTMLVideoElement ? next.currentTime : -1;
       if (current === input && lastTime === time) return;
+      gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texImage2D(
         gl.TEXTURE_2D,
         0,
@@ -136,24 +129,34 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
       wake: number,
       dissolve = 0,
       cell = 3.6,
-      seal = 0
+      seal = 0,
+      view?: Float32Array
     ) {
       const dpr = Math.min(devicePixelRatio, innerWidth < 900 ? 2 : 1.5);
-      const w = Math.round(innerWidth * dpr),
-        h = Math.round(innerHeight * dpr);
+      // CSS fixed inset excludes a classic scrollbar. Docks and leaders are
+      // measured in that CSS space. Offline poster canvases are detached.
+      const width = canvas.clientWidth || innerWidth, height = canvas.clientHeight || innerHeight;
+      const w = Math.round(width * dpr), h = Math.round(height * dpr);
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
-        gl.viewport(0, 0, w, h);
       }
+      const live = view && current === source && p.w > 0 && p.h > 0 ? mesh : undefined;
+      const input = live && view ? live.render(Math.ceil(p.w/cell), Math.ceil(p.h/cell), yaw, view) : texture;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindVertexArray(null);
+      gl.useProgram(program);
+      gl.bindTexture(gl.TEXTURE_2D, input);
+      gl.viewport(0, 0, w, h);
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (!p.w || !p.h) return;
       gl.uniform4f(u.Rect, p.x, p.y, p.w, p.h);
-      gl.uniform2f(u.Viewport, innerWidth, innerHeight);
+      gl.uniform2f(u.Viewport, width, height);
       gl.uniform2f(u.Pointer, pointer[0], pointer[1]);
       gl.uniform1f(u.Dpr, dpr);
       gl.uniform1f(u.Cell, cell);
-      gl.uniform1f(u.Yaw, yaw);
+      gl.uniform1f(u.Yaw, live ? 0 : yaw);
+      gl.uniform1i(u.Mesh, live ? 1 : 0);
       gl.uniform1f(u.Angle, p.angle);
       gl.uniform1f(u.Wake, wake);
       gl.uniform1f(u.Dissolve, dissolve);
