@@ -48,7 +48,7 @@ The visual reference is `docs/design-review/v3/index.html`. Serve `docs/design-r
 **Licensed sources and media**
 - Scrolltide prompts and template source are **paid and licensed**. Never commit `vendor/scrolltide/**`, never paste template source or prompt text into the repo, and never add Scrolltide marketing MP4s. Implement from the mechanisms described in `docs/PRD-v3.md`.
 - Read Scrolltide prompts through the Scrolltide MCP, or from `vendor/scrolltide/` after `npm run scrolltide:sync` (phase S). Read the whole prompt to learn the mechanism and its numbers. Then write our own code. Never paste a prompt's code or text into a tracked file: this repo is public, and the licence forbids redistributing a template "in part".
-- `materials/**` is the owner's gitignored drop-off. Built media goes to `public/media/` through `scripts/` (ffmpeg / pack-bust), within the PRD-v3 §4 budgets: all motion media ≤ 25 MB, any single file ≤ 6 MB.
+- `materials/**` is the owner's gitignored drop-off. Its source is the private repo `ZhuoxiChen09/site-materials`: fill it with `npm run materials:sync`. Never commit raw media here. `scripts/verify-public.mjs` (in `npm run verify` and `pages.yml`) fails if a raw file would be deployed. Built media goes to `public/media/` through `scripts/` (ffmpeg / pack-bust), within the PRD-v3 §4 budgets: all motion media ≤ 25 MB, any single file ≤ 6 MB.
 - Do not generate images or video, and do not call Kling or any paid API, unless the owner says so in your session. Media is the owner's to produce (see `docs/OWNER-MATERIALS.md`).
 - The strings `hero.mp4`, `r2.dev` and `covers.zip` must not appear in `src/`.
 
