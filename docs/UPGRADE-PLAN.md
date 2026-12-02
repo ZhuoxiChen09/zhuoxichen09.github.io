@@ -27,8 +27,12 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **P11b** | Letter: dot-matrix wordmark that lights under the cursor | Codex | after S |
 | **P11c** | 404: dots that the pointer pushes aside | Codex | after P11b |
 | **P7** | Final bust → live dithered bust | `head-final-grey.glb` (private repo); Blender; runs where `npm run materials:sync` works | **failed review** (2 Dec 2026): the mesh and pack are kept; the renderer and layout are redone in P7-fix-a and P7-fix-b |
-| **P7-fix-a** | The print: Heliotrope-style four-pass renderer, ordered dither, figure out of its box | Codex; prompt supplied privately by Claude (it quotes licensed numbers) | **next** |
-| **P7-fix-b** | The motion: full turn and nod, intro, click ring, cursor lamp, scan band, dial | Codex; prompt supplied privately by Claude | after P7-fix-a is marked done |
+| **P7-fix-a** | The print: Heliotrope-style four-pass renderer, ordered dither, figure out of its box | Codex; prompt supplied privately by Claude (it quotes licensed numbers) | **done** (2 Dec 2026, reviewed on `5b8ff95`; two defects, the lost lime rim and an unproven wake, carried into P7-fix-b) |
+| **P12-0** | Privacy: take the owner's real photo off the holding page, the share image, `public/` and `docs/`; replace it with a 16×21 ghost; add a guard | Codex; prompt supplied privately by Claude | **next (urgent)**; then the owner re-runs the holding deploy |
+| **P7-fix-b** | The motion: full turn and nod, intro, click ring, cursor lamp, scan band, dial; restore the lime rim; prove the wake; dark irises | Codex; prompt supplied privately by Claude | after P12-0 is pushed |
+| **P12a** | Two models: the Character (cartoon as a palette pixel print), the Specimen/Character switch, the cartoon assets | Codex on the owner's PC; needs `kling/character-idle.mp4` in site-materials | after P7-fix-b is marked done |
+| **P12b** | The instrument hero: dot-matrix name, model card, live readout with "let the model pick", cursor lens, ghost layer | Codex | after P12a is marked done |
+| **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex | after P12b is marked done |
 | P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
 | P9 | Identity clips: paint-back and Letter handoff | D1-approved still + Kling A and E; runs on the owner's PC | waiting for D1 and clips |
 | L | Launch: final QA, then deploy the full site | everything you want shipped + the owner's "launch" | last |
@@ -45,6 +49,10 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 - P11b / P11c: `src/lib/dotword.ts`, `src/components/Contact.tsx`, `src/components/NotFound.tsx`, letter and 404 CSS
 - P7-fix-a: `src/stage/**` (new `src/stage/engine/`), `src/components/HeroSlot.tsx`, `src/components/Proof.tsx` (markup), new fields in `public/media/bust.json`, `scripts/bust-meta.mjs`, `scripts/verify.mjs` (one line), the stage checks in `scripts/verify-landing.mjs`, renamed symbols in `scripts/template-check.mjs`, `docs/PRD-v3.md` §11
 - P7-fix-b: `src/stage/**`, `src/components/HeroSlot.tsx`, `src/components/Proof.tsx` (markup), new strings in the `arrival` block of `src/content.ts`, the stage checks in `scripts/verify-landing.mjs`, `vendor/scrolltide/manifest.json`
+- P12-0: `public/media/portrait-still.webp` (removed), `public/media/ghost.png`, `scripts/ghost.mjs`, `public/og.jpg`, `scripts/og.mjs`, `holding/`, `scripts/build-holding.mjs`, the preload in `scripts/build.mjs`, the poster recovery in `src/stage/Stage.ts`, fixtures in `scripts/verify-rooms.mjs`, the guard in `scripts/verify-public.mjs`, images in `docs/design-review/`, the privacy rule in `AGENTS.md` and `docs/PRD-v3.md`
+- P12a: `scripts/character.mjs`, `public/media/character/**`, `public/media/character.json`, `src/stage/**`, the switch in `src/components/Header.tsx`, poster markup in the room components, the `models` block of `src/content.ts`, a pre-paint script in `index.html`, stage checks
+- P12b: `src/components/DotWord.tsx`, `src/lib/dotfont.ts`, `src/components/HeroSlot.tsx`, `src/stage/**`, the `arrival`, `modelCard` and `readout` blocks of `src/content.ts`, stage checks
+- P12c: `src/stage/engine/forward.ts`, its hook-up in `src/stage/`, the Skip button and captions in `src/components/HeroSlot.tsx`, the `intro` block of `src/content.ts`, stage checks
 - P7: `scripts/scan/`, `scripts/pack-bust.mjs`, `public/media/bust.*`, `src/stage/sources.ts`, `src/stage/deform.ts`, `src/stage/anchors.ts`, `src/stage/Stage.ts`, `src/stage/print.ts`, and the bust checks it adds to `scripts/verify-landing.mjs`
 
 ## How Claude reviews a push
@@ -321,6 +329,24 @@ ACCEPTANCE
 **Two phases.** P7-fix-a rebuilds the renderer (shadow, lit-per-cell scene, wake and print passes in raw WebGL2), the hero layout and the pins, with new checks for print purity, face tone, size, no box, clear keep-outs, name clearance and the wake. P7-fix-b adds the full head motion, the intro, the click ring, the lamp, the scan band, the refined dissolve, the Experience re-screen and the dial, with their own checks. Claude reviews P7-fix-a in a browser before P7-fix-b starts.
 
 **Why the prompts are not here.** Both prompts quote numbers from the licensed Heliotrope and Valente prompts. This repo is public and the licence forbids redistributing a template in part, so the owner pastes them into Codex from Claude's private copy. Codex reads both Scrolltide prompts through the MCP itself and writes its own code.
+
+## P12 — One person, two models (owner decisions, 2 Dec 2026)
+
+**Review of P7-fix-a (`5b8ff95`): done.** The bust is now a true four-ink ordered dither (0% in-between colours in the face; 65.6% paper, 2.4% deep ink), unboxed, 518 px chin to crown at 1440×900, with no print on the text and the names 31 px clear of the head. Two defects go into P7-fix-b: the lime rim light was switched off to pass a check, and the wake registers in the probe but was not visibly proven. The scan's blank eyes read cold.
+
+**The owner's brief.** Less serious and less classical; "a sense of me" without showing what he looks like; a striking opening that shows machine learning; the 3D scan, the cartoon and the photo layered together.
+
+**Decisions.**
+1. **Privacy.** The owner's real photo is never shown recognisably anywhere: site, share image, docs or repo. It survives only as a 16×21 "ghost" mosaic. P12-0 removes the remaining copies and adds a guard.
+2. **One site, two models.** A header switch chooses how the owner appears: **Specimen** (the 3D scan as a four-ink Bayer print, the default) or **Character** (his Kling cartoon as a fixed-palette pixel print). Copy, structure and links never change. Measure always uses the Specimen, because the six pins ride the scan. R1 becomes "one print engine, two quantisers".
+3. **The instrument hero.** A dot-matrix name that lights up near the cursor; a model card in place of the dictionary definition; a live `p(specimen) · p(character)` readout with "let the model pick"; a round cursor lens that shows the other model; behind everything, the ghost in slow waves and pixel blocks. The palette does not change.
+4. **Dark irises** on the scan (the scan cannot capture eyes; the owner approved restoring them).
+5. **The forward pass.** A once-per-visit opening of about 2.6 s, styled as one pass through a convolutional network: the ghost as input → pixels rush toward the viewer → three receding feature maps of the cartoon → flatten → the pixel cartoon → the dithered bust. It is skippable, never blocks the name, navigation or CV, and never plays on phones or with reduced motion.
+6. **D1 is decided: the cartoon.** The owner supplies a second Kling clip (a full head turn on flat blue) so the Character can follow the cursor; until then it idles. Instructions are in `docs/OWNER-MATERIALS.md` §3c.
+
+**Scrolltide references (mechanisms only, read by the builder through the MCP):** Heliotrope (the print), Valente (lamp, click ripple, scan band, the particles of the opening), either. (the cartoon's head follow and the pick), Ember & Tide (the switch icon), Umbra (the dot-matrix lighting), Lantern and Dither Lens (the lens), Dither Ripple (the ghost's waves).
+
+**Order:** P12-0 → P7-fix-b → P12a → P12b → P12c. Claude reviews each in a browser before the next. The prompts quote licensed numbers, so they are not in this repo; the owner pastes them from Claude's private copy.
 
 ## P7 — Final bust → live dithered bust (failed review; see P7-fix)
 
