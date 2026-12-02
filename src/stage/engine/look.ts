@@ -9,7 +9,6 @@ export const LIGHT = {
   skyWeight: .17, fillWeight: .1, occludedKey: .5,
   cavityStart: .12, cavityEnd: .55, creaseWeight: .52,
   specPower: 30, specWeight: .16, fresnelPower: 2.6, rimMask: [-.35, .45],
-  sheenEdge: 1.5, sheenSpec: .55, sheenStart: .6,
 } as const;
 
 export function lightDirection(azimuth: number, elevation: number) {
@@ -19,7 +18,7 @@ export function lightDirection(azimuth: number, elevation: number) {
 
 export const PRINT = {
   cellCss: 1, maxCellCss: 4, maxDpr: 2,
-  exposure: 1.1, gamma: 1, rimAmt: .22, sheen: .055, deep: .2,
+  exposure: 1.1, gamma: 1, rimAmt: .22, deep: .2,
   scatter: 8, smear: 12, lift: 16, sparks: .07, grainHz: 30,
   padding: 16, feather: 48, dissolveDrift: 180, fallStart: 60, fallRange: 420,
 } as const;

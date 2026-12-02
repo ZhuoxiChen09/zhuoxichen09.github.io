@@ -80,8 +80,7 @@ void main() {
   float edge = grazing*smoothstep(${f(LIGHT.rimMask[0])},${f(LIGHT.rimMask[1])},dot(n,normalize(${v(LIGHT.rim)})));
   tone += ${f(LIGHT.specWeight)}*glint + ${f(PRINT.rimAmt)}*edge;
   tone = pow(clamp(tone*${f(PRINT.exposure)},0.,1.), ${f(PRINT.gamma)});
-  float sheen = clamp(${f(LIGHT.sheenEdge)}*edge + ${f(LIGHT.sheenSpec)}*glint*smoothstep(${f(LIGHT.sheenStart)},1.,tone),0.,1.);
-  pixel = vec4(tone, sheen * ${f(PRINT.sheen)}, 0., 1.);
+  pixel = vec4(tone, 0., 0., 1.);
 }`;
 
 export const screenVS = `#version 300 es
@@ -192,9 +191,14 @@ void main() {
   }
   vec4 sampleInk = samplePage(sampleAt);
   if (sampleInk.a<.5) return;
+  // Only the contour facing the rim source receives lime. Use the mesh
+  // coverage before the copy keep-outs, so text cutouts never gain outlines.
+  bool rim = !uImage && samplePage(sampleAt + vec2(2.,1.)).a < .5;
   vec3 color;
-  if (sampleInk.r>threshold) {
-    color = spark || sampleInk.g>rank4(cell+ivec2(2,1)) ? ${ink(INKS.sun)} : ${ink(INKS.paper)};
+  if (rim) {
+    color = ${ink(INKS.sun)};
+  } else if (sampleInk.r>threshold) {
+    color = spark ? ${ink(INKS.sun)} : ${ink(INKS.paper)};
   } else {
     color = sampleInk.r<${f(PRINT.deep)}*rank4(cell+ivec2(1,3)) ? ${ink(INKS.deep)} : ${ink(INKS.ink)};
   }

@@ -452,6 +452,35 @@ async function printChecks(page,indices) {
     'hero scale '+headPx+' CSS px, scene '+cells.join(' × ')+' cells');
   check(rest.chest>0 && rest.scissor===false,'unclipped hero: '+rest.chest+' bottom-column pixels, scissor '+rest.scissor);
   check(rest.copy===0 && rest.stats.keepOutPainted===0,'lede, actions and caption: '+rest.copy+' painted pixels inside padding');
+  for (const target of [0,-.8,.8]) {
+    const x = Math.round(720*(1+Math.sign(target)*(Math.abs(target)/1.25)**(1/1.3)));
+    const yaw = 1.25*Math.sign(x-720)*(Math.abs(x-720)/720)**1.3;
+    const frames = await settle(page,x,eye,yaw,0);
+    const band = await page.evaluate(() => {
+      const {faceBox} = window.__stage.probe();
+      const gl = document.querySelector('.print-stage').getContext('webgl2');
+      const {width:w,height:h} = gl.canvas, pixels = new Uint8Array(w*h*4);
+      gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      let painted = 0, lime = 0;
+      // Rightmost six cells on each occupied row, from hair to shoulder.
+      for (let row=0; row<h; row++) {
+        let x = w-1;
+        while (x>=0 && !pixels[(row*w+x)*4+3]) x--;
+        for (let i=x; i>=Math.max(0,x-5); i--) {
+          const k = (row*w+i)*4;
+          if (!pixels[k+3]) continue;
+          painted++;
+          if (pixels[k]===215 && pixels[k+1]===242 && pixels[k+2]===100) lime++;
+        }
+      }
+      return {pct:100*lime/painted,face:faceBox.sun,other:faceBox.other};
+    });
+    check(frames>0 && band.pct>=5 && band.face<=3 && band.other<=1,'rim band at '+target+': '+JSON.stringify(band));
+    if (process.env.STAGE_CAPTURES && target===0) {
+      await page.screenshot({path:process.env.STAGE_CAPTURES+'/rest.png'});
+      await page.screenshot({path:process.env.STAGE_CAPTURES+'/rim.png',clip:{x:705,y:100,width:310,height:700}});
+    }
+  }
   const lampTones = [];
   for (const [x,y] of [[0,0],[1440,900],[0,900],[1440,0]]) {
     const yaw = x ? 1.25 : -1.25, pitch = y ? .16 : -.16;
