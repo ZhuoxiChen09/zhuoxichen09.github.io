@@ -1,7 +1,8 @@
 import { arrival } from '../content';
 import { letterPlayback } from './letter';
 import { makePrint } from './print';
-import { still } from './sources';
+import { loadMesh, still } from './sources';
+import { viewProjection, type BustInfo } from './deform';
 import { measurePins } from './anchors';
 import { dockPose, progress, beat, mix, type Pose } from './scenes';
 import { nextFrame, cancelFrame } from './clock';
@@ -27,6 +28,8 @@ export function mountStage(root: HTMLElement, resuming = false) {
   let print: ReturnType<typeof makePrint>,
     generation = 0,
     frame = 0;
+  let mesh: BustInfo | undefined;
+  let request: AbortController | undefined;
   let last = 0,
     yaw = 0,
     velocity = 0,
@@ -38,7 +41,8 @@ export function mountStage(root: HTMLElement, resuming = false) {
   const asideMark = aside.querySelector<HTMLElement>('[data-dock=aside]')!;
   let previousRole = -1,
     roleChange = -1000,
-    roleYaw = 0;
+    roleYaw = 0,
+    roleVelocity = 0;
   let lastDock: Pose | undefined;
   const letter = root.querySelector<HTMLElement>('#contact')!;
   const ending = letterPlayback(letter);
@@ -97,7 +101,8 @@ export function mountStage(root: HTMLElement, resuming = false) {
     root.dataset.docked = String(docked);
     opening.style.setProperty('--sheet-shade', String(0.35 * seam));
     const exit = beat(p, 0.08, 0.28);
-    const turn = yaw * (1 - exit);
+    // Arrive settles front-on. A small pointer-driven turn remains on Measure.
+    const turn = yaw * (.5 * (1 - exit) + (idle ? 0 : .24) * beat(p, .28, .5)) * (1 - seam);
     root.style.setProperty('--intro-opacity', String(1 - exit));
     root.style.setProperty('--intro-hit', exit < 0.9 ? 'auto' : 'none');
     root.style.setProperty('--name-travel', exit * innerWidth * 0.15 + 'px');
@@ -105,7 +110,6 @@ export function mountStage(root: HTMLElement, resuming = false) {
       '--readout-opacity',
       String(beat(p, 0.43, 0.6) * (1 - beat(p, 0.65, 0.7)))
     );
-    syncPins(p, pose, turn);
     const inLedger =
       bounds[3].top < innerHeight * 0.65 && bounds[4].top > innerHeight * 0.45;
     const index = Number(ledger.dataset.roleIndex);
@@ -113,11 +117,11 @@ export function mountStage(root: HTMLElement, resuming = false) {
       previousRole = index;
       roleChange = time;
     }
-    roleYaw = mix(
-      roleYaw,
-      inLedger ? (index % 2 ? 1 : -1) / 7 : 0,
-      1 - Math.exp(-dt * 4.6)
-    );
+    const roleTarget = inLedger ? (index - 3) * Math.PI / 36 : 0;
+    const roleDelta = roleYaw - roleTarget;
+    const roleSpring = roleVelocity + 4.6 * roleDelta;
+    roleYaw = roleTarget + (roleDelta + roleSpring * dt) * decay;
+    roleVelocity = (roleVelocity - 4.6 * roleSpring * dt) * decay;
     const asideRect = aside.getBoundingClientRect();
     const mark = asideMark.getBoundingClientRect();
     // The short Aside can share a viewport with Letter. Hold the print on its
@@ -151,8 +155,13 @@ export function mountStage(root: HTMLElement, resuming = false) {
       beat(innerHeight * 0.8 - bounds[4].top, 0, innerHeight * 0.6) *
       (1 - asideWeight) *
       (1 - beat(innerHeight * 0.8 - bounds[5].top, 0, innerHeight * 0.6));
-    print.draw(pose, turn + roleYaw, pointer, wake, dissolve, cell, seal);
-    const degrees = Math.round(yaw * 35);
+    const angle = mesh ? Math.max(mesh.yaw[0], Math.min(mesh.yaw[1], turn + roleYaw)) : turn;
+    // Cache indistinguishable sub-pixel turns at rest. Pins use this exact pose.
+    const renderedYaw = Math.round(angle * 1000) / 1000;
+    const view = mesh && pose.w > 0 && pose.h > 0 ? viewProjection(mesh, pose) : undefined;
+    syncPins(p, pose, renderedYaw);
+    print.draw(pose, renderedYaw, pointer, wake, dissolve, cell, seal, view);
+    const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
     const heading = arrival.heading(degrees, idle);
     if (readout.textContent !== heading) readout.textContent = heading;
@@ -163,11 +172,15 @@ export function mountStage(root: HTMLElement, resuming = false) {
   }
   function stop() {
     generation++;
+    request?.abort();
+    mesh = undefined;
     ending.source(false);
     cancelFrame(frame);
     frame = 0;
     delete root.dataset.resuming;
     root.dataset.stage = 'still';
+    root.dataset.source = 'still';
+    delete root.dataset.meshProgress;
     root
       .querySelectorAll<HTMLElement>('.proof-pins li')
       .forEach((li) => li.style.removeProperty('pointer-events'));
@@ -184,11 +197,19 @@ export function mountStage(root: HTMLElement, resuming = false) {
       if (generation !== token) return;
       print = makePrint(canvas, source);
       if (!print) { stop(); return; }
+      request = new AbortController();
+      const data = await loadMesh(request.signal, (bytes, total) => {
+        if (token === generation) root.dataset.meshProgress = String(Math.min(1, bytes / total));
+      });
+      if (generation !== token) return;
+      print.useMesh(data);
+      mesh = data.info;
+      root.dataset.source = 'mesh';
       root.dataset.stage = 'on';
       delete root.dataset.resuming;
       draw(performance.now());
     } catch {
-      stop();
+      if (generation === token) stop();
     }
   }
   opening.addEventListener(
