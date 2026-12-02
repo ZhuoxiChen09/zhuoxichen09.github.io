@@ -70,9 +70,11 @@ export function mountStage(root: HTMLElement, resuming = false) {
       return;
     }
     if (!print.poll()) { schedule(); return; }
-    root.dataset.source = 'mesh';
-    root.dataset.stage = 'on';
-    delete root.dataset.resuming;
+    if (root.dataset.source !== 'mesh') {
+      root.dataset.source = 'mesh';
+      root.dataset.stage = 'on';
+      delete root.dataset.resuming;
+    }
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!layout || width !== layoutWidth || height !== layoutHeight) {
       layout = measureLayout(width,height);
@@ -160,8 +162,8 @@ export function mountStage(root: HTMLElement, resuming = false) {
       beat(innerHeight * 0.8 - bounds[4].top, 0, innerHeight * 0.6) *
       (1 - asideWeight) *
       (1 - beat(innerHeight * 0.8 - bounds[5].top, 0, innerHeight * 0.6));
-    const angle = mesh ? Math.max(mesh.yaw[0], Math.min(mesh.yaw[1], turn + roleYaw)) : turn;
-    // Cache indistinguishable sub-pixel turns at rest. Pins use this exact pose.
+    const angle = Math.max(mesh.yaw[0], Math.min(mesh.yaw[1], turn + roleYaw));
+    // Keep the existing milliradian turn steps for the dial, mesh and pins.
     const renderedYaw = Math.round(angle * 1000) / 1000;
     const view = camera(width,height,pose);
     syncPins(p, renderedYaw, mesh, view);
@@ -250,7 +252,11 @@ export function mountStage(root: HTMLElement, resuming = false) {
       pointer[0] = e.clientX;
       pointer[1] = e.clientY;
       lastMove = performance.now();
-      if (e.pointerType !== 'touch') print?.move(e.clientX,e.clientY,lastMove);
+      if (e.pointerType !== 'touch') {
+        const samples = e.getCoalescedEvents?.();
+        for (const sample of samples?.length ? samples : [e])
+          print?.move(sample.clientX,sample.clientY,sample.timeStamp);
+      }
     },
     opts
   );
@@ -278,7 +284,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
   resize.observe(root);
   const debugWindow = window as Window & { __stage?: { probe(): unknown } };
   if (new URLSearchParams(location.search).has('debug'))
-    debugWindow.__stage = { probe: () => ({...print?.probe(),ready:!!layout && !!print,
+    debugWindow.__stage = { probe: () => ({...(print?.probe() ?? {ready:false}),
       silhouetteHalf:layout?.half, nameGap:layout?.gap}) };
   void configure();
   return () => {
