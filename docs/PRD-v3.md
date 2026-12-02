@@ -381,6 +381,7 @@ Lighthouse 12.8.2 measured the locally previewed production pages with a fresh C
 - **D-c.** The finished hair and back support a turn of 1.25 radians to either side. Reserve that clearance now. P7-fix-b will use the wider turn.
 - **D-d.** Size the opening and Letter figures against the viewport. Let the chest extend beyond its bottom edge.
 - **D-e.** Reserve clear space for the lede, actions and caption, with a dithered transition into the print. Place the name halves beyond the head throughout its allowed turn.
+- During Measure, each proof ring and its centre dot count as one lime marker. The six markers and the bust may appear together. The four-element accent limit applies elsewhere.
 
 ## 12. Open items
 

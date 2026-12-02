@@ -13,7 +13,7 @@ vec4 shadowClip(vec3 world) {
   vec3 p = world - ${v(LIGHT.center)};
   vec3 horizontal = normalize(vec3(keyLight.z, 0., -keyLight.x));
   vec2 xy = vec2(dot(p, horizontal), dot(p, cross(keyLight, horizontal)));
-  return vec4(xy / ${f(LIGHT.extent)}, -dot(p, keyLight) / 2.5, 1.);
+  return vec4(xy / ${f(LIGHT.extent)}, -dot(p, keyLight) / ${f(LIGHT.shadowHalfDepth)}, 1.);
 }`;
 
 export const shadowVS = `#version 300 es
@@ -80,7 +80,7 @@ void main() {
   float edge = grazing*smoothstep(${f(LIGHT.rimMask[0])},${f(LIGHT.rimMask[1])},dot(n,normalize(${v(LIGHT.rim)})));
   tone += ${f(LIGHT.specWeight)}*glint + ${f(PRINT.rimAmt)}*edge;
   tone = pow(clamp(tone*${f(PRINT.exposure)},0.,1.), ${f(PRINT.gamma)});
-  float sheen = clamp(1.5*edge + .55*glint*smoothstep(.6,1.,tone),0.,1.);
+  float sheen = clamp(${f(LIGHT.sheenEdge)}*edge + ${f(LIGHT.sheenSpec)}*glint*smoothstep(${f(LIGHT.sheenStart)},1.,tone),0.,1.);
   pixel = vec4(tone, sheen * ${f(PRINT.sheen)}, 0., 1.);
 }`;
 
@@ -107,7 +107,7 @@ void main() {
   vec2 delta = point - (uStroke.xy + along*segment);
   float deposit = uStrength * exp(-dot(delta,delta)/${f(WAKE.radius ** 2)});
   float remaining = max(0.,old.r*uDecay-${f(WAKE.floorDecay)});
-  vec2 direction = mix(old.gb, .5+.5*segment*inversesqrt(square), deposit);
+  vec2 direction = mix(old.r>0. ? old.gb : vec2(.5), .5+.5*segment*inversesqrt(square), deposit);
   pixel = vec4(remaining+(1.-remaining)*deposit,direction,1.);
 }`;
 
@@ -171,7 +171,7 @@ void main() {
   vec2 sampleAt = vec2(cell);
   vec2 uv = (sampleAt+.5)*uCellPx/(uViewport*uDpr);
   vec3 trail = uImage ? vec3(0.) : texture(uTrail,uv).rgb;
-  float amount = smoothstep(.025,.9,trail.r);
+  float amount = smoothstep(${f(WAKE.onset)},${f(WAKE.full)},trail.r);
   float threshold = ordered;
   bool spark = false;
   uint seed = uint(cell.x)*0x9e3779b9u + uint(cell.y)*0x85ebca6bu;
@@ -179,7 +179,7 @@ void main() {
   if (uDissolve>0.) {
     float fall = noise(seed);
     if (fall < uDissolve) return;
-    sampleAt += uDissolve*cellsPerPx*vec2(180.*(noise(seed+1u)-.5),60.+420.*fall);
+    sampleAt += uDissolve*cellsPerPx*vec2(${f(PRINT.dissolveDrift)}*(noise(seed+1u)-.5),${f(PRINT.fallStart)}+${f(PRINT.fallRange)}*fall);
   }
   if (amount>0.) {
     seed += uint(floor(uTime*${f(PRINT.grainHz)}))*0x27d4eb2du;
@@ -187,7 +187,7 @@ void main() {
     vec2 path = (trail.gb*2.-1.) * (${f(PRINT.smear)}*noise(seed+2u));
     path.y += ${f(PRINT.lift)}*noise(seed+3u);
     sampleAt += cellsPerPx*amount*(${f(PRINT.scatter)}*jitter-amount*path);
-    threshold = mix(ordered, noise(seed+4u), smoothstep(.04,.45,amount));
+    threshold = mix(ordered, noise(seed+4u), smoothstep(${f(WAKE.grainStart)},${f(WAKE.grainFull)},amount));
     spark = noise(seed+5u) > 1.-${f(PRINT.sparks)}*amount*amount;
   }
   vec4 sampleInk = samplePage(sampleAt);
