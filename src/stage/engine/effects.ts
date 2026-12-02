@@ -20,3 +20,18 @@ export function clickRings() {
     get serial() { return serial; },
   };
 }
+
+export function scanBand() {
+  let start = -Infinity, duration = 1200, serial = 0, reason = '';
+  return {
+    start(now: number, length: number, trigger: 'intro'|'idle'|'role') {
+      start = now; duration = length; reason = trigger; serial++;
+    },
+    frame(now: number, top: number, bottom: number) {
+      const progress = (now-start)/duration;
+      return {active:progress>=0 && progress<1, row:top+(bottom-top)*Math.min(1,Math.max(0,progress)),
+        duration, serial, reason};
+    },
+    reset() { start = -Infinity; },
+  };
+}

@@ -9,6 +9,7 @@ import { cursorTrail } from './engine/trail';
 
 interface Frame {
   view: Camera; pose: Placement; rect: Rect; keep: Rect[];
+  band?: {active:boolean; row:number; serial:number; reason:string; duration:number};
   rings?: {uniforms:Float32Array; count:number};
   yaw: number; pitch: number; light: Float32Array; cellCss: number; dissolve: number; seal: number;
 }
@@ -84,6 +85,7 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     gl.uniform1f(u.uSeal,seal);
     gl.uniform1f(u.uDissolve,dissolve);
     gl.uniform1f(u.uTime,now/1000);
+    gl.uniform1f(u.uScan,frame.band?.active ? frame.band.row : -10000);
     gl.uniform1i(u.uRingCount,frame.rings?.count ?? 0);
     if (frame.rings?.count) gl.uniform3fv(u.uRings,frame.rings.uniforms);
     gl.uniform1f(u.uDpr,dpr);
@@ -117,7 +119,7 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
       render(lastFrame,start);
       gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
       const ms = performance.now()-start;
-      return {ready:true, ms, yaw:lastFrame.yaw, pitch:lastFrame.pitch, eyeY:lastFrame.pose.eyeY, cells:[cellWidth,cellHeight], headPx:lastFrame.pose.headPx,
+      return {ready:true, ms, yaw:lastFrame.yaw, pitch:lastFrame.pitch, band:lastFrame.band, eyeY:lastFrame.pose.eyeY, cells:[cellWidth,cellHeight], headPx:lastFrame.pose.headPx,
         ...printStats(gl,lastFrame.view,lastFrame.pose,dpr,lastFrame.keep), wakeMax:trail?.maximum() ?? 0};
     },
     // The offline packer submits one image and immediately reads the detached canvas.

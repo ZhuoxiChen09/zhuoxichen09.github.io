@@ -1,12 +1,12 @@
 import { LIGHT, lightDirection } from './engine/look';
-import { clickRings } from './engine/effects';
+import { clickRings, scanBand } from './engine/effects';
 import { spring, unit } from './engine/motion';
 import { arrival } from '../content';
 import { letterPlayback } from './letter';
 import { makePrint } from './print';
 import { loadMesh, still } from './sources';
 import type { BustInfo } from './deform';
-import { camera, type Placement } from './engine/camera';
+import { camera, project, type Placement } from './engine/camera';
 import { box, dockedLayout, heroLayout, imageRect } from './engine/layout';
 import { measurePins } from './anchors';
 import { progress, beat } from './scenes';
@@ -15,8 +15,9 @@ import { nextFrame, cancelFrame } from './clock';
 export function mountStage(root: HTMLElement, resuming = false) {
   const query = new URLSearchParams(location.search);
   const isolateWake = query.has('debug') && query.get('isolate') === 'wake';
-  const fixedPose = isolateWake || (query.has('debug') && query.get('isolate')==='ring');
-  const rings = clickRings();
+  const fixedPose = isolateWake || (query.has('debug') && ['ring','scan','intro'].includes(query.get('isolate') ?? ''));
+  const rings = clickRings(), scanner = scanBand();
+  let lastScan = 0;
   const canvas = root.querySelector<HTMLCanvasElement>('.print-stage')!;
   const sections = Array.from(
     root.querySelectorAll<HTMLElement>('[data-scene]')
@@ -174,7 +175,12 @@ export function mountStage(root: HTMLElement, resuming = false) {
     if (docked && bounds[5].top<height) {
       keep.push(...layout.contactCopy.map(r => ({...r,x:r.x+bounds[5].left,y:r.y+bounds[5].top})));
     }
-    print.render({pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, light, rings:rings.frame(time), dissolve, cellCss:cell, seal},time);
+    if ((idle || (fixedPose && query.get('isolate')==='scan')) && dissolve===0 && Math.max(lastMove,lastScan)+14000<=time) {
+      scanner.start(time,1200,'idle');
+      lastScan = time;
+    }
+    const band = scanner.frame(time,project([0,mesh.crown,0],view).y,project([0,mesh.bottom,0],view).y);
+    print.render({band, pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, light, rings:rings.frame(time), dissolve, cellCss:cell, seal},time);
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
     const heading = arrival.heading(degrees, idle);
@@ -190,7 +196,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
   function stop() {
     generation++;
     request?.abort();
-    rings.reset();
+    rings.reset(); scanner.reset(); lastScan = performance.now();
     mesh = undefined;
     measureLayout = undefined; layout = undefined; lastDock = undefined;
     if (canvas.parentElement === openingPin) root.insertBefore(canvas,opening);

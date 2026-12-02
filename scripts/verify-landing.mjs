@@ -448,6 +448,46 @@ async function storeCapture(name, data) {
   }
 }
 
+async function printedBand(browser) {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await observePrint(page,100);
+  await page.goto(base+'/?debug&isolate=scan');
+  await page.locator('.film[data-stage=on]').waitFor();
+  const result = await page.evaluate(async save => {
+    let gl = await window.nextPrint();
+    const program = gl.getParameter(gl.CURRENT_PROGRAM);
+    const u = gl.getUniformLocation(program,'uScan');
+    const rest = window.printPixels(gl);
+    const rows = [];
+    let png, outside = 0, line = 0, changed = 0, leaks = 0;
+    for (let frame=0; u && frame<1800 && rows.length<2; frame++) {
+      gl = await window.nextPrint();
+      const row = gl.getUniform(program,u);
+      if (row<260 || row>740) continue;
+      const pixels = window.printPixels(gl);
+      for (let i=0; i<pixels.length; i++) {
+        const depth = row-(innerHeight-Math.floor(i/innerWidth)-.5);
+        if (pixels[i]!==rest[i]) {
+          if (depth<0 || depth>=36) outside++;
+          else changed++;
+        }
+        if (depth>=0 && depth<1 && pixels[i]===0xff64f2d7) {
+          if (rest[i]!==pixels[i]) line++;
+          if (!rest[i]) leaks++;
+        }
+      }
+      rows.push(row);
+      if (save && !png) png=gl.canvas.toDataURL();
+    }
+    return {rows,changed,outside,line,leaks,png};
+  },Boolean(process.env.STAGE_CAPTURES));
+  const {png,...stats} = result;
+  await storeCapture('scan-band',png);
+  check(stats.rows[1]>stats.rows[0] && stats.changed>stats.line && !stats.outside && stats.line>0 && !stats.leaks,
+    'scan band rows and composited cells: '+JSON.stringify(stats));
+  await page.close();
+}
+
 async function ringPrint(browser) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
   await observePrint(page,40);
@@ -1087,6 +1127,7 @@ let browser;
 try {
   await waitForServer();
   browser = await chromium.launch();
+  await printedBand(browser);
   await ringPrint(browser);
   await wakePrint(browser);
   await blockedPosters(browser);

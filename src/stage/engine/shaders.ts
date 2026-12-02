@@ -121,7 +121,7 @@ uniform vec4 uRect, uKeep[4];
 uniform int uCount, uRingCount;
 uniform vec3 uRings[3];
 uniform vec2 uViewport;
-uniform float uCellPx, uDpr, uTime, uDissolve, uSeal, uAngle;
+uniform float uScan, uCellPx, uDpr, uTime, uDissolve, uSeal, uAngle;
 out vec4 pixel;
 
 float rank4(ivec2 p) {
@@ -202,13 +202,22 @@ void main() {
     threshold = mix(ordered, mix(1.-ordered,noise(seed+4u),.35), smoothstep(${f(WAKE.grainStart)},${f(WAKE.grainFull)},amount));
     spark = noise(seed+5u) > 1.-${f(PRINT.sparks)}*wakeAmount*wakeAmount || (leading && noise(seed+6u)<.02);
   }
+  float below = uScan-(uViewport.y-gl_FragCoord.y/uDpr);
+  bool scanning = !uImage && below>=0. && below<36.;
+  if (scanning) {
+    if (samplePage(vec2(cell)).a<.5) return;
+    ivec2 block = cell/2;
+    sampleAt = vec2(block*2)+.5;
+    threshold = noise(uint(block.x)*0x9e3779b9u+uint(block.y)*0x85ebca6bu);
+  }
   vec4 sampleInk = samplePage(sampleAt);
+  if (scanning && sampleInk.a<.5) sampleInk = samplePage(vec2(cell));
   if (sampleInk.a<.5) return;
   // Only the contour facing the rim source receives lime. Use the mesh
   // coverage before the copy keep-outs, so text cutouts never gain outlines.
   bool rim = !uImage && samplePage(vec2(cell)).a >= .5 && samplePage(vec2(cell)+vec2(2.,1.)).a < .5;
   vec3 color;
-  if (rim) {
+  if (rim || (scanning && below<1.)) {
     color = ${ink(INKS.sun)};
   } else if (sampleInk.r>threshold) {
     color = spark ? ${ink(INKS.sun)} : ${ink(INKS.paper)};
