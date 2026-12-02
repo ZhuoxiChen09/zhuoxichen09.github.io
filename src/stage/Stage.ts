@@ -54,8 +54,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
   const ledger = root.querySelector<HTMLElement>('#experience')!;
   const aside = root.querySelector<HTMLElement>('#aside')!;
   const asideMark = aside.querySelector<HTMLElement>('[data-dock=aside]')!;
-  let previousRole = -1,
-    roleChange = -1000;
+  let previousRole = -1;
   let lastDock: Placement | undefined;
   let measureLayout: ReturnType<typeof heroLayout> | undefined;
   let layout: ReturnType<NonNullable<typeof measureLayout>> | undefined;
@@ -140,9 +139,9 @@ export function mountStage(root: HTMLElement, resuming = false) {
       bounds[3].top < innerHeight * 0.65 && bounds[4].top > innerHeight * 0.45;
     const index = Number(ledger.dataset.roleIndex);
     if (inLedger && index !== previousRole) {
+      if (previousRole !== -1) { scanner.start(time,450,'role'); lastScan=time; }
       previousRole = index;
-      roleChange = time;
-    }
+    } else if (!inLedger) previousRole = -1;
     const roleTarget = inLedger ? (index - 3) * Math.PI / 36 : 0;
     const roleYaw = followRole(roleTarget, elapsed);
     const asideRect = aside.getBoundingClientRect();
@@ -158,11 +157,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
       : {...layout.hero};
     lastDock = docked ? pose : undefined;
     pose.headPx *= 1-.06*dissolve;
-    const coarsen = inLedger
-      ? Math.max(0, 1 - (time - roleChange) / 250) * 0.4
-      : 0;
-    const cell =
-      print.cellCss * (1 + 3 * dissolve + coarsen);
+    const cell = print.cellCss * (1 + 3*dissolve);
     const seal =
       beat(innerHeight * 0.8 - bounds[4].top, 0, innerHeight * 0.6) *
       (1 - asideWeight) *

@@ -449,6 +449,48 @@ async function storeCapture(name, data) {
   }
 }
 
+async function roleBands(browser) {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await observePrint(page,40);
+  await page.goto(base+'/?debug');
+  await page.locator('.film[data-stage=on]').waitFor();
+  await page.locator('#experience').evaluate(el=>scrollTo(0,scrollY+el.getBoundingClientRect().top-70));
+  await page.locator('.film[data-docked=true]').waitFor();
+  for (const index of [1,2,3]) {
+    const result = await page.evaluate(async ({index,save}) => {
+      // Begin after any preceding pass has finished, on the actual dock.
+      const getBand = () => window.__stage.probe().band;
+      while (getBand().active) await window.nextPrint();
+      const previous = getBand().serial;
+      document.querySelectorAll('.ledger-row')[index].focus({preventScroll:true});
+      let frames=0, activeFrames=0, entries=0, wasActive=false, png=null, state;
+      do {
+        const gl=await window.nextPrint();
+        state=getBand();
+        const program=gl.getParameter(gl.CURRENT_PROGRAM);
+        const row=gl.getUniform(program,gl.getUniformLocation(program,'uScan'));
+        const active=row>-10000;
+        if (active && !wasActive) entries++;
+        if (active) {
+          const box=document.querySelector('[data-dock=roles]').getBoundingClientRect();
+          if (row>=box.top && row<=box.bottom) {
+            activeFrames++;
+            if (save && !png && row>box.top+box.height*.3) png=gl.canvas.toDataURL();
+          }
+        }
+        wasActive=active;
+        frames++;
+      } while (frames<90 && (state.serial===previous || state.active));
+      return {started:state.serial-previous,entries,reason:state.reason,duration:state.duration,activeFrames,png};
+    },{index,save:index===2 && Boolean(process.env.STAGE_CAPTURES)});
+    const {png,...stats}=result;
+    await storeCapture('experience',png);
+    check(stats.started===1 && stats.entries===1 && stats.reason==='role' && stats.duration<=450 && stats.activeFrames>0,
+      'Experience role '+index+' scan: '+JSON.stringify(stats));
+  }
+  await page.close();
+}
+
 async function loadingAndReplay(browser) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
   await observePrint(page,50);
@@ -1202,6 +1244,7 @@ let browser;
 try {
   await waitForServer();
   browser = await chromium.launch();
+  await roleBands(browser);
   await loadingAndReplay(browser);
   await printedBand(browser);
   await ringPrint(browser);
