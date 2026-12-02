@@ -35,7 +35,7 @@ const template = await readFile('dist/index.html', 'utf8');
 let landingTemplate = template
   .replace('<script type="module"', '<script type="module" fetchpriority="low"')
   .replace('<link rel="icon"',
-    '<link rel="preload" as="image" fetchpriority="high" href="/media/portrait-still.webp">\n    <link rel="icon"');
+    '<link rel="preload" as="image" fetchpriority="high" href="/media/bust-fallback.webp">\n    <link rel="icon"');
 for (const [tag, href] of template.matchAll(/<link rel="stylesheet"[^>]+href="(\/assets\/[^"]+\.css)"[^>]*>/g)) {
   const css = await readFile(join('dist', href), 'utf8');
   landingTemplate = landingTemplate.replace(tag, () => '<style>' + css + '</style>');

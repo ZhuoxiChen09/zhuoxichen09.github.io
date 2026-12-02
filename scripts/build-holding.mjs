@@ -46,7 +46,7 @@ await build({
   }],
 });
 await mkdir(resolve(outDir, 'media'), { recursive: true });
-for (const file of ['media/portrait-still.webp', 'favicon.svg', 'og.jpg', 'robots.txt']) {
+for (const file of ['media/bust-fallback.webp', 'favicon.svg', 'og.jpg', 'robots.txt']) {
   await copyFile(resolve('public', file), resolve(outDir, file));
 }
 await copyFile(resolve(outDir, 'index.html'), resolve(outDir, '404.html'));

@@ -29,8 +29,10 @@ export function mountStage(root: HTMLElement, resuming = false) {
   const events = new AbortController();
   const opts = { signal: events.signal };
   function recoverPoster(image: EventTarget | null) {
-    if (image instanceof HTMLImageElement && image.getAttribute('src') === portrait)
-      image.src = '/media/portrait-still.webp';
+    if (image instanceof HTMLImageElement && image.getAttribute('src') === portrait) {
+      // Preserve the alt text for assistive technology and the poster's layout box.
+      image.style.opacity = '0';
+    }
   }
   root.addEventListener('error', e => recoverPoster(e.target), { ...opts, capture: true });
   root.querySelectorAll<HTMLImageElement>('img').forEach(image => {

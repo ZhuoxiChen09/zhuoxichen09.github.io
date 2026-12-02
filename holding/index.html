@@ -10,7 +10,7 @@
       document.documentElement.classList.add('preparing');
       window.addEventListener('error', () => document.documentElement.classList.remove('preparing'), true);
     </script>
-    <link rel="preload" as="image" href="/media/portrait-still.webp">
+    <link rel="preload" as="image" href="/media/bust-fallback.webp">
     <link rel="stylesheet" href="../src/holding/holding.css">
     <script type="module" src="../src/holding/main.ts"></script>
   </head>
@@ -22,7 +22,7 @@
         <span class="first">{{first}}</span> <span class="last">{{last}}</span>
       </div>
       <div class="portrait">
-        <img src="/media/portrait-still.webp" alt="{{alt}}" width="432" height="560">
+        <img src="/media/bust-fallback.webp" alt="{{alt}}" width="540" height="700">
         <canvas aria-hidden="true" hidden></canvas>
       </div>
       <section class="copy">

@@ -9,12 +9,12 @@ const fixtures = [
     title: 'Pictures',
     items: [
       {
-        src: '/media/portrait-still.webp',
+        src: '/media/bust-fallback.webp',
         alt: 'Fixture A',
         caption: 'First caption',
       },
       {
-        src: '/media/portrait-still.webp',
+        src: '/media/bust-fallback.webp',
         alt: 'Fixture B',
         caption: 'Second caption',
       },
