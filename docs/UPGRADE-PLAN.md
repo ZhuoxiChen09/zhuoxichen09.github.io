@@ -26,7 +26,9 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **P11a** | Case pages: cover pill opens to full bleed, evidence rail, Question read-along | Codex | after S |
 | **P11b** | Letter: dot-matrix wordmark that lights under the cursor | Codex | after S |
 | **P11c** | 404: dots that the pointer pushes aside | Codex | after P11b |
-| **P7** | Final bust → live dithered bust | `head-final-grey.glb` (private repo); Blender; runs where `npm run materials:sync` works | **next** (owner resumed it 2 Dec 2026; the bust is settled) |
+| **P7** | Final bust → live dithered bust | `head-final-grey.glb` (private repo); Blender; runs where `npm run materials:sync` works | **failed review** (2 Dec 2026): the mesh and pack are kept; the renderer and layout are redone in P7-fix-a and P7-fix-b |
+| **P7-fix-a** | The print: Heliotrope-style four-pass renderer, ordered dither, figure out of its box | Codex; prompt supplied privately by Claude (it quotes licensed numbers) | **next** |
+| **P7-fix-b** | The motion: full turn and nod, intro, click ring, cursor lamp, scan band, dial | Codex; prompt supplied privately by Claude | after P7-fix-a is marked done |
 | P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
 | P9 | Identity clips: paint-back and Letter handoff | D1-approved still + Kling A and E; runs on the owner's PC | waiting for D1 and clips |
 | L | Launch: final QA, then deploy the full site | everything you want shipped + the owner's "launch" | last |
@@ -41,6 +43,8 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 - C: whatever it fixes, listed in its report; it must not touch files of a running P11 phase
 - P11a: `src/components/CasePage.tsx`, new `src/components/case/*`, case CSS
 - P11b / P11c: `src/lib/dotword.ts`, `src/components/Contact.tsx`, `src/components/NotFound.tsx`, letter and 404 CSS
+- P7-fix-a: `src/stage/**` (new `src/stage/engine/`), `src/components/HeroSlot.tsx`, `src/components/Proof.tsx` (markup), new fields in `public/media/bust.json`, `scripts/bust-meta.mjs`, `scripts/verify.mjs` (one line), the stage checks in `scripts/verify-landing.mjs`, renamed symbols in `scripts/template-check.mjs`, `docs/PRD-v3.md` §11
+- P7-fix-b: `src/stage/**`, `src/components/HeroSlot.tsx`, `src/components/Proof.tsx` (markup), new strings in the `arrival` block of `src/content.ts`, the stage checks in `scripts/verify-landing.mjs`, `vendor/scrolltide/manifest.json`
 - P7: `scripts/scan/`, `scripts/pack-bust.mjs`, `public/media/bust.*`, `src/stage/sources.ts`, `src/stage/deform.ts`, `src/stage/anchors.ts`, `src/stage/Stage.ts`, `src/stage/print.ts`, and the bust checks it adds to `scripts/verify-landing.mjs`
 
 ## How Claude reviews a push
@@ -301,7 +305,24 @@ ACCEPTANCE
 
 ---
 
-## P7 — Final bust → live dithered bust (NEXT)
+## P7-fix — Review of P7 and the plan to fix it (2 Dec 2026)
+
+**Verdict: P7 failed review.** The owner's mesh, the Blender preparation, the pack and the anchors are right and stay. The rendering, the interaction and the layout fall well short of the Heliotrope reference the owner asked for. Measured at 1440×900 on `7ef923e`:
+
+1. **Not a print.** The figure is drawn as soft round dots with alpha. In the face, 22.8% of pixels are in-between colours, 0% are deep ink and 0.5% are lime. The reference is an ordered dither in which every pixel is one of four inks.
+2. **Too coarse.** The lit mesh is rendered at one texel per 3.6 CSS px inside the dock box, about 155 cells across the bust. The reference renders it at one texel per CSS px over the whole viewport.
+3. **Flat lighting.** One fixed diffuse key with AO and cavity. No soft terminator, sky or fill light, specular, rim or sheen, and no light that leans toward the cursor.
+4. **Boxed figure.** The bust is clipped to the dock rectangle, with hard edges at x = 441 and 997 and a flat cut 122 px above the fold. The Letter has the same box.
+5. **Small and timid.** About 385 px chin to crown, about ±0.5 rad of turn, and no nod.
+6. **No cursor wake, click ring, intro, loading readout or replay.** The dial is an empty circle. The shadow map lags the turn.
+
+**Owner decisions (2 Dec 2026).** The print cell is 1 CSS px (the 3.6 px in PRD-v3 is withdrawn). Three Valente mechanisms are allowed: the cursor as a lamp, the click ripple and the scan band. Its cursor hole, name drift, point cloud and styling stay out. The yaw limits widen to ±1.25 rad. The hero figure is placed by a layout function, with the chest cut by the bottom of the viewport. Keep-out areas make the print dither away around the lede and caption, and the names are placed clear of the head at every allowed yaw.
+
+**Two phases.** P7-fix-a rebuilds the renderer (shadow, lit-per-cell scene, wake and print passes in raw WebGL2), the hero layout and the pins, with new checks for print purity, face tone, size, no box, clear keep-outs, name clearance and the wake. P7-fix-b adds the full head motion, the intro, the click ring, the lamp, the scan band, the refined dissolve, the Experience re-screen and the dial, with their own checks. Claude reviews P7-fix-a in a browser before P7-fix-b starts.
+
+**Why the prompts are not here.** Both prompts quote numbers from the licensed Heliotrope and Valente prompts. This repo is public and the licence forbids redistributing a template in part, so the owner pastes them into Codex from Claude's private copy. Codex reads both Scrolltide prompts through the MCP itself and writes its own code.
+
+## P7 — Final bust → live dithered bust (failed review; see P7-fix)
 
 **Resumed 2 Dec 2026 (owner decision).** The bust is settled: `head-final-grey.glb` in the private repo `ZhuoxiChen09/site-materials`. Run this on a machine whose git login can read that repo (the owner's PC), or with `MATERIALS_TOKEN` set. Blender 4.x is needed for step 1.
 
