@@ -20,9 +20,8 @@
 .film[data-stage=on] .proof-pins li:nth-child(n+4) a { margin-left:auto; }
 .film[data-stage=on] .pin-leaders { display:block; position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
 .pin-leaders path { fill:none; stroke:var(--color-paper); stroke-width:1; stroke-dasharray:1; stroke-dashoffset:1; }
-.pin-leaders circle { fill:var(--color-paper); }
-.pin-leaders circle:first-of-type { fill:none; stroke:var(--color-paper); stroke-width:1.2; }
-.pin-leaders g:nth-child(3n+1) circle:first-of-type { stroke:var(--color-sun); }
+.pin-leaders circle { fill:var(--color-sun); }
+.pin-leaders circle:first-of-type { fill:none; stroke:var(--color-sun); stroke-width:1.2; }
 .film[data-stage=on] .proof-readout {
   position:absolute; left:clamp(30px,5vw,86px); bottom:4svh; max-width:min(28vw,34ch);
   opacity:var(--readout-opacity,0);
