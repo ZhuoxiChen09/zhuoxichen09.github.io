@@ -31,10 +31,11 @@ ${meshSpace}
 layout(location=1) in vec2 oct;
 layout(location=2) in vec2 baked;
 uniform mat4 uView;
-out vec3 world, normal, shadowCoord;
+out vec3 world, normal, shadowCoord, restPoint;
 out vec2 surface;
 void main() {
-  world = uMin + uExtent*position;
+  restPoint = uMin + uExtent*position;
+  world = restPoint;
   normal = vec3(oct, 1.-abs(oct.x)-abs(oct.y));
   normal.xy -= max(-normal.z,0.) * mix(vec2(-1.),vec2(1.),greaterThanEqual(oct,vec2(0.)));
   twist(world, normal, uTurn, uPitch, uNod);
@@ -47,7 +48,9 @@ void main() {
 export const sceneFS = `#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
-in vec3 world, normal, shadowCoord;
+in vec3 world, normal, shadowCoord, restPoint;
+uniform vec4 uDiscs[2];
+uniform vec3 uEyeNormals[2], uEyeSamples[2];
 in vec2 surface;
 uniform sampler2DShadow uDepth;
 uniform float uDistance;
@@ -81,6 +84,16 @@ void main() {
   tone += ${f(LIGHT.specWeight)}*glint + ${f(PRINT.rimAmt)}*edge;
   tone = pow(clamp(tone*${f(PRINT.exposure)},0.,1.), ${f(PRINT.gamma)});
   pixel = vec4(tone, 0., 0., 1.);
+  for (int i=0;i<2;i++) {
+    if (uEyeSamples[i].z<.1) continue;
+    vec3 delta = restPoint-uDiscs[i].xyz;
+    float axial = dot(delta,uEyeNormals[i]), r=uDiscs[i].w;
+    float radius = length(delta-axial*uEyeNormals[i])/r;
+    if (abs(axial)>r || radius>=1.) continue;
+    float ink = radius<.55 ? 1. : 2.;
+    if (all(equal(ivec2(gl_FragCoord.xy),ivec2(uEyeSamples[i].xy)))) ink=3.;
+    pixel.gb = vec2(.5*float(i)+ink*.125, 1.-smoothstep(.82,1.,radius));
+  }
 }`;
 
 export const screenVS = `#version 300 es
@@ -227,10 +240,14 @@ void main() {
   // coverage before the copy keep-outs, so text cutouts never gain outlines.
   bool rim = !uImage && samplePage(contourAt).a >= .5 && samplePage(contourAt+vec2(2.,1.)).a < .5;
   vec3 color;
-  if (rim || (scanning && below<1.)) {
+  bool iris = !uImage && sampleInk.b>0.;
+  if (iris && sampleInk.b>=ordered) {
+    int mark = int(round(mod(sampleInk.g,.5)*8.));
+    color = mark==1 ? ${ink(INKS.deep)} : mark==2 ? ${ink(INKS.ink)} : ${ink(INKS.paper)};
+  } else if (!iris && (rim || (scanning && below<1.))) {
     color = ${ink(INKS.sun)};
   } else if (sampleInk.r>threshold) {
-    color = spark ? ${ink(INKS.sun)} : ${ink(INKS.paper)};
+    color = spark && !iris ? ${ink(INKS.sun)} : ${ink(INKS.paper)};
   } else {
     color = sampleInk.r<${f(PRINT.deep)}*rank4(ivec2(contourAt)+ivec2(1,3)) ? ${ink(INKS.deep)} : ${ink(INKS.ink)};
   }

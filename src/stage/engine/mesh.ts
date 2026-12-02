@@ -1,5 +1,6 @@
 import type { MeshData } from '../sources';
-import type { Camera } from './camera';
+import { project, type Camera } from './camera';
+import { deform } from '../deform';
 import { bindTexture, colorTarget, linkPass, shadowTarget } from './gl';
 import { LIGHT } from './look';
 import { sceneVS, sceneFS, shadowVS, shadowFS } from './shaders';
@@ -24,6 +25,9 @@ export function meshPasses(gl: WebGL2RenderingContext, data: MeshData) {
   const { min, max } = data.info.bounds;
   const extent = max.map((v,i) => v-min[i]);
   const count = data.elements.length;
+  const eyeSamples = new Float32Array(6);
+  const discs = new Float32Array(data.info.eyes.flatMap(eye=>[...eye.p,eye.r]));
+  const normals = new Float32Array(data.info.eyes.flatMap(eye=>eye.n));
   return {
     programs: [depthPass, litPass],
     initialize() {
@@ -33,6 +37,9 @@ export function meshPasses(gl: WebGL2RenderingContext, data: MeshData) {
         gl.uniform3fv(pass.uniforms.uExtent,extent);
         gl.uniform2fv(pass.uniforms.uNod,data.info.nod);
       }
+      gl.useProgram(litPass.program);
+      gl.uniform4fv(litPass.uniforms.uDiscs,discs);
+      gl.uniform3fv(litPass.uniforms.uEyeNormals,normals);
     },
     render(w: number, h: number, yaw: number, pitch: number, light: Float32Array, camera: Camera) {
       scene.size(w,h);
@@ -60,6 +67,16 @@ export function meshPasses(gl: WebGL2RenderingContext, data: MeshData) {
       gl.uniform1f(litPass.uniforms.uTurn,yaw);
       gl.uniform1f(litPass.uniforms.uPitch,pitch);
       gl.uniform3fv(litPass.uniforms.uKey, light);
+      for (const [i,eye] of data.info.eyes.entries()) {
+        const {p,n}=deform(eye,yaw,pitch,data.info.nod);
+        const dx=-p[0], dy=-p[1], dz=camera.distance-p[2];
+        const facing=(n[0]*dx+n[1]*dy+n[2]*dz)/(Math.hypot(...n)*Math.hypot(dx,dy,dz));
+        const center=project(p,camera), edge=project([p[0]+eye.r,p[1],p[2]],camera);
+        const radius=Math.abs(edge.x-center.x);
+        eyeSamples.set([(center.x+.4*light[0]*radius)*w/camera.width,
+          (camera.height-center.y+.4*light[1]*radius)*h/camera.height,facing],3*i);
+      }
+      gl.uniform3fv(litPass.uniforms.uEyeSamples,eyeSamples);
       bindTexture(gl,0,shadow.depth);
       gl.uniform1i(litPass.uniforms.uDepth,0);
       gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0);

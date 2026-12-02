@@ -161,15 +161,26 @@ async function bustChecks(browser) {
       const location = locate.call(this, program, name);
       if (this.canvas.classList.contains('print-stage') && location) {
         if (name === 'uView') probe.lit = program;
+        if (name==='uEyeSamples[0]' && !probe.eyeSamples) probe.eyeSamples=location;
         if (name === 'uRect') probe.print = program;
         if (name === 'uHistory') probe.trail = program;
       }
       return location;
     };
+    const vector3 = proto.uniform3fv;
+    proto.uniform3fv = function(location,values,...rest) {
+      if (probe.forceAway && location===probe.eyeSamples) {
+        const away=new Float32Array(values);
+        away[2]=-1; away[5]=-1;
+        return vector3.call(this,location,away,...rest);
+      }
+      return vector3.call(this,location,values,...rest);
+    };
     proto.drawElements = function(...args) {
       if (!probe.vao && this.canvas.classList.contains('print-stage') &&
           this.getParameter(this.CURRENT_PROGRAM) === probe.lit) {
         probe.vao = this.getParameter(this.VERTEX_ARRAY_BINDING);
+        probe.scene = this.getParameter(this.DRAW_FRAMEBUFFER_BINDING);
         probe.depth = this.getParameter(this.DEPTH_BITS);
       }
       if (probe.record && this.canvas.classList.contains('print-stage')) {
@@ -755,6 +766,46 @@ async function wakePrint(browser) {
   await page.close();
 }
 
+async function inspectEyes(page, yaw) {
+  const eyes=await page.evaluate(()=>{
+    const gl=document.querySelector('.print-stage').getContext('webgl2');
+    window.__stage.probe();
+    const result=new Uint8Array(gl.canvas.width*gl.canvas.height*4), mask=new Uint8Array(result.length);
+    gl.readPixels(0,0,gl.canvas.width,gl.canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,result);
+    const {lit,scene}=window.bustProbe;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,scene);
+    gl.readPixels(0,0,gl.canvas.width,gl.canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,mask);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);
+    const eyes=[0,1].map(i=>({count:0,dark:0,lime:0,catchlight:0,x0:Infinity,x1:-1,y0:Infinity,y1:-1,
+      facing:gl.getUniform(lit,gl.getUniformLocation(lit,'uEyeSamples['+i+']'))[2]}));
+    for(let i=0;i<mask.length;i+=4) {
+      if (!mask[i+2]) continue;
+      const eye=eyes[mask[i+1]>=128?1:0], x=(i/4)%gl.canvas.width,y=gl.canvas.height-1-Math.floor(i/4/gl.canvas.width);
+      eye.count++; eye.x0=Math.min(eye.x0,x);eye.x1=Math.max(eye.x1,x);
+      eye.y0=Math.min(eye.y0,y);eye.y1=Math.max(eye.y1,y);
+      if(result[i]===13 || result[i]===23) eye.dark++;
+      if(result[i]===215) eye.lime++;
+      const code=Math.round((mask[i+1]/255%0.5)*8);
+      if(code===3 && result[i]===233) eye.catchlight++;
+    }
+    return eyes.map(e=>({...e,width:e.count?e.x1-e.x0+1:0,height:e.count?e.y1-e.y0+1:0,darkPct:100*e.dark/Math.max(1,e.count)}));
+  });
+  if (yaw===Infinity) check(eyes.every(e=>e.facing<.1 && e.count===0),
+    'front surface with away-facing eye normals: '+eyes.map(e=>e.count)+' iris cells');
+  if (yaw===0) check(eyes.every(e=>e.width>=18 && e.width<=34 && e.height>=18 && e.height<=34 &&
+    e.darkPct>=60 && !e.lime && e.catchlight===1),'rest iris discs: '+JSON.stringify(eyes));
+  if (Math.abs(yaw)===1.25) check(eyes.some(e=>e.facing<.1) && eyes.filter(e=>e.facing<.1).every(e=>!e.count),
+    'away iris at '+yaw+': '+JSON.stringify(eyes.map(e=>[e.facing,e.count])));
+  if (process.env.STAGE_CAPTURES && Math.abs(yaw)<1) {
+    const visible=eyes.filter(e=>e.count);
+    if (visible.length) {
+      const x=Math.min(...visible.map(e=>e.x0))-80,y=Math.min(...visible.map(e=>e.y0))-65;
+      await page.screenshot({path:process.env.STAGE_CAPTURES+'/irises-'+yaw+'.png',
+        clip:{x,y,width:Math.max(...visible.map(e=>e.x1))-x+81,height:Math.max(...visible.map(e=>e.y1))-y+66}});
+    }
+  }
+}
+
 async function printChecks(page,indices) {
   await page.waitForFunction(() => {
     const gl = document.querySelector('.print-stage').getContext('webgl2'), p = window.bustProbe.print;
@@ -816,6 +867,12 @@ async function printChecks(page,indices) {
     const x = Math.round(720*(1+Math.sign(target)*(Math.abs(target)/1.25)**(1/1.3)));
     const yaw = 1.25*Math.sign(x-720)*(Math.abs(x-720)/720)**1.3;
     const frames = await settle(page,x,eye,yaw,0);
+    await inspectEyes(page,target);
+    if (target===0) {
+      await page.evaluate(()=>{window.bustProbe.forceAway=true;});
+      await inspectEyes(page,Infinity);
+      await page.evaluate(()=>{window.bustProbe.forceAway=false;});
+    }
     const band = await page.evaluate(() => {
       const {faceBox} = window.__stage.probe();
       const gl = document.querySelector('.print-stage').getContext('webgl2');
@@ -846,6 +903,7 @@ async function printChecks(page,indices) {
     const yaw = x ? 1.25 : -1.25, pitch = y ? .16 : -.16;
     const frames = await settle(page,x,y,yaw,pitch);
     const side = await inspect();
+    await inspectEyes(page,yaw);
     check(side.needle===Math.round(side.draws.find(pass=>pass.lit).yaw*180/Math.PI) && side.nod===Math.sign(pitch)*8,
       'dial at '+[yaw,pitch]+': needle '+side.needle+' degrees, nod '+side.nod+'px');
     const pins = await pinProjection(page,indices);

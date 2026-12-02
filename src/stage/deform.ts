@@ -9,6 +9,7 @@ export interface BustInfo {
   framing: { centerY: number; height: number };
   crown: number; bottom: number; chin: number;
   yaw: [number, number];
+  eyes: (Anchor & {r:number})[];
   eye: number; nod: [number, number];
   bytes: number;
 }
