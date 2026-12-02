@@ -12,6 +12,8 @@ import { progress, beat } from './scenes';
 import { nextFrame, cancelFrame } from './clock';
 
 export function mountStage(root: HTMLElement, resuming = false) {
+  const query = new URLSearchParams(location.search);
+  const isolateWake = query.has('debug') && query.get('isolate') === 'wake';
   const canvas = root.querySelector<HTMLCanvasElement>('.print-stage')!;
   const sections = Array.from(
     root.querySelectorAll<HTMLElement>('[data-scene]')
@@ -75,10 +77,10 @@ export function mountStage(root: HTMLElement, resuming = false) {
     const elapsed = Math.max(0, (time - last) / 1000);
     const dt = Math.min(0.05, elapsed);
     last = time;
-    const idle = time - lastMove > 3400;
+    const idle = !isolateWake && time - lastMove > 3400;
     const {cx,eyeY} = layout.hero;
-    const u = unit((pointer[0]-cx)/(width/2));
-    const v = unit((pointer[1]-eyeY)/(pointer[1]<eyeY ? eyeY : height-eyeY));
+    const u = isolateWake ? 0 : unit((pointer[0]-cx)/(width/2));
+    const v = isolateWake ? 0 : unit((pointer[1]-eyeY)/(pointer[1]<eyeY ? eyeY : height-eyeY));
     const light = lightDirection(LIGHT.azimuth + lampX(idle ? 0 : .45*u, elapsed),
       LIGHT.elevation + lampY(idle ? 0 : -.25*v, elapsed));
     const phase = time*2*Math.PI/22000;
@@ -276,7 +278,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
   const resize = new ResizeObserver(invalidate);
   resize.observe(root);
   const debugWindow = window as Window & { __stage?: { probe(): unknown } };
-  if (new URLSearchParams(location.search).has('debug'))
+  if (query.has('debug'))
     debugWindow.__stage = { probe: () => ({...(print?.probe() ?? {ready:false}),
       silhouetteHalf:layout?.half, nameGap:layout?.gap}) };
   void configure();

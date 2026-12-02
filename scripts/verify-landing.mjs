@@ -405,6 +405,88 @@ async function settle(page, x, y, yaw, pitch) {
   },{x,y,yaw,pitch});
 }
 
+// Sample after the default framebuffer draw, before Chromium discards it.
+// Measurements use the production shader and the delivered canvas at DPR 1.
+async function observePrint(page) {
+  await page.addInitScript(() => {
+    const proto = WebGL2RenderingContext.prototype;
+    const draw = proto.drawArrays;
+    let pending;
+    window.nextPrint = () => new Promise(resolve => { pending = resolve; });
+    proto.drawArrays = function(...args) {
+      const result = draw.apply(this,args);
+      if (pending && this.canvas.classList.contains('print-stage') && !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) {
+        const resolve = pending;
+        pending = undefined;
+        resolve(this);
+      }
+      return result;
+    };
+    window.printPixels = gl => {
+      const bytes = new Uint8Array(gl.canvas.width*gl.canvas.height*4);
+      gl.readPixels(0,0,gl.canvas.width,gl.canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+      return new Uint32Array(bytes.buffer);
+    };
+  });
+}
+
+async function storeCapture(name, data) {
+  if (process.env.STAGE_CAPTURES && data) {
+    const {writeFile} = await import('node:fs/promises');
+    await writeFile(process.env.STAGE_CAPTURES+'/'+name+'.png',Buffer.from(data.split(',')[1],'base64'));
+  }
+}
+
+async function wakePrint(browser) {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await observePrint(page);
+  await page.goto(base+'/?debug&isolate=wake');
+  await page.locator('.film[data-stage=on]').waitFor();
+  await page.mouse.move(470,460);
+  const captures = Boolean(process.env.STAGE_CAPTURES);
+  await page.evaluate(async captures => {
+    const gl = await window.nextPrint();
+    const rest = window.printPixels(gl);
+    const restPng = captures && gl.canvas.toDataURL();
+    window.wakeComparison = new Promise(resolve => {
+      const end = async event => {
+        if (event.clientX!==974) return;
+        removeEventListener('pointermove',end);
+        const middle = await window.nextPrint(), first = window.printPixels(middle);
+        const firstPng = captures && middle.canvas.toDataURL();
+        const start = document.timeline.currentTime;
+        let frames = 0;
+        do { await window.nextPrint(); frames++; } while (document.timeline.currentTime-start < 3000);
+        const healed = window.printPixels(gl), healedPng = captures && gl.canvas.toDataURL();
+        let near = 0, nearChanged = 0, far = 0, farChanged = 0, finalChanged = 0;
+        const {width,height} = gl.canvas;
+        for (let y=0; y<height; y++) for (let x=0; x<width; x++) {
+          const k = y*width+x;
+          const d = Math.hypot(Math.max(470-x,0,x-974),height-y-.5-460);
+          if (d<=40) { near++; nearChanged += first[k]!==rest[k]; }
+          if (d>160) { far++; farChanged += first[k]!==rest[k]; }
+          finalChanged += healed[k]!==rest[k];
+        }
+        resolve({near:100*nearChanged/near,far:100*farChanged/far,healed:100*finalChanged/rest.length,
+          frames,images:[restPng,firstPng,healedPng]});
+      };
+      addEventListener('pointermove',end);
+    });
+  },captures);
+  const session = await page.context().newCDPSession(page);
+  const start = Date.now();
+  await Promise.all(Array.from({length:12},async (_,i) => {
+    const at = (i+1)*200/12;
+    await new Promise(resolve=>setTimeout(resolve,at));
+    await session.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:470+(i+1)*42,y:460,timestamp:(start+at)/1000});
+  }));
+  const {images,...result} = await page.evaluate(() => window.wakeComparison);
+  check(result.near>=25 && result.far<=2 && result.healed<=2,'printed 12-move wake (%): '+JSON.stringify(result));
+  for (const [i,name] of ['rest','sweep','healed'].entries()) await storeCapture('wake-'+name,images[i]);
+  await session.detach();
+  await page.close();
+}
+
 async function printChecks(page,indices) {
   const eye = await page.evaluate(() => window.__stage.probe().eyeY);
   await settle(page,720,eye,0,0);
@@ -927,6 +1009,7 @@ let browser;
 try {
   await waitForServer();
   browser = await chromium.launch();
+  await wakePrint(browser);
   await blockedPosters(browser);
   await bustChecks(browser);
   await invalidReload(browser, false);

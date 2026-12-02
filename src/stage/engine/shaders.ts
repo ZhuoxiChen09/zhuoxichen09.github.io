@@ -186,7 +186,8 @@ void main() {
     vec2 path = (trail.gb*2.-1.) * (${f(PRINT.smear)}*noise(seed+2u));
     path.y += ${f(PRINT.lift)}*noise(seed+3u);
     sampleAt += cellsPerPx*amount*(${f(PRINT.scatter)}*jitter-amount*path);
-    threshold = mix(ordered, noise(seed+4u), smoothstep(${f(WAKE.grainStart)},${f(WAKE.grainFull)},amount));
+    // Reverse the screen in the wake core so the grain survives quantization.
+    threshold = mix(ordered, mix(1.-ordered,noise(seed+4u),.35), smoothstep(${f(WAKE.grainStart)},${f(WAKE.grainFull)},amount));
     spark = noise(seed+5u) > 1.-${f(PRINT.sparks)}*amount*amount;
   }
   vec4 sampleInk = samplePage(sampleAt);
