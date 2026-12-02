@@ -12,6 +12,11 @@ Everything here goes into **`materials/`**, which is gitignored, so it stays on 
 
 **Deployment:** the holding page is live. Only the owner chooses **site** to launch the full portfolio.
 
+**P12: the Character model (your cartoon), new 2 Dec 2026**
+1. Now: add the Kling clip you already made (`kling_20261130_VIDEO_Same_3D_ca_2165_0.mp4`) to the private repo `site-materials` as `kling/character-idle.mp4`. Codex needs it for P12a.
+2. When you can: make the turning clip in §3c below and add it as `kling/character-turn.mp4`. Until it exists, the cartoon idles (looks around, blinks, smiles); once it exists, it follows the cursor.
+3. Your real photo is never shown recognisably on the site (decided 2 Dec 2026). Do not hand in new photos of yourself for the site.
+
 **P8: six cover loops** (no approval needed; these are not your face)
 1. On your PC, in the repo folder, run `git pull`, then `npm ci`, then `node scripts/export-covers.mjs`. It makes six start pictures in `materials/stills/`.
 2. In Kling, make one 5-second square (1:1) video from each picture. Use the prompts in §3a below. Make 2 – 4 takes of each.
@@ -36,7 +41,7 @@ P8 and P9 must run in Codex on your own PC. Your media never goes into this publ
 
 ## 0. Decisions (reply in chat or edit `docs/PRD-v3.md` §11)
 
-- [ ] **D1 — source still for Kling:** **photo-real** (recommended: a clean photo of you, which the site prints as dots) or **cartoon**.
+- [x] **D1 — decided 2 Dec 2026: the cartoon.** (The real photo is never shown recognisably.) Previously: **D1 — source still for Kling:** **photo-real** (recommended: a clean photo of you, which the site prints as dots) or **cartoon**.
 - [x] **D2 — scan resumed.** The owner paused P7 on 1 Dec 2026 and resumed it on 2 Dec 2026 with a finished bust (§1). The bust replaces the still as the stage's source.
 - [x] **D3 — archive.** Keep the Sable shelf and dive with the index row, data sheet and scroll runway.
 - [ ] **D4 — optional beat:** a walk clip between Selected work and Experience (adds about 5 MB). Yes or no.
@@ -125,6 +130,28 @@ P8 and P9 must run in Codex on your own PC. Your media never goes into this publ
 
 - `contact-last.png` (the last frame of `contact.mp4`) is now made by Codex in P9. You don't need to export it.
 - **Reject a take** if the face drifts from your likeness, the hair changes or the background moves. Regenerate rather than keep it.
+
+## 3c. Character clips → `materials/kling/` (P12, decided 2 Dec 2026)
+
+The site shows you through two "models": the Specimen (the 3D scan, printed as dots) and the Character (your cartoon, printed as pixels). The cartoon comes from your own Kling clips.
+
+- [ ] `kling/character-idle.mp4`: the clip you already made on 30 Nov 2026 (`kling_20261130_VIDEO_Same_3D_ca_2165_0.mp4`), renamed. Used now: the Character's idle loop, its poster and the opening animation. Codex crops off the KlingAI watermark and the sound.
+- [ ] `kling/character-turn.mp4`: one smooth head turn from your left to your right, so the cartoon can follow the cursor. Make it like this:
+  1. **Start picture.** Claude sent you `cartoon-front-blue.png`: your cartoon at 2.0 s of the first clip, cut out onto flat blue (#2040FF) with the watermark removed. If you still have the original cartoon image you made, use that instead (on the same blue).
+  2. **Two turned stills.** In Kling's image tool (image-to-image, with the start picture as the reference and the face/character reference set high), make:
+     - `cartoon-left.png` with this prompt: `The same cartoon young man as the reference image: identical face, identical hairstyle and hair colour, identical beige hoodie with the dark green inner collar, the same small mole on the bridge of the nose, between the eyes. Head and shoulders. His head is turned 35 degrees to the viewer's left, eyes looking the same way as the head, gentle closed-mouth smile. Solid flat cobalt blue background #2040FF, no gradient, no vignette, no shadow on the background. Soft even studio light. Same 3D cartoon render style. 3:4 portrait.`
+     - `cartoon-right.png`: the same prompt with "to the viewer's right".
+     - Negative prompt for both: `text, watermark, logo, different hairstyle, mirrored hair parting, different clothes, hat, glasses, extra people, objects, gradient background, vignette, open mouth, teeth`
+     - Keep a pair only if the hair parting, the hair sweep and the mole are on the same side as in the front picture (not mirrored), and the face is clearly the same person.
+  3. **The video.** Kling image-to-video with **start and end frames**: start = `cartoon-left.png`, end = `cartoon-right.png`. 3:4 (or the nearest portrait ratio), 5 seconds, the highest-quality mode on your plan, 1080p.
+     - Prompt: `The young man slowly turns his head from his left to his right in one smooth, continuous, even-speed motion, his eyes leading the turn slightly. Shoulders and hoodie stay completely still. Gentle closed-mouth smile, no blinking, no talking. Locked-off static camera. The solid flat cobalt blue background #2040FF never changes. Soft even studio light.`
+     - Negative prompt: `text, watermark, logo, camera movement, zoom, cut, blink, talking, nodding, hair changing, clothes changing, background change, gradient, flicker, extra people, distorted face, morphing features`
+     - Make 3–4 takes.
+  4. **Choose a take** that turns at an even speed with no pause or turn-back, keeps the face, hair, mole and hoodie identical all the way, keeps the background flat blue, and keeps the head inside the frame. Reject any take that mirrors the hair.
+  5. **Download** the original MP4. Remove the watermark if your plan allows; if not, it is fine, because Codex crops the bottom.
+- [ ] `stills/cartoon-front.png` (your original cartoon image, if you have it), `stills/cartoon-left.png`, `stills/cartoon-right.png`.
+
+Then run `npm run materials:sync` on your PC. If P12a has already run, tell Codex: "The turn clip has arrived: run node scripts/character.mjs, switch on the Character follow and verify it."
 
 ## 4. Aside rooms → `materials/aside/` (optional; the rooms stay empty without it)
 
