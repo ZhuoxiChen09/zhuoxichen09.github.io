@@ -23,12 +23,14 @@
 .pin-leaders circle { fill:var(--color-paper); }
 .pin-leaders circle:first-of-type { fill:none; stroke:var(--color-paper); stroke-width:1.2; }
 .pin-leaders g:nth-child(3n+1) circle:first-of-type { stroke:var(--color-sun); }
-.film[data-stage=on] .proof-readout { position:absolute; left:5vw; bottom:4svh; opacity:var(--readout-opacity,0); }
+.film[data-stage=on] .proof-readout {
+  position:absolute; left:clamp(30px,5vw,86px); bottom:4svh; max-width:min(28vw,34ch);
+  opacity:var(--readout-opacity,0);
+}
 
 .film[data-stage=on] .arrival:has(.arrival-lede:focus-within) { z-index:4; }
 
 .film[data-stage=on] .arrival-notes { position:absolute; inset:0; background:transparent; pointer-events:none; }
 .film[data-stage=on] .arrival-notes a { pointer-events:var(--intro-hit,auto); }
 .film:not([data-stage=on]) .arrival-notes { grid-template-columns:1fr; padding-top:0; }
-.film[data-stage=on] .proof-readout { left:50%; transform:translateX(-50%); text-align:center; }
 .film[data-stage=on] .pin-value { font-size:clamp(34px,3vw,50px); }

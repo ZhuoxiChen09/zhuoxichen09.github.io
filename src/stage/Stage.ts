@@ -3,9 +3,10 @@ import { letterPlayback } from './letter';
 import { makePrint } from './print';
 import { loadMesh, portrait, still } from './sources';
 import type { BustInfo } from './deform';
-import { camera } from './engine/camera';
+import { camera, type Placement } from './engine/camera';
+import { box, dockedLayout, heroLayout, imageRect } from './engine/layout';
 import { measurePins } from './anchors';
-import { dockPose, progress, beat, mix, type Pose } from './scenes';
+import { progress, beat } from './scenes';
 import { nextFrame, cancelFrame } from './clock';
 
 export function mountStage(root: HTMLElement, resuming = false) {
@@ -14,6 +15,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
     root.querySelectorAll<HTMLElement>('[data-scene]')
   );
   const opening = root.querySelector<HTMLElement>('.opening')!;
+  const openingPin = opening.querySelector<HTMLElement>('.opening-pin')!;
   const heroDock = opening.querySelector<HTMLElement>('[data-dock=arrive]')!;
   const docks = sections.map(
     (s) => s.querySelector<HTMLElement>('[data-dock]') ?? heroDock
@@ -51,7 +53,11 @@ export function mountStage(root: HTMLElement, resuming = false) {
     roleChange = -1000,
     roleYaw = 0,
     roleVelocity = 0;
-  let lastDock: Pose | undefined;
+  let lastDock: Placement | undefined;
+  let measureLayout: ReturnType<typeof heroLayout> | undefined;
+  let layout: ReturnType<NonNullable<typeof measureLayout>> | undefined;
+  let layoutWidth = 0, layoutHeight = 0;
+  function invalidate() { layout = undefined; schedule(); }
   const letter = root.querySelector<HTMLElement>('#contact')!;
   const ending = letterPlayback(letter);
   let part = 0,
@@ -59,7 +65,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
 
   function draw(time: number) {
     frame = 0;
-    if (!print || !mesh || document.hidden || !root.getClientRects().length) {
+    if (!print || !mesh || !measureLayout || document.hidden || !root.getClientRects().length) {
       ending.pause();
       return;
     }
@@ -67,6 +73,11 @@ export function mountStage(root: HTMLElement, resuming = false) {
     root.dataset.source = 'mesh';
     root.dataset.stage = 'on';
     delete root.dataset.resuming;
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    if (!layout || width !== layoutWidth || height !== layoutHeight) {
+      layout = measureLayout(width,height);
+      layoutWidth = width; layoutHeight = height;
+    }
     const dt = Math.min(0.05, (time - last) / 1000);
     last = time;
     const idle = time - lastMove > 3400;
@@ -101,14 +112,10 @@ export function mountStage(root: HTMLElement, resuming = false) {
     const dissolve = docked
       ? 1 - beat(innerHeight * 0.1 - bounds[2].top, 0, innerHeight * 0.06)
       : seam;
-    const pose = docked
-      ? dockPose(docks, bounds)
-      : dockPose([heroDock], [openingRect]);
-    const shrink = 0.06 * dissolve;
-    pose.x += (pose.w * shrink) / 2;
-    pose.y += (pose.h * shrink) / 2;
-    pose.w *= 1 - shrink;
-    pose.h *= 1 - shrink;
+    // Within the sticky opening, the canvas belongs between the name and
+    // the SVG annotations. Return it to the fixed film layer for the docks.
+    if (!docked && canvas.parentElement !== openingPin) openingPin.append(canvas);
+    if (docked && canvas.parentElement !== root) root.insertBefore(canvas, opening);
     root.dataset.docked = String(docked);
     opening.style.setProperty('--sheet-shade', String(0.35 * seam));
     const exit = beat(p, 0.08, 0.28);
@@ -117,10 +124,8 @@ export function mountStage(root: HTMLElement, resuming = false) {
     root.style.setProperty('--intro-opacity', String(1 - exit));
     root.style.setProperty('--intro-hit', exit < 0.9 ? 'auto' : 'none');
     root.style.setProperty('--name-travel', exit * innerWidth * 0.15 + 'px');
-    root.style.setProperty(
-      '--readout-opacity',
-      String(beat(p, 0.43, 0.6) * (1 - beat(p, 0.65, 0.7)))
-    );
+    const readoutOpacity = beat(p, 0.43, 0.6) * (1 - beat(p, 0.65, 0.7));
+    root.style.setProperty('--readout-opacity',String(readoutOpacity));
     const inLedger =
       bounds[3].top < innerHeight * 0.65 && bounds[4].top > innerHeight * 0.45;
     const index = Number(ledger.dataset.roleIndex);
@@ -140,23 +145,12 @@ export function mountStage(root: HTMLElement, resuming = false) {
     const asideWeight =
       beat(innerHeight * 0.68 - asideRect.top, 0, innerHeight * 0.25) *
       (1 - beat(-mark.bottom, 0, innerHeight * 0.4));
-    if (asideWeight > 0) {
-      pose.x = mix(pose.x, mark.left, asideWeight);
-      pose.y = mix(pose.y, mark.top, asideWeight);
-      pose.w = mix(pose.w, mark.width, asideWeight);
-      pose.h = mix(pose.h, mark.height, asideWeight);
-    }
-    if (
-      docked &&
-      lastDock &&
-      Math.abs(lastDock.y - pose.y) < innerHeight * 0.6
-    ) {
-      const position = 1 - Math.exp(-dt * 14);
-      for (const k of ['x', 'y', 'w', 'h'] as const)
-        pose[k] = mix(lastDock[k], pose[k], position);
-      pose.angle = mix(lastDock.angle, pose.angle, 1 - Math.exp(-dt * 9));
-    }
-    lastDock = docked ? { ...pose } : undefined;
+    const viewport = {x:0,y:0,w:width,h:height};
+    const pose = docked
+      ? dockedLayout(mesh,layout.hero,viewport,bounds,docks,{x:mark.x,y:mark.y,w:mark.width,h:mark.height},asideWeight,lastDock,dt)
+      : {...layout.hero};
+    lastDock = docked ? pose : undefined;
+    pose.headPx *= 1-.06*dissolve;
     const coarsen = inLedger
       ? Math.max(0, 1 - (time - roleChange) / 250) * 0.4
       : 0;
@@ -169,12 +163,18 @@ export function mountStage(root: HTMLElement, resuming = false) {
     const angle = mesh ? Math.max(mesh.yaw[0], Math.min(mesh.yaw[1], turn + roleYaw)) : turn;
     // Cache indistinguishable sub-pixel turns at rest. Pins use this exact pose.
     const renderedYaw = Math.round(angle * 1000) / 1000;
-    const headPx = Math.max(1, pose.h / mesh.framing.height);
-    const placement = {cx:pose.x+pose.w/2, eyeY:pose.y+pose.h/2+mesh.framing.centerY*headPx,
-      headPx, angle:pose.angle, clip:docked ? pose : null};
-    const view = camera(canvas.clientWidth,canvas.clientHeight,placement);
+    const view = camera(width,height,pose);
     syncPins(p, renderedYaw, mesh, view);
-    print.render({pose:placement, view, rect:pose, keep:[], yaw:renderedYaw, dissolve, cellCss:cell, seal},time);
+    const keep = [];
+    if (!docked && (exit<1 || readoutOpacity>0)) {
+      const region = box(openingPin);
+      const copy = readoutOpacity>0 ? layout.proofCopy : layout.arrivalCopy;
+      keep.push(...copy.map(r => ({...r,x:r.x+region.x,y:r.y+region.y})));
+    }
+    if (docked && bounds[5].top<height) {
+      keep.push(...layout.contactCopy.map(r => ({...r,x:r.x+bounds[5].left,y:r.y+bounds[5].top})));
+    }
+    print.render({pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, dissolve, cellCss:cell, seal},time);
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
     const heading = arrival.heading(degrees, idle);
@@ -191,6 +191,8 @@ export function mountStage(root: HTMLElement, resuming = false) {
     generation++;
     request?.abort();
     mesh = undefined;
+    measureLayout = undefined; layout = undefined; lastDock = undefined;
+    if (canvas.parentElement === openingPin) root.insertBefore(canvas,opening);
     ending.source(false);
     cancelFrame(frame);
     frame = 0;
@@ -221,6 +223,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
       if (generation !== token) return;
       print.useMesh(data);
       mesh = data.info;
+      measureLayout = heroLayout(root,data);
       renderFrame(performance.now());
     } catch {
       if (generation === token) stop();
@@ -269,11 +272,14 @@ export function mountStage(root: HTMLElement, resuming = false) {
     },
     opts
   );
-  const resize = new ResizeObserver(schedule);
+  window.addEventListener('resize', invalidate, opts);
+  document.fonts.addEventListener('loadingdone', invalidate, opts);
+  const resize = new ResizeObserver(invalidate);
   resize.observe(root);
   const debugWindow = window as Window & { __stage?: { probe(): unknown } };
   if (new URLSearchParams(location.search).has('debug'))
-    debugWindow.__stage = { probe: () => print?.probe() ?? {ready:false} };
+    debugWindow.__stage = { probe: () => ({...print?.probe(),ready:!!layout && !!print,
+      silhouetteHalf:layout?.half, nameGap:layout?.gap}) };
   void configure();
   return () => {
     delete debugWindow.__stage;
