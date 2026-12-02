@@ -2,8 +2,8 @@ import { project, type Camera } from './engine/camera';
 import { beat } from './scenes';
 import { deform, landmarks, type Anchor, type BustInfo } from './deform';
 
-function projectAnchor(anchor: Anchor, yaw: number, view: Camera) {
-  const { p, n } = deform(anchor, yaw);
+function projectAnchor(anchor: Anchor, yaw: number, pitch: number, nod: BustInfo['nod'], view: Camera) {
+  const { p, n } = deform(anchor, yaw, pitch, nod);
   const vx = -p[0], vy = -p[1], vz = view.distance - p[2];
   const facing = (n[0]*vx+n[1]*vy+n[2]*vz) / (Math.hypot(...n)*Math.hypot(vx,vy,vz));
   return { ...project(p, view), visibility: beat(facing,.08,.4) };
@@ -17,12 +17,12 @@ export function measurePins(root: HTMLElement) {
     path:g.querySelector('path')!, rings:g.querySelectorAll('circle'),
   }));
   const svg = section.querySelector('svg')!;
-  return (p: number, yaw: number, info: BustInfo, view: Camera) => {
+  return (p: number, yaw: number, pitch: number, info: BustInfo, view: Camera) => {
     const base = svg.getBoundingClientRect();
     const fade = 1-beat(p,.65,.70);
     links.forEach((li,i)=>{
       const reveal = beat(p,.24+i*.044,.34+i*.05)*fade;
-      const anchor=projectAnchor(info.anchors[landmarks[i]],yaw,view);
+      const anchor=projectAnchor(info.anchors[landmarks[i]],yaw,pitch,info.nod,view);
       li.style.setProperty('--pin-opacity',String(reveal*(.42+.58*anchor.visibility)));
       li.style.pointerEvents=reveal>.3?'auto':'none';
       const group=groups[i];

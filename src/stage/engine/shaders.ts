@@ -6,7 +6,8 @@ const key = [Math.sin(LIGHT.azimuth)*Math.cos(LIGHT.elevation), Math.sin(LIGHT.e
 const meshSpace = `
 layout(location=0) in vec3 position;
 uniform vec3 uMin, uExtent;
-uniform float uTurn;
+uniform float uTurn, uPitch;
+uniform vec2 uNod;
 const vec3 keyLight = ${v(key)};
 ${deformGLSL}
 vec4 shadowClip(vec3 world) {
@@ -20,7 +21,7 @@ export const shadowVS = `#version 300 es
 ${meshSpace}
 void main() {
   vec3 p = uMin + position*uExtent, unused = vec3(0.);
-  twist(p, unused, uTurn);
+  twist(p, unused, uTurn, uPitch, uNod);
   gl_Position = shadowClip(p);
 }`;
 export const shadowFS = `#version 300 es
@@ -38,7 +39,7 @@ void main() {
   world = uMin + uExtent*position;
   normal = vec3(oct, 1.-abs(oct.x)-abs(oct.y));
   normal.xy -= max(-normal.z,0.) * mix(vec2(-1.),vec2(1.),greaterThanEqual(oct,vec2(0.)));
-  twist(world, normal, uTurn);
+  twist(world, normal, uTurn, uPitch, uNod);
   normal = normalize(normal);
   shadowCoord = .5 + .5*shadowClip(world + normal*${f(LIGHT.normalBias)}).xyz;
   surface = baked;

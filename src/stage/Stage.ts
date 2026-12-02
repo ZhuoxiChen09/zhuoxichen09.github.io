@@ -1,3 +1,4 @@
+import { spring, unit } from './engine/motion';
 import { arrival } from '../content';
 import { letterPlayback } from './letter';
 import { makePrint } from './print';
@@ -34,17 +35,14 @@ export function mountStage(root: HTMLElement, resuming = false) {
   let mesh: BustInfo | undefined;
   let request: AbortController | undefined;
   let last = 0,
-    yaw = 0,
-    velocity = 0,
     lastMove = -Infinity;
+  const followYaw = spring(4.6), followPitch = spring(4.6), followRole = spring(4.6);
   const pointer = [-1000, -1000];
   const ledger = root.querySelector<HTMLElement>('#experience')!;
   const aside = root.querySelector<HTMLElement>('#aside')!;
   const asideMark = aside.querySelector<HTMLElement>('[data-dock=aside]')!;
   let previousRole = -1,
-    roleChange = -1000,
-    roleYaw = 0,
-    roleVelocity = 0;
+    roleChange = -1000;
   let lastDock: Placement | undefined;
   let measureLayout: ReturnType<typeof heroLayout> | undefined;
   let layout: ReturnType<NonNullable<typeof measureLayout>> | undefined;
@@ -72,17 +70,16 @@ export function mountStage(root: HTMLElement, resuming = false) {
       layout = measureLayout(width,height);
       layoutWidth = width; layoutHeight = height;
     }
-    const dt = Math.min(0.05, (time - last) / 1000);
+    const elapsed = Math.max(0, (time - last) / 1000);
+    const dt = Math.min(0.05, elapsed);
     last = time;
     const idle = time - lastMove > 3400;
-    const target = idle
-      ? Math.sin(time / 3600) * 0.48
-      : (pointer[0] / innerWidth) * 2 - 1;
-    const delta = yaw - target,
-      spring = velocity + 4.6 * delta,
-      decay = Math.exp(-4.6 * dt);
-    yaw = target + (delta + spring * dt) * decay;
-    velocity = (velocity - 4.6 * spring * dt) * decay;
+    const {cx,eyeY} = layout.hero;
+    const u = unit((pointer[0]-cx)/(width/2));
+    const v = unit((pointer[1]-eyeY)/(pointer[1]<eyeY ? eyeY : height-eyeY));
+    const phase = time*2*Math.PI/22000;
+    const yaw = followYaw(idle ? .9*Math.sin(phase) : 1.25*Math.sign(u)*Math.abs(u)**1.3, elapsed);
+    const pitch = followPitch(idle ? .05*Math.cos(phase) : .16*v, elapsed);
     const bounds = sections.map((s) => s.getBoundingClientRect());
     const letterBeat = beat(
       innerHeight * 0.9 - bounds[5].top,
@@ -114,7 +111,9 @@ export function mountStage(root: HTMLElement, resuming = false) {
     opening.style.setProperty('--sheet-shade', String(0.35 * seam));
     const exit = beat(p, 0.08, 0.28);
     // Arrive settles front-on. A small pointer-driven turn remains on Measure.
-    const turn = yaw * (.5 * (1 - exit) + (idle ? 0 : .24) * beat(p, .28, .5)) * (1 - seam);
+    const influence = idle ? 0 : beat(p, .28, .5);
+    const turn = yaw * (1-exit + influence*.3/1.25) * (1-seam);
+    const nod = pitch * (1-exit + influence*.06/.16) * (1-seam);
     root.style.setProperty('--intro-opacity', String(1 - exit));
     root.style.setProperty('--intro-hit', exit < 0.9 ? 'auto' : 'none');
     root.style.setProperty('--name-travel', exit * innerWidth * 0.15 + 'px');
@@ -128,10 +127,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
       roleChange = time;
     }
     const roleTarget = inLedger ? (index - 3) * Math.PI / 36 : 0;
-    const roleDelta = roleYaw - roleTarget;
-    const roleSpring = roleVelocity + 4.6 * roleDelta;
-    roleYaw = roleTarget + (roleDelta + roleSpring * dt) * decay;
-    roleVelocity = (roleVelocity - 4.6 * roleSpring * dt) * decay;
+    const roleYaw = followRole(roleTarget, elapsed);
     const asideRect = aside.getBoundingClientRect();
     const mark = asideMark.getBoundingClientRect();
     // The short Aside can share a viewport with Letter. Hold the print on its
@@ -158,7 +154,8 @@ export function mountStage(root: HTMLElement, resuming = false) {
     // Keep the existing milliradian turn steps for the dial, mesh and pins.
     const renderedYaw = Math.round(angle * 1000) / 1000;
     const view = camera(width,height,pose);
-    syncPins(p, renderedYaw, mesh, view);
+    const renderedPitch = Math.round(nod*1000)/1000;
+    syncPins(p, renderedYaw, renderedPitch, mesh, view);
     const keep = [];
     if (!docked && (exit<1 || readoutOpacity>0)) {
       const region = box(openingPin);
@@ -168,7 +165,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
     if (docked && bounds[5].top<height) {
       keep.push(...layout.contactCopy.map(r => ({...r,x:r.x+bounds[5].left,y:r.y+bounds[5].top})));
     }
-    print.render({pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, dissolve, cellCss:cell, seal},time);
+    print.render({pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, dissolve, cellCss:cell, seal},time);
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
     const heading = arrival.heading(degrees, idle);

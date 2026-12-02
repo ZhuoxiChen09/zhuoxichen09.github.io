@@ -173,7 +173,8 @@ async function bustChecks(browser) {
       }
       if (probe.record && this.canvas.classList.contains('print-stage')) {
         const yaw = this.getUniform(probe.active, locate.call(this,probe.active,'uTurn'));
-        probe.draws.push({lit:probe.active===probe.lit, yaw, width:this.getParameter(this.VIEWPORT)[2]});
+        const pitch = this.getUniform(probe.active,locate.call(this,probe.active,'uPitch'));
+        probe.draws.push({lit:probe.active===probe.lit, yaw, pitch, width:this.getParameter(this.VIEWPORT)[2]});
       }
       return draw.apply(this,args);
     };
@@ -198,7 +199,7 @@ async function bustChecks(browser) {
   const bytes = await page.evaluate(() => [...performance.getEntriesByType('navigation'),
     ...performance.getEntriesByType('resource')].reduce((sum,e) => sum + e.transferSize, 0));
   check(bytes >= bin.length && bytes <= 4_000_000, 'cold desktop first load: ' + bytes + ' transfer bytes');
-  await printChecks(page);
+  await printChecks(page,indices);
   await page.locator('.opening').evaluate(el => scrollTo(0,(el.offsetHeight-innerHeight)*.61));
   await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.proof-readout')).opacity)>.99);
   const readoutClear = await page.evaluate(() => {
@@ -218,67 +219,7 @@ async function bustChecks(browser) {
       const {lit} = window.bustProbe, gl = document.querySelector('.print-stage').getContext('webgl2');
       return gl.getUniform(lit, gl.getUniformLocation(lit,'uTurn')) * sign > .15;
     }, x < 720 ? -1 : 1);
-    const result = await page.evaluate(indices => {
-      const {lit,print,vao} = window.bustProbe;
-      const gl = document.querySelector('.print-stage').getContext('webgl2');
-      const get = (program,name) => gl.getUniform(program, gl.getUniformLocation(program,name));
-      const viewport = get(print,'uViewport'), canvas = gl.canvas.getBoundingClientRect();
-      // Transform feedback runs the shipped vertex shader on the live vertex array.
-      // Read back the clip positions and normals without using the JS deform twin.
-      const program = gl.createProgram();
-      const vs = gl.getAttachedShaders(lit).find(s => gl.getShaderParameter(s,gl.SHADER_TYPE) === gl.VERTEX_SHADER);
-      gl.attachShader(program,vs);
-      const fs = gl.createShader(gl.FRAGMENT_SHADER);
-      gl.shaderSource(fs,'#version 300 es\nprecision mediump float; out vec4 c; void main(){c=vec4(1.);}');
-      gl.compileShader(fs);
-      gl.attachShader(program,fs);
-      gl.transformFeedbackVaryings(program,['gl_Position','normal','world'],gl.INTERLEAVED_ATTRIBS);
-      gl.linkProgram(program);
-      if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
-      gl.useProgram(program);
-      for (const key of ['uMin','uExtent']) gl.uniform3fv(gl.getUniformLocation(program,key),get(lit,key));
-      gl.uniform1f(gl.getUniformLocation(program,'uTurn'),get(lit,'uTurn'));
-      gl.uniformMatrix4fv(gl.getUniformLocation(program,'uView'),false,get(lit,'uView'));
-      gl.bindVertexArray(vao);
-      const buffer = gl.createBuffer();
-      const values = new Float32Array(indices.length*10);
-      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,buffer);
-      gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,values.byteLength,gl.STREAM_READ);
-      gl.enable(gl.RASTERIZER_DISCARD);
-      gl.beginTransformFeedback(gl.POINTS);
-      for (const i of indices) gl.drawArrays(gl.POINTS,i,1);
-      gl.endTransformFeedback();
-      gl.disable(gl.RASTERIZER_DISCARD);
-      gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER,0,values);
-      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,null);
-      gl.bindVertexArray(null);
-      gl.useProgram(print);
-      gl.deleteBuffer(buffer);
-      gl.deleteShader(fs); gl.deleteProgram(program);
-      const svg = document.querySelector('.pin-leaders').getBoundingClientRect();
-      const labels = document.querySelectorAll('.proof-pins li');
-      let pixels = 0, opacity = 0, leaders = 0;
-      let markers = true;
-      document.querySelectorAll('.pin-leaders g').forEach((group,i) => {
-        const dot = group.querySelector('circle'), k = i*10, w = values[k+3];
-        const x = (1+values[k]/w)*viewport[0]/2, y = (1-values[k+1]/w)*viewport[1]/2;
-        const line = group.querySelector('path'), end = line.getPointAtLength(line.getTotalLength());
-        const gpuX = canvas.x+x*canvas.width/viewport[0], gpuY = canvas.y+y*canvas.height/viewport[1];
-        pixels = Math.max(pixels,Math.hypot(svg.x+end.x-gpuX, svg.y+end.y-gpuY));
-        pixels = Math.max(pixels,Math.hypot(svg.x+dot.cx.baseVal.value-gpuX,svg.y+dot.cy.baseVal.value-gpuY));
-        const eye = [-values[k+7], -values[k+8], get(lit,'uDistance')-values[k+9]];
-        const n = values.subarray(k+4,k+7);
-        const facing = eye.reduce((dot,v,j) => dot+v*n[j],0)/(Math.hypot(...eye)*Math.hypot(...n));
-        const t = Math.min(1,Math.max(0,(facing-.08)/.32));
-        opacity = Math.max(opacity,Math.abs(Number(getComputedStyle(labels[i]).opacity)-(.42+.58*t*t*(3-2*t))));
-        leaders = Math.max(leaders,Math.abs(Number(getComputedStyle(line).opacity)-.55*t*t*(3-2*t)));
-        const inner = group.querySelector('circle:last-child'), lime = 'rgb(215, 242, 100)';
-        markers &&= dot.r.baseVal.value===5.5 && Math.abs(inner.r.baseVal.value-1.6)<.0001 &&
-          getComputedStyle(dot).stroke===lime && parseFloat(getComputedStyle(dot).strokeWidth)===1.2 &&
-          getComputedStyle(inner).fill===lime;
-      });
-      return {pixels,opacity,leaders,markers};
-    }, indices);
+    const result = await pinProjection(page,indices);
     check(result.pixels < .1 && result.opacity < .001,
       'six pins during ' + (x<720?'left':'right') + ' turn: GPU error ' + result.pixels.toFixed(3) +
       'px, label opacity error ' + result.opacity.toFixed(5));
@@ -382,9 +323,89 @@ async function blockedPosters(browser) {
   }
 }
 
-async function printChecks(page) {
-  await page.mouse.move(-40,-40);
-  await page.waitForTimeout(4000);
+async function pinProjection(page, indices) {
+  return page.evaluate(indices => {
+      const {lit,print,vao} = window.bustProbe;
+      const gl = document.querySelector('.print-stage').getContext('webgl2');
+      const get = (program,name) => gl.getUniform(program, gl.getUniformLocation(program,name));
+      const viewport = get(print,'uViewport'), canvas = gl.canvas.getBoundingClientRect();
+      // Transform feedback runs the shipped vertex shader on the live vertex array.
+      // Read back the clip positions and normals without using the JS deform twin.
+      const program = gl.createProgram();
+      const vs = gl.getAttachedShaders(lit).find(s => gl.getShaderParameter(s,gl.SHADER_TYPE) === gl.VERTEX_SHADER);
+      gl.attachShader(program,vs);
+      const fs = gl.createShader(gl.FRAGMENT_SHADER);
+      gl.shaderSource(fs,'#version 300 es\nprecision mediump float; out vec4 c; void main(){c=vec4(1.);}');
+      gl.compileShader(fs);
+      gl.attachShader(program,fs);
+      gl.transformFeedbackVaryings(program,['gl_Position','normal','world'],gl.INTERLEAVED_ATTRIBS);
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+      gl.useProgram(program);
+      for (const key of ['uMin','uExtent']) gl.uniform3fv(gl.getUniformLocation(program,key),get(lit,key));
+      for (const key of ['uTurn','uPitch']) gl.uniform1f(gl.getUniformLocation(program,key),get(lit,key));
+      gl.uniform2fv(gl.getUniformLocation(program,'uNod'),get(lit,'uNod'));
+      gl.uniformMatrix4fv(gl.getUniformLocation(program,'uView'),false,get(lit,'uView'));
+      gl.bindVertexArray(vao);
+      const buffer = gl.createBuffer();
+      const values = new Float32Array(indices.length*10);
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,buffer);
+      gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,values.byteLength,gl.STREAM_READ);
+      gl.enable(gl.RASTERIZER_DISCARD);
+      gl.beginTransformFeedback(gl.POINTS);
+      for (const i of indices) gl.drawArrays(gl.POINTS,i,1);
+      gl.endTransformFeedback();
+      gl.disable(gl.RASTERIZER_DISCARD);
+      gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER,0,values);
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,null);
+      gl.bindVertexArray(null);
+      gl.useProgram(print);
+      gl.deleteBuffer(buffer);
+      gl.deleteShader(fs); gl.deleteProgram(program);
+      const svg = document.querySelector('.pin-leaders').getBoundingClientRect();
+      const labels = document.querySelectorAll('.proof-pins li');
+      let pixels = 0, opacity = 0, leaders = 0;
+      let markers = true;
+      document.querySelectorAll('.pin-leaders g').forEach((group,i) => {
+        const dot = group.querySelector('circle'), k = i*10, w = values[k+3];
+        const x = (1+values[k]/w)*viewport[0]/2, y = (1-values[k+1]/w)*viewport[1]/2;
+        const line = group.querySelector('path'), end = line.getPointAtLength(line.getTotalLength());
+        const gpuX = canvas.x+x*canvas.width/viewport[0], gpuY = canvas.y+y*canvas.height/viewport[1];
+        pixels = Math.max(pixels,Math.hypot(svg.x+end.x-gpuX, svg.y+end.y-gpuY));
+        pixels = Math.max(pixels,Math.hypot(svg.x+dot.cx.baseVal.value-gpuX,svg.y+dot.cy.baseVal.value-gpuY));
+        const eye = [-values[k+7], -values[k+8], get(lit,'uDistance')-values[k+9]];
+        const n = values.subarray(k+4,k+7);
+        const facing = eye.reduce((dot,v,j) => dot+v*n[j],0)/(Math.hypot(...eye)*Math.hypot(...n));
+        const t = Math.min(1,Math.max(0,(facing-.08)/.32));
+        opacity = Math.max(opacity,Math.abs(Number(getComputedStyle(labels[i]).opacity)-(.42+.58*t*t*(3-2*t))));
+        leaders = Math.max(leaders,Math.abs(Number(getComputedStyle(line).opacity)-.55*t*t*(3-2*t)));
+        const inner = group.querySelector('circle:last-child'), lime = 'rgb(215, 242, 100)';
+        markers &&= dot.r.baseVal.value===5.5 && Math.abs(inner.r.baseVal.value-1.6)<.0001 &&
+          getComputedStyle(dot).stroke===lime && parseFloat(getComputedStyle(dot).strokeWidth)===1.2 &&
+          getComputedStyle(inner).fill===lime;
+      });
+      return {pixels,opacity,leaders,markers};
+    }, indices);
+}
+
+// Read the submitted uniforms on animation frames. Repeated stationary events
+// keep the pointer active even on low-frame-rate software renderers.
+async function settle(page, x, y, yaw, pitch) {
+  return page.evaluate(async ({x,y,yaw,pitch}) => {
+    const gl = document.querySelector('.print-stage').getContext('webgl2'), {lit} = window.bustProbe;
+    const angle = name => gl.getUniform(lit,gl.getUniformLocation(lit,name));
+    for (let frames=1; frames<=90; frames++) {
+      dispatchEvent(new PointerEvent('pointermove',{clientX:x,clientY:y,pointerType:'mouse'}));
+      await new Promise(requestAnimationFrame);
+      if (Math.abs(angle('uTurn')-yaw)<.0006 && Math.abs(angle('uPitch')-pitch)<.0006) return frames;
+    }
+    return 0;
+  },{x,y,yaw,pitch});
+}
+
+async function printChecks(page,indices) {
+  const eye = await page.evaluate(() => window.__stage.probe().eyeY);
+  await settle(page,720,eye,0,0);
   const inspect = () => page.evaluate(() => {
     const record = window.bustProbe;
     record.draws = [];
@@ -419,13 +440,18 @@ async function printChecks(page) {
     'hero scale '+headPx+' CSS px, scene '+cells.join(' × ')+' cells');
   check(rest.chest>0 && rest.scissor===false,'unclipped hero: '+rest.chest+' bottom-column pixels, scissor '+rest.scissor);
   check(rest.copy===0 && rest.stats.keepOutPainted===0,'lede, actions and caption: '+rest.copy+' painted pixels inside padding');
-  for (const x of [20,1420]) {
-    await page.mouse.move(x,400);
-    await page.waitForTimeout(2500);
+  for (const [x,y] of [[0,0],[1440,900],[0,900],[1440,0]]) {
+    const yaw = x ? 1.25 : -1.25, pitch = y ? .16 : -.16;
+    const frames = await settle(page,x,y,yaw,pitch);
     const side = await inspect();
+    const pins = await pinProjection(page,indices);
+    check(frames>0 && Math.abs(side.stats.yaw-yaw)<.0006 && Math.abs(side.stats.pitch-pitch)<.0006,
+      'corner '+[x,y]+' reached '+[side.stats.yaw,side.stats.pitch]+' in '+frames+' frames');
+    check(pins.pixels<=1.5,'six projected pins at '+[yaw,pitch]+': '+pins.pixels.toFixed(4)+'px');
+    if (process.env.STAGE_CAPTURES) await page.screenshot({path:process.env.STAGE_CAPTURES+'/turn-'+x+'-nod-'+y+'.png'});
     check(side.names===0,'name boxes at pointer x='+x+': '+side.names+' painted pixels');
     const [shadow,lit] = side.draws;
-    check(side.draws.length===2 && !shadow.lit && shadow.width===2048 && lit.lit && lit.yaw===shadow.yaw,
+    check(side.draws.length===2 && !shadow.lit && shadow.width===2048 && lit.lit && lit.yaw===shadow.yaw && lit.pitch===shadow.pitch,
       'shadow and scene drew the same pose at x='+x+' · '+JSON.stringify(side.draws));
   }
   await page.mouse.move(470,460);
