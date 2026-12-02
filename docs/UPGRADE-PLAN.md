@@ -312,7 +312,7 @@ Turn the owner's phone scan into a Heliotrope-style live bust that replaces the 
 
 BUILD
 1. scripts/scan/prepare.py (Blender, run with `blender -b -P`):
-   - FIRST, the owner's natural clean-up (owner request, 2 Dec 2026: "remove the uneven face and shoulders, keep it natural"). Run site-materials scan/tools/sculpt.py on head-raw.glb with --head-sym 0.5 --torso-sym 0.7 (and --slim 0.04 only if the owner picked option C). It levels the shoulders (the right shoulder is ~2 cm low in the raw scan) and moves the face halfway toward symmetric. Read the method and numbers in scan/SCAN-NOTES.md. Do not mirror the model: the scan is already in true orientation;
+   - FIRST, the owner's natural clean-up (owner request, 2 Dec 2026: "remove the uneven face and shoulders, keep it natural"). Run site-materials scan/tools/sculpt.py on head-raw.glb with --head-sym 0.5 --torso-sym 0.7 (and --slim 0.04 only if the owner picked option C). It levels the shoulders (the right shoulder is ~2 cm low in the raw scan) and moves the face halfway toward symmetric. Then run scan/tools/hair.py (the owner's side-swept fringe and volume, from refs/ref-hair-expression.png) and scan/tools/expr.py (closed, lightly pressed lips instead of the scan's relaxed pout). Only the head and neck matter; the clothing may be replaced later. Read the method, numbers and limits in scan/SCAN-NOTES.md. Do not mirror the model: the scan is already in true orientation;
    - crop at mid-chest;
    - normalise chin-to-crown = 1, eye line y = 0, facing −z;
    - Laplacian or Taubin smooth; voxel remesh ~1.5mm if non-manifold;
