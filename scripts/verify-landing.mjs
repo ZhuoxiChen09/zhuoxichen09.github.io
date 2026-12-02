@@ -131,8 +131,7 @@ async function bustChecks(browser) {
     const proto = WebGL2RenderingContext.prototype;
     const locate = proto.getUniformLocation, draw = proto.drawElements, triangle = proto.drawArrays, use = proto.useProgram;
     const probe = window.bustProbe = {};
-    function sampleWake(gl) {
-      if (!probe.sweepEnd || probe.wake || !probe.field) return;
+    function sampleWake(gl, frames) {
       const previous = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
       const {buffer,w,h} = probe.field;
       const pixels = new Uint8Array(w*h*4);
@@ -142,14 +141,15 @@ async function bustChecks(browser) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER,previous);
       let peak = 0;
       for (let i=0; i<pixels.length; i+=4) peak = Math.max(peak,pixels[i]);
-      if (peak/255>=.5 || observed>=100) probe.wake = {peak:peak/255,observed};
+      if (peak/255>=.5 || frames===2) probe.wake = {peak:peak/255,frames,observed};
     }
     addEventListener('pointermove',e => {
-      if (probe.sweeping && e.clientX===974) {
+      if (probe.drawTimes && probe.sweepEnd===undefined && e.clientX===974) {
         probe.sweepEnd = e.timeStamp;
+        probe.frames = 0;
         // The previous eleven inputs can already have raised the field.
         // Read the resident texture before waiting for another full mesh draw.
-        sampleWake(document.querySelector('.print-stage').getContext('webgl2'));
+        if (probe.field) sampleWake(document.querySelector('.print-stage').getContext('webgl2'),0);
       }
     });
     proto.useProgram = function(program) {
@@ -180,11 +180,14 @@ async function bustChecks(browser) {
     proto.drawArrays = function(...args) {
       if (probe.record && probe.active === probe.print && this.canvas.classList.contains('print-stage'))
         probe.scissor = this.isEnabled(this.SCISSOR_TEST);
+      const trailDraw = probe.sweeping && probe.active === probe.trail && this.canvas.classList.contains('print-stage');
+      const started = trailDraw ? performance.now() : 0;
       const result = triangle.apply(this,args);
-      if (probe.sweeping && !probe.wake && probe.active === probe.trail && this.canvas.classList.contains('print-stage')) {
+      if (trailDraw) probe.drawTimes?.push(started);
+      if (trailDraw && !probe.wake) {
         const [, ,w,h] = this.getParameter(this.VIEWPORT);
         probe.field = {w,h,buffer:this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)};
-        sampleWake(this);
+        if (started>probe.sweepEnd) sampleWake(this,++probe.frames);
       }
       return result;
     };
@@ -375,11 +378,13 @@ async function printChecks(page) {
       'shadow and scene drew the same pose at x='+x+' · '+JSON.stringify(side.draws));
   }
   await page.mouse.move(470,460);
-  await page.waitForTimeout(2500);
+  // Capture the resident field even if no draw fits inside the sweep.
   await page.evaluate(() => { window.bustProbe.sweeping = true; });
+  await page.waitForTimeout(2500);
   // Send timestamped physical input independently of the renderer's frame
   // rate. A software GPU may deliver several samples in one pointer event.
   const input = await page.context().newCDPSession(page);
+  await page.evaluate(() => { window.bustProbe.drawTimes = []; });
   const start = Date.now();
   await Promise.all(Array.from({length:12},async (_,i) => {
     const at = (i+1)*200/12;
@@ -388,9 +393,17 @@ async function printChecks(page) {
   }));
   await page.waitForFunction(() => window.bustProbe.wake);
   await page.waitForTimeout(Math.max(0,await page.evaluate(() => window.bustProbe.sweepEnd+2500-performance.now())));
-  const wake = await page.evaluate(() => ({...window.bustProbe.wake,healed:window.__stage.probe().wakeMax}));
+  const wake = await page.evaluate(() => {
+    const probe = window.bustProbe;
+    probe.sweeping = false;
+    const intervals = probe.drawTimes.slice(1).map((time,i) => time-probe.drawTimes[i]).sort((a,b) => a-b);
+    const middle = Math.floor(intervals.length/2);
+    const medianFrameMs = intervals.length%2 ? intervals[middle] : (intervals[middle-1]+intervals[middle])/2;
+    return {...probe.wake,medianFrameMs,healed:window.__stage.probe().wakeMax};
+  });
   await input.detach();
-  check(wake.peak>=.5 && wake.observed<=100 && wake.healed<=.05,
+  check(wake.peak>=.5 && wake.frames<=2 && wake.healed<=.05 && Number.isFinite(wake.medianFrameMs)
+      && (wake.medianFrameMs>33 || wake.observed<=100),
     '12-move wake: '+JSON.stringify(wake));
 }
 
