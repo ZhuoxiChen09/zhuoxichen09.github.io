@@ -331,6 +331,57 @@ async function bustChecks(browser) {
   }
 }
 
+
+async function blockedPosters(browser) {
+  for (const mode of ['reduced', 'phone', 'no-webgl', 'lost-context']) {
+    const page = await browser.newPage({
+      viewport: mode === 'phone' ? {width:390,height:844} : {width:1440,height:900},
+      reducedMotion:mode === 'reduced' ? 'reduce' : 'no-preference',
+    });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    if (mode === 'no-webgl') await page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function(type,...args) {
+        return type === 'webgl2' ? null : get.call(this,type,...args);
+      };
+    });
+    const selector = '#portrait-mount img, img.film-still';
+    if (mode === 'lost-context') {
+      await page.goto(base);
+      await page.locator('.film[data-stage=on]').waitFor();
+      await page.route('**/bust-fallback.webp*', route => route.abort());
+      await page.evaluate(selector => {
+        document.querySelector('.print-stage').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();
+        for (const img of document.querySelectorAll(selector)) img.src = '/media/bust-fallback.webp?retry';
+      }, selector);
+    } else {
+      await page.route('**/bust-fallback.webp*', route => route.abort());
+      // Hold hydration until the prerendered hero has genuinely failed.
+      let resume;
+      const paused = new Promise(resolve => { resume = resolve; });
+      await page.route('**/assets/*.js', async route => { await paused; await route.continue(); });
+      const navigation = page.goto(base);
+      await page.waitForFunction(() => {
+        const img = document.querySelector('#portrait-mount img');
+        return img && img.complete && !img.naturalWidth;
+      });
+      resume();
+      await navigation;
+    }
+    await page.locator('.film[data-stage=still]').waitFor();
+    const images = page.locator(selector);
+    const boxes = await images.evaluateAll(imgs => imgs.map(img => ({
+      opacity:getComputedStyle(img).opacity, height:img.getBoundingClientRect().height,
+    })));
+    const named = await page.getByRole('img', {name:content.person.portraitAlt,exact:true}).and(images).count();
+    check(boxes.length === 5 && named === boxes.length && boxes.every(b => b.opacity === '0' && b.height > 0)
+      && errors.length === 0, mode + ' blocked poster: ' + JSON.stringify({boxes,named,errors}));
+    if (process.env.STAGE_CAPTURES) await page.screenshot({path:process.env.STAGE_CAPTURES+'/poster-'+mode+'.png'});
+    await page.close();
+  }
+}
+
 async function printChecks(page) {
   await page.mouse.move(-40,-40);
   await page.waitForTimeout(4000);
@@ -800,6 +851,7 @@ let browser;
 try {
   await waitForServer();
   browser = await chromium.launch();
+  await blockedPosters(browser);
   await bustChecks(browser);
   await invalidReload(browser, false);
   await invalidReload(browser, true);

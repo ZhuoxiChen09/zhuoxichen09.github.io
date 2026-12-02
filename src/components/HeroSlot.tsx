@@ -2,8 +2,20 @@ import { Link } from 'react-router';
 import { arrival, person, ui } from '../content';
 import { portrait } from '../stage/sources';
 
+function hideMissingPoster(image: HTMLImageElement) {
+  const film = image.closest<HTMLElement>('.film');
+  if (film) film.dataset.posterMissing = '';
+}
+
+function Portrait({hero = false}: {hero?: boolean}) {
+  return <img src={portrait} alt={person.portraitAlt} className={hero ? undefined : 'film-still'}
+    loading={hero ? 'eager' : 'lazy'} fetchPriority={hero ? 'high' : undefined}
+    ref={image => { if (image?.complete && !image.naturalWidth) hideMissingPoster(image); }}
+    onError={event => hideMissingPoster(event.currentTarget)} />;
+}
+
 export function FilmStill() {
-  return <img className="film-still" src={portrait} alt="" loading="lazy" />;
+  return <Portrait />;
 }
 
 export default function HeroSlot() {
@@ -24,7 +36,7 @@ export default function HeroSlot() {
       </div>
       <div className="dock" data-dock="arrive">
         <div id="portrait-mount">
-          <img src={portrait} alt={person.portraitAlt} fetchPriority="high" />
+          <Portrait hero />
           {__MEDIA__.includes('/media/arrive.mp4') && <video data-film="arrive" data-src="/media/arrive.mp4" muted playsInline preload="none" aria-hidden="true" />}
           {__MEDIA__.includes('/media/cross.mp4') && <video data-film="cross" data-src="/media/cross.mp4" muted playsInline preload="none" aria-hidden="true" />}
         </div>

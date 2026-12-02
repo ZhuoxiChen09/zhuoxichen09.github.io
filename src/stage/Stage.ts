@@ -1,7 +1,7 @@
 import { arrival } from '../content';
 import { letterPlayback } from './letter';
 import { makePrint } from './print';
-import { loadMesh, portrait, still } from './sources';
+import { loadMesh, still } from './sources';
 import type { BustInfo } from './deform';
 import { camera, type Placement } from './engine/camera';
 import { box, dockedLayout, heroLayout, imageRect } from './engine/layout';
@@ -28,16 +28,6 @@ export function mountStage(root: HTMLElement, resuming = false) {
   );
   const events = new AbortController();
   const opts = { signal: events.signal };
-  function recoverPoster(image: EventTarget | null) {
-    if (image instanceof HTMLImageElement && image.getAttribute('src') === portrait) {
-      // Preserve the alt text for assistive technology and the poster's layout box.
-      image.style.opacity = '0';
-    }
-  }
-  root.addEventListener('error', e => recoverPoster(e.target), { ...opts, capture: true });
-  root.querySelectorAll<HTMLImageElement>('img').forEach(image => {
-    if (image.complete && !image.naturalWidth) recoverPoster(image);
-  });
   let print: ReturnType<typeof makePrint>,
     generation = 0,
     frame = 0;

@@ -5,6 +5,7 @@
 .film[data-stage=on] .print-stage { display:block; position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:2; }
 .film[data-stage=on] :is(.dock > img, #portrait-mount img) { opacity:0; }
 .film[data-stage=on][data-resuming] :is(.dock > img, #portrait-mount img) { opacity:1; }
+.film[data-poster-missing] :is(#portrait-mount img, img.film-still) { opacity:0; }
 .archive-control { background-position:center; background-repeat:no-repeat; background-size:contain; }
 main:not([data-archive-mode=shelf]) .print-stage { visibility:hidden; }
 .arrival {
