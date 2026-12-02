@@ -85,14 +85,25 @@ async function frozen(browser, label, options) {
 async function arrivalGap(browser) {
   for (const [width, height] of [[900,768], [1024,768], [1280,800], [1440,900]]) {
     const page = await browser.newPage({ viewport: {width, height}, reducedMotion: 'no-preference' });
-    await page.goto(base);
+    await page.goto(base+'/?debug');
     await page.locator('.film[data-stage="on"]').waitFor();
     await page.evaluate(() => document.fonts.ready);
     const gap = await page.evaluate(() => {
       const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
-      const dock = rect('[data-dock="arrive"]');
-      return Math.min(dock.left - rect('.name-left .name-type').right,
-        rect('.name-right .name-type').left - dock.right);
+      const canvas = document.querySelector('.print-stage'), gl = canvas.getContext('webgl2');
+      const left = rect('.name-left .name-type'), right = rect('.name-right .name-type');
+      const dpr = canvas.width/canvas.clientWidth;
+      const top = Math.floor(dpr*Math.min(left.top,right.top));
+      const bottom = Math.ceil(dpr*Math.max(left.bottom,right.bottom));
+      const pixels = new Uint8Array(canvas.width*(bottom-top)*4);
+      window.__stage.probe();
+      gl.readPixels(0,canvas.height-bottom,canvas.width,bottom-top,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      let first = Infinity, last = -Infinity;
+      for (let i=3; i<pixels.length; i+=4) if (pixels[i]) {
+        const x = ((i-3)/4)%canvas.width;
+        first = Math.min(first,x); last = Math.max(last,x);
+      }
+      return Number.isFinite(first) ? Math.min(first/dpr-left.right,right.left-(last+1)/dpr) : -1;
     });
     check(gap >= 16, width + 'px: smallest name–figure gap ' + gap.toFixed(2) + 'px');
     await page.close();

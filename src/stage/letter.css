@@ -56,22 +56,13 @@
 .film[data-stage='on'] .letter-word {
   position: absolute;
   inset: 18% 0 auto;
-  justify-content: center;
-  padding-inline: clamp(16px, 2vw, 32px);
-  gap: 0;
-  font-size: clamp(90px, 16vw, 260px);
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  padding-inline: var(--gutter);
+  column-gap: calc(var(--name-offset,20vw)*2*var(--part,0));
+  font-size: var(--letter-size,12vw);
 }
-.film[data-stage='on'] .letter-word::after {
-  content: '';
-  order: 1;
-  flex: 0 1 calc(var(--part, 0) * min(23vw, 330px));
-}
-.film[data-stage='on'] .letter-word span {
-  flex: none;
-}
-.film[data-stage='on'] .letter-word span:last-child {
-  order: 2;
-}
+.film[data-stage='on'] .letter-word span:first-child { justify-self:end; }
 .film[data-stage='on'] #contact .dock {
   position: absolute;
   left: 50%;
