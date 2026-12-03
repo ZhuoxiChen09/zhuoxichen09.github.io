@@ -38,9 +38,12 @@ function Portrait({hero = false}: {hero?: boolean}) {
     const img = ref.current!;
     const film = img.closest<HTMLElement>('.film')!;
     const select = () => {
+      if (film.dataset.stage !== 'still') {
+        setWidth(undefined);
+        return;
+      }
       const css = img.getBoundingClientRect().width;
-      const live = ['loading','on'].includes(film.dataset.stage ?? '');
-      setWidth(!live && stillWidths.includes(css) ? css : undefined);
+      setWidth(stillWidths.includes(css) ? css : undefined);
     };
     // ResizeObserver delivers the initial size after the landing restores its shell.
     const resize = new ResizeObserver(select);
