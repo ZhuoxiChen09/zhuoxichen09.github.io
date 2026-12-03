@@ -83,12 +83,12 @@ async function frozen(browser, label, options) {
 }
 
 async function arrivalGap(browser) {
-  for (const [width, height] of [[900,768], [1024,768], [1280,800], [1440,900]]) {
+  for (const [width, height] of [[900,768], [1024,768], [1280,800], [1440,900], [1920,1080]]) {
     const page = await browser.newPage({ viewport: {width, height}, reducedMotion: 'no-preference' });
     await page.goto(base+'/?debug');
     await page.locator('.film[data-stage="on"]').waitFor();
     await page.evaluate(() => document.fonts.ready);
-    await page.waitForFunction(() => window.__stage.probe().intro===1);
+    await page.waitForFunction(() => { const f=window.__stage.probe(); return f.intro===1 && !f.band.active; });
     const gap = await page.evaluate(() => {
       const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
       const canvas = document.querySelector('.print-stage'), gl = canvas.getContext('webgl2');
@@ -128,10 +128,23 @@ async function bustChecks(browser) {
     throw new Error('Anchor missing from the delivery mesh: ' + name);
   });
   const page = await browser.newPage({viewport:{width:1440,height:900}});
+  // Preparation normalizes the anatomical chin-to-crown span to one unit.
+  // Select the front midline chin, nose tip, crown and a low chest vertex from the delivery mesh.
+  const coordinate = (i,k) => info.bounds.min[k] + packed.readUInt16LE(16+i*12+2*k)*
+    (info.bounds.max[k]-info.bounds.min[k])/65535;
+  const landmarks = [-1,-1,-1,-1], scores = [-Infinity,-Infinity,-Infinity,-Infinity];
+  for (let i=0; i<packed.readUInt32LE(4); i++) {
+    const x=coordinate(i,0), y=coordinate(i,1), z=coordinate(i,2);
+    const rank=[Math.abs(x)<.06 && y>-.25 && y<.03 ? -z : -Infinity,y,
+      Math.abs(x)<.06 && Math.abs(y-info.crown+1)<.012 ? -z : -Infinity,-y];
+    rank.forEach((v,k)=>{if (v>scores[k]) {scores[k]=v; landmarks[k]=i;}});
+  }
+  if (landmarks.includes(-1)) throw Error('Missing pose landmark in packed scan');
+  await observePrint(page);
   await page.addInitScript(() => {
     const proto = WebGL2RenderingContext.prototype;
     const locate = proto.getUniformLocation, draw = proto.drawElements, triangle = proto.drawArrays, use = proto.useProgram;
-    const probe = window.bustProbe = {};
+    const probe = window.bustProbe = {openingPoses:[]};
     function sampleWake(gl, frames) {
       const previous = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
       const {buffer,w,h} = probe.field;
@@ -176,9 +189,10 @@ async function bustChecks(browser) {
       if (probe.record && this.canvas.classList.contains('print-stage')) {
         const yaw = this.getUniform(probe.active, locate.call(this,probe.active,'uTurn'));
         const pitch = this.getUniform(probe.active,locate.call(this,probe.active,'uPitch'));
+        const roll=this.getUniform(probe.active,locate.call(this,probe.active,'uRoll'));
         const key = locate.call(this,probe.active,'uKey');
         const light = key && Array.from(this.getUniform(probe.active,key));
-        probe.draws.push({lit:probe.active===probe.lit, yaw, pitch, light, width:this.getParameter(this.VIEWPORT)[2]});
+        probe.draws.push({lit:probe.active===probe.lit, yaw, pitch, roll, light, width:this.getParameter(this.VIEWPORT)[2]});
       }
       return draw.apply(this,args);
     };
@@ -188,6 +202,12 @@ async function bustChecks(browser) {
       const trailDraw = probe.sweeping && probe.active === probe.trail && this.canvas.classList.contains('print-stage');
       const started = trailDraw ? performance.now() : 0;
       const result = triangle.apply(this,args);
+      if (probe.openingPoses && probe.lit && this.canvas.classList.contains('print-stage') && probe.active===probe.print && !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) {
+        const uniform=(p,key)=>this.getUniform(p,locate.call(this,p,key));
+        const reveal=uniform(probe.print,'uIntro')<1, scan=uniform(probe.print,'uScan')>=0;
+        if (reveal || scan) probe.openingPoses.push({reveal,scan,
+          angles:['uTurn','uPitch','uRoll'].map(key=>uniform(probe.lit,key))});
+      }
       if (trailDraw) probe.drawTimes?.push(started);
       if (trailDraw && !probe.wake) {
         const [, ,w,h] = this.getParameter(this.VIEWPORT);
@@ -203,9 +223,23 @@ async function bustChecks(browser) {
   const bytes = await page.evaluate(() => [...performance.getEntriesByType('navigation'),
     ...performance.getEntriesByType('resource')].reduce((sum,e) => sum + e.transferSize, 0));
   check(bytes >= bin.length && bytes <= 4_000_000, 'cold desktop first load: ' + bytes + ' transfer bytes');
-  await printChecks(page,indices);
+  await printChecks(page,indices,landmarks);
   await page.locator('.opening').evaluate(el => scrollTo(0,(el.offsetHeight-innerHeight)*.61));
   await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.proof-readout')).opacity)>.99);
+  const neutral=await page.evaluate(async()=>{
+    const gl=document.querySelector('.print-stage').getContext('webgl2'), {lit}=window.bustProbe;
+    const read=()=>['uTurn','uPitch','uRoll'].map(key=>gl.getUniform(lit,gl.getUniformLocation(lit,key)));
+    const eye=window.__stage.probe().eyeY;
+    const center=()=>dispatchEvent(new PointerEvent('pointermove',{clientX:innerWidth/2,clientY:eye,pointerType:'mouse'}));
+    center();
+    const start=performance.now();
+    do { await window.nextPrint(); } while (document.timeline.currentTime-start<5000);
+    const frames=[read()];
+    center();
+    for (let i=0;i<4;i++) {await window.nextPrint();frames.push(read());}
+    return frames;
+  });
+  check(neutral.flat().every(v=>Math.abs(v)<=.002),'Measure stays front-on when its centred pointer wakes: '+JSON.stringify(neutral));
   const readoutClear = await page.evaluate(() => {
     const { keepOutPainted } = window.__stage.probe();
     const canvas = document.querySelector('.print-stage'), gl = canvas.getContext('webgl2');
@@ -327,8 +361,28 @@ async function blockedPosters(browser) {
   }
 }
 
-async function pinProjection(page, indices) {
-  return page.evaluate(indices => {
+// The screen normally levels its roll while following a pointer. Exercise the two
+// extreme corner poses with the full resting roll through the shipped pin projector.
+async function rolledCorners(page,indices) {
+  const {build}=await import('vite');
+  const [bundle]=await build({configFile:false,logLevel:'silent',build:{
+    lib:{entry:'src/stage/anchors.ts',formats:['es']},write:false}});
+  const url='data:text/javascript;base64,'+Buffer.from(bundle.output[0].code).toString('base64');
+  await page.evaluate(async url=>{
+    const {measurePins}=await import(url);
+    const project=measurePins(document.querySelector('.film'));
+    const info=await (await fetch('/media/bust.json')).json();
+    window.rollPins=(pose,view)=>project(0,pose.yaw,pose.pitch,pose.roll,pose.chestYaw,info,view);
+  },url);
+  for (const sign of [-1,1]) {
+    const pose={yaw:sign*1.25,pitch:sign*.16,roll:.05,chestYaw:sign*1.25*.36};
+    const {pixels}=await pinProjection(page,indices,[],pose);
+    check(pixels<=1.5,'opposite corner '+[pose.yaw,pose.pitch,pose.roll]+' six-pin GPU error '+pixels.toFixed(4)+'px');
+  }
+}
+
+async function pinProjection(page, indices, landmarks = [], corner) {
+  return page.evaluate(({indices,landmarks,corner}) => {
       const {lit,print,vao} = window.bustProbe;
       const gl = document.querySelector('.print-stage').getContext('webgl2');
       const get = (program,name) => gl.getUniform(program, gl.getUniformLocation(program,name));
@@ -347,20 +401,45 @@ async function pinProjection(page, indices) {
       if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
       for (const key of ['uMin','uExtent']) gl.uniform3fv(gl.getUniformLocation(program,key),get(lit,key));
-      for (const key of ['uTurn','uPitch']) gl.uniform1f(gl.getUniformLocation(program,key),get(lit,key));
+      for (const key of ['uTurn','uPitch','uRoll','uChestTurn']) gl.uniform1f(gl.getUniformLocation(program,key),get(lit,key));
       gl.uniform2fv(gl.getUniformLocation(program,'uNod'),get(lit,'uNod'));
       gl.uniformMatrix4fv(gl.getUniformLocation(program,'uView'),false,get(lit,'uView'));
+      if (corner) {
+        const view={matrix:get(lit,'uView'),distance:get(lit,'uDistance'),width:viewport[0],height:viewport[1]};
+        window.rollPins(corner,view);
+        for (const [key,angle] of Object.entries({uTurn:corner.yaw,uPitch:corner.pitch,uRoll:corner.roll,uChestTurn:corner.chestYaw}))
+          gl.uniform1f(gl.getUniformLocation(program,key),angle);
+      }
       gl.bindVertexArray(vao);
       const buffer = gl.createBuffer();
-      const values = new Float32Array(indices.length*10);
       gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,buffer);
-      gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,values.byteLength,gl.STREAM_READ);
-      gl.enable(gl.RASTERIZER_DISCARD);
-      gl.beginTransformFeedback(gl.POINTS);
-      for (const i of indices) gl.drawArrays(gl.POINTS,i,1);
-      gl.endTransformFeedback();
-      gl.disable(gl.RASTERIZER_DISCARD);
-      gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER,0,values);
+      const capture = vertices => {
+        const values = new Float32Array(vertices.length*10);
+        gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,values.byteLength,gl.STREAM_READ);
+        gl.enable(gl.RASTERIZER_DISCARD);
+        gl.beginTransformFeedback(gl.POINTS);
+        for (const i of vertices) gl.drawArrays(gl.POINTS,i,1);
+        gl.endTransformFeedback();
+        gl.disable(gl.RASTERIZER_DISCARD);
+        gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER,0,values);
+        return values;
+      };
+      const values = capture(indices);
+      let anatomy;
+      if (landmarks.length) {
+        const points = () => {
+          const v=capture(landmarks);
+          return landmarks.map((_,i)=>[(1+v[10*i]/v[10*i+3])*viewport[0]/2,(1-v[10*i+1]/v[10*i+3])*viewport[1]/2]);
+        };
+        const rest=points();
+        const set=(name,value)=>gl.uniform1f(gl.getUniformLocation(program,name),value);
+        set('uPitch',0); const level=points();
+        set('uPitch',get(lit,'uPitch')); set('uRoll',0); const upright=points();
+        set('uPitch',0); set('uTurn',0); set('uChestTurn',0); const front=points();
+        anatomy={noseLift:level[0][1]-rest[0][1],crownLeft:upright[1][0]-rest[1][0],
+          noseRight:rest[0][0]-front[0][0],height:rest[2][1]-rest[1][1],
+          chestShift:Math.hypot(rest[3][0]-front[3][0],rest[3][1]-front[3][1])};
+      }
       gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,null);
       gl.bindVertexArray(null);
       gl.useProgram(print);
@@ -388,8 +467,8 @@ async function pinProjection(page, indices) {
           getComputedStyle(dot).stroke===lime && parseFloat(getComputedStyle(dot).strokeWidth)===1.2 &&
           getComputedStyle(inner).fill===lime;
       });
-      return {pixels,opacity,leaders,markers};
-    }, indices);
+      return {pixels,opacity,leaders,markers,anatomy};
+    }, {indices,landmarks,corner});
 }
 
 // Read the submitted uniforms on animation frames. Repeated stationary events
@@ -897,13 +976,67 @@ async function stoneSurface(page, pose) {
     'lit scene at '+pose+': '+counts.marks+' texels with nonzero green or blue ('+counts.covered+' covered)');
 }
 
-async function printChecks(page,indices) {
+async function statueMotion(page,eye) {
+  await settle(page,1440,eye,1.25,0);
+  const opening = await page.evaluate(() => {
+    const samples=window.bustProbe.openingPoses;
+    window.bustProbe.openingPoses=[];
+    return samples;
+  });
+  const replay = await page.evaluate(async () => {
+    const gl=document.querySelector('.print-stage').getContext('webgl2'), {lit}=window.bustProbe;
+    document.querySelector('[data-replay]').click();
+    dispatchEvent(new PointerEvent('pointermove',{clientX:0,clientY:300,pointerType:'mouse'}));
+    let leftRest=false;
+    for (let frames=0; frames<360; frames++) {
+      await window.nextPrint();
+      if (gl.getUniform(lit,gl.getUniformLocation(lit,'uTurn'))<.20) {leftRest=true;break;}
+    }
+    const samples=window.bustProbe.openingPoses;
+    delete window.bustProbe.openingPoses;
+    return {samples,leftRest};
+  });
+  for (const [name,samples] of [['first reveal',opening],['Replay with pointer input',replay.samples]]) {
+    const count=samples.filter(f=>f.reveal).length;
+    const errors=samples.filter(f=>f.angles.some((v,i)=>Math.abs(v-[.62,.03,.05][i])>.002));
+    check(count>0 && samples.some(f=>f.scan) && !errors.length,
+      name+': '+count+' reveal frames, '+(samples.length-count)+' band frames, '+errors.length+' moved');
+  }
+  check(replay.leftRest,'recorded input turns the head after Replay and its scan band');
+  await settle(page,0,eye,-1.25,0);
+  const idle=await page.evaluate(async eye=>{
+    const gl=document.querySelector('.print-stage').getContext('webgl2'), {lit}=window.bustProbe;
+    const locations=['uTurn','uPitch','uRoll'].map(key=>gl.getUniformLocation(lit,key));
+    dispatchEvent(new PointerEvent('pointermove',{clientX:0,clientY:eye,pointerType:'mouse'}));
+    const start=performance.now();
+    let frames=0,settled=0,early=0,error=0,observed=0;
+    do {
+      await window.nextPrint();
+      const elapsed=document.timeline.currentTime-start;
+      const angles=locations.map(location=>gl.getUniform(lit,location));
+      if (elapsed<3400) {
+        if (Math.abs(angles[0]+1.25)>.002) early++;
+        continue;
+      }
+      frames++;
+      const sine=Math.sin((elapsed-3400)*2*Math.PI/22000);
+      const target=[.62+.05*sine,.03+.012*sine,.05];
+      const difference=Math.max(...angles.map((v,i)=>Math.abs(v-target[i])));
+      if (!settled && difference<=.002) settled=frames;
+      if (settled) { error=Math.max(error,difference); observed++; }
+    } while (document.timeline.currentTime-start<9400);
+    return {settled,frames,early,observed,error};
+  },eye);
+  check(!idle.early && idle.settled>0 && idle.observed>=2 && idle.error<=.002,
+    'return after 3.4 s and follow the 22 s breath: '+JSON.stringify(idle));
+}
+
+async function printChecks(page,indices,landmarks) {
   await page.waitForFunction(() => {
     const gl = document.querySelector('.print-stage').getContext('webgl2'), p = window.bustProbe.print;
     return gl.getUniform(p,gl.getUniformLocation(p,'uIntro'))===1 && gl.getUniform(p,gl.getUniformLocation(p,'uScan'))<0;
   });
   const eye = await page.evaluate(() => window.__stage.probe().eyeY);
-  await settle(page,720,eye,0,0);
   const inspect = () => page.evaluate(() => {
     const record = window.bustProbe;
     record.draws = [];
@@ -940,25 +1073,36 @@ async function printChecks(page,indices) {
     const ticks = Array.from(dial.querySelectorAll('.dial-tick'),tick=>{ const t=getComputedStyle(tick).transform, m=new DOMMatrix(t==='none'?undefined:t); return Math.round(Math.atan2(m.b,m.a)*180/Math.PI); });
     const indicator=dial.querySelector('.nod-indicator');
     const nod=indicator ? new DOMMatrix(getComputedStyle(indicator).transform).m42 : null;
-    return {stats, tone, needle,ticks,nod,dialHidden:dial.getAttribute('aria-hidden')==='true', scissor:record.scissor, draws:record.draws,
+    return {stats, tone, needle,ticks,nod,heading:document.querySelector('[data-heading]').textContent,dialHidden:dial.getAttribute('aria-hidden')==='true', scissor:record.scissor, draws:record.draws,
       chest:painted(Math.floor(gl.canvas.width/2),Math.ceil(innerHeight*.97),1,Math.floor(innerHeight*.03)),
       copy:inside('.arrival-lede',16)+inside('.figure-caption',16),
       names:inside('.name-left',0)+inside('.name-right',0)};
   });
   const rest = await inspect();
-  check(rest.dialHidden && rest.needle===0 && rest.nod===0 && rest.ticks.join(',')==='-72,0,72', 'rest dial: '+[rest.needle,rest.nod,rest.ticks]);
+  const atRest = f => Math.max(Math.abs(f.yaw-.62),Math.abs(f.pitch-.03),Math.abs(f.roll-.05))<=.002;
+  check(atRest(rest.stats),'before the first move, rendered yaw/pitch/roll: '+[rest.stats.yaw,rest.stats.pitch,rest.stats.roll]);
+  check(rest.dialHidden && rest.needle===36 && rest.nod===2 && rest.ticks.join(',')==='-72,0,72' &&
+    rest.heading==='Heading 036° · at rest','rest dial: '+[rest.needle,rest.nod,rest.ticks,rest.heading]);
+  const {pixels,anatomy}=await pinProjection(page,indices,landmarks);
+  check(rest.draws.length===2 && rest.draws.every(d=>Math.abs(d.roll-.05)<.002) && pixels<=1.5,
+    'six pins at rest roll against the GPU, both sides: '+pixels.toFixed(4)+'px; pass rolls '+rest.draws.map(d=>d.roll));
+  check(anatomy.noseRight>0 && anatomy.noseLift>0 && anatomy.crownLeft>0 && anatomy.chestShift<.01,
+    'projected statue pose (CSS px): '+JSON.stringify(anatomy));
   const {faceBox:f, headPx, cells} = rest.stats;
   check(f.cover>0 && f.other<=1,'face print purity and distribution (%): '+JSON.stringify(f));
   check(f.paper>=45 && f.paper<=72 && f.deep>=2 && f.sun<=3,'face paper, deep and sun are in range');
-  check(headPx>=500 && headPx<=540 && cells[0]===1440 && cells[1]===900,
-    'hero scale '+headPx+' CSS px, scene '+cells.join(' × ')+' cells');
+  check(anatomy.height>=500 && anatomy.height<=540 && headPx>=500 && headPx<=540 && cells[0]===1440 && cells[1]===900,
+    'projected chin to crown '+anatomy.height.toFixed(2)+' CSS px, hero scale '+headPx+', scene '+cells.join(' × ')+' cells');
   check(rest.chest>0 && rest.scissor===false,'unclipped hero: '+rest.chest+' bottom-column pixels, scissor '+rest.scissor);
   check(rest.copy===0 && rest.stats.keepOutPainted===0,'lede, actions and caption: '+rest.copy+' painted pixels inside padding');
-  for (const target of [0,-.8,.8]) {
-    const x = Math.round(720*(1+Math.sign(target)*(Math.abs(target)/1.25)**(1/1.3)));
-    const yaw = 1.25*Math.sign(x-720)*(Math.abs(x-720)/720)**1.3;
-    const frames = await settle(page,x,eye,yaw,0);
-    await stoneSurface(page,target===0 ? 'rest' : target);
+  for (const target of ['rest',-.8,.8]) {
+    let settled = atRest(rest.stats);
+    if (target!=='rest') {
+      const x=Math.round(720*(1+Math.sign(target)*(Math.abs(target)/1.25)**(1/1.3)));
+      const yaw=1.25*Math.sign(x-720)*(Math.abs(x-720)/720)**1.3;
+      settled=await settle(page,x,eye,yaw,0)>0;
+    }
+    await stoneSurface(page,target);
     const band = await page.evaluate(() => {
       const {faceBox} = window.__stage.probe();
       const gl = document.querySelector('.print-stage').getContext('webgl2');
@@ -978,21 +1122,23 @@ async function printChecks(page,indices) {
       }
       return {pct:100*lime/painted,face:faceBox.sun,other:faceBox.other};
     });
-    check(frames>0 && band.pct>=5 && band.face<=3 && band.other<=1,'rim band at '+target+': '+JSON.stringify(band));
-    if (process.env.STAGE_CAPTURES && target===0) {
+    check(settled && band.pct>=5 && band.face<=3 && band.other<=1,'rim band at '+target+': '+JSON.stringify(band));
+    if (process.env.STAGE_CAPTURES && target==='rest') {
       await page.screenshot({path:process.env.STAGE_CAPTURES+'/rest.png'});
+      await page.screenshot({path:process.env.STAGE_CAPTURES+'/stone-rest.png',clip:{x:650,y:345,width:310,height:225}});
       await page.screenshot({path:process.env.STAGE_CAPTURES+'/rim.png',clip:{x:705,y:100,width:310,height:700}});
     }
   }
+  await rolledCorners(page,indices);
   const lampTones = [];
   for (const [x,y] of [[0,0],[1440,900],[0,900],[1440,0]]) {
     const yaw = x ? 1.25 : -1.25, pitch = y ? .16 : -.16;
-    const frames = await settle(page,x,y,yaw,pitch);
+    const frames = await settle(page,x,y,yaw,-pitch);
     const side = await inspect();
     check(side.needle===Math.round(side.draws.find(pass=>pass.lit).yaw*180/Math.PI) && side.nod===Math.sign(pitch)*8,
       'dial at '+[yaw,pitch]+': needle '+side.needle+' degrees, nod '+side.nod+'px');
     const pins = await pinProjection(page,indices);
-    check(frames>0 && Math.abs(side.stats.yaw-yaw)<.0006 && Math.abs(side.stats.pitch-pitch)<.0006,
+    check(frames>0 && Math.abs(side.stats.yaw-yaw)<.0006 && Math.abs(side.stats.pitch+pitch)<.0006,
       'corner '+[x,y]+' reached '+[side.stats.yaw,side.stats.pitch]+' in '+frames+' frames');
     check(pins.pixels<=1.5,'six projected pins at '+[yaw,pitch]+': '+pins.pixels.toFixed(4)+'px');
     if (process.env.STAGE_CAPTURES) await page.screenshot({path:process.env.STAGE_CAPTURES+'/turn-'+x+'-nod-'+y+'.png'});
@@ -1004,11 +1150,16 @@ async function printChecks(page,indices) {
       Math.abs(az-(-.8+(x?.45:-.45)))<.005 && Math.abs(el-(.5+(y?-.25:.25)))<.005,
       'key direction in both passes: '+[az,el].map(v=>v.toFixed(3))+' at '+[x,y]);
     if (y===0) lampTones.push(side.tone);
-    check(side.draws.length===2 && !shadow.lit && shadow.width===2048 && lit.lit && lit.yaw===shadow.yaw && lit.pitch===shadow.pitch,
+    check(side.draws.length===2 && !shadow.lit && shadow.width===2048 && lit.lit && lit.yaw===shadow.yaw && lit.pitch===shadow.pitch && lit.roll===shadow.roll,
       'shadow and scene drew the same pose at x='+x+' · '+JSON.stringify(side.draws));
+  }
+  if (process.env.STAGE_CAPTURES) {
+    await settle(page,0,eye,-1.25,0);
+    await page.screenshot({path:process.env.STAGE_CAPTURES+'/stone-minus72.png',clip:{x:460,y:340,width:315,height:230}});
   }
   check(lampTones.length===2 && (lampTones[0][0]-lampTones[0][1])*(lampTones[1][0]-lampTones[1][1])<0,
     'lamp face halves, far left and far right: '+JSON.stringify(lampTones));
+  await statueMotion(page,eye);
   await page.mouse.move(470,460);
   // Capture the resident field even if no draw fits inside the sweep.
   await page.evaluate(() => { window.bustProbe.sweeping = true; });
