@@ -210,7 +210,7 @@ void main() {
     sampleAt += cellsPerPx*amount*(${f(PRINT.scatter)}*jitter-amount*path);
     // Reverse the screen in the wake core so the grain survives quantization.
     threshold = mix(ordered, mix(1.-ordered,noise(seed+4u),.35), smoothstep(${f(WAKE.grainStart)},${f(WAKE.grainFull)},amount));
-    spark = noise(seed+5u) > 1.-${f(PRINT.sparks)}*wakeAmount*wakeAmount || (leading && noise(seed+6u)<.02);
+    spark = noise(seed+5u) > 1.-${f(PRINT.sparks)}*wakeAmount*wakeAmount;
   }
   float below = uScan-(uViewport.y-gl_FragCoord.y/uDpr);
   bool scanning = !uImage && below>=0. && below<36.;
@@ -223,11 +223,14 @@ void main() {
   vec4 sampleInk = samplePage(sampleAt);
   if (scanning && sampleInk.a<.5) sampleInk = samplePage(vec2(cell));
   if (sampleInk.a<.5) return;
+  // A reversed one-pixel screen has much the same average grey on a moving face.
+  // Deposit ink across the stroke and annulus so their shapes survive at reading distance.
+  sampleInk.r *= 1.-.50*amount;
   // Only the contour facing the rim source receives lime. Use the mesh
   // coverage before the copy keep-outs, so text cutouts never gain outlines.
   bool rim = !uImage && samplePage(contourAt).a >= .5 && samplePage(contourAt+vec2(2.,1.)).a < .5;
   vec3 color;
-  if (rim || (scanning && below<1.)) {
+  if (rim || (scanning && below<1.) || (leading && noise(seed+6u)<.02)) {
     color = ${ink(INKS.sun)};
   } else if (sampleInk.r>threshold) {
     color = spark ? ${ink(INKS.sun)} : ${ink(INKS.paper)};

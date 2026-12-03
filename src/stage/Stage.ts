@@ -243,7 +243,8 @@ export function mountStage(root: HTMLElement, resuming = false) {
   async function configure() {
     if (!resuming) stop();
     resuming = false;
-    if (!motion.matches) return;
+    if (!motion.matches) return canvas.remove();
+    if (!canvas.isConnected) root.insertBefore(canvas,opening);
     const token = generation;
     try {
       const source = await still.load();
@@ -336,9 +337,9 @@ export function mountStage(root: HTMLElement, resuming = false) {
   document.fonts.addEventListener('loadingdone', invalidate, opts);
   const resize = new ResizeObserver(invalidate);
   resize.observe(root);
-  const debugWindow = window as Window & { __stage?: { probe(): unknown } };
+  const debugWindow = window as Window & { __stage?: { probe(): unknown; difference(): unknown } };
   if (query.has('debug'))
-    debugWindow.__stage = { probe: () => ({...(print?.probe() ?? {ready:false}),
+    debugWindow.__stage = { difference: () => print?.difference(), probe: () => ({...(print?.probe() ?? {ready:false}),
       ringSerial:rings.serial, silhouetteHalf:layout?.half, nameGap:layout?.gap}) };
   void configure();
   return () => {
@@ -346,5 +347,6 @@ export function mountStage(root: HTMLElement, resuming = false) {
     events.abort();
     resize.disconnect();
     stop();
+    if (!canvas.parentElement) root.insertBefore(canvas,opening);
   };
 }

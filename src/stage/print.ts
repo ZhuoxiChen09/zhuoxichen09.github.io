@@ -1,6 +1,6 @@
 import type { MeshData } from './sources';
 import type { Camera, Placement, Rect } from './engine/camera';
-import { bindTexture, linkPass, texture } from './engine/gl';
+import { bindTexture, colorTarget, linkPass, texture } from './engine/gl';
 import { PRINT } from './engine/look';
 import { meshPasses } from './engine/mesh';
 import { printStats } from './engine/probe';
@@ -30,7 +30,10 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
   gl.clearColor(0,0,0,0);
   let mesh: ReturnType<typeof meshPasses> | undefined, trail: ReturnType<typeof cursorTrail> | undefined;
   let current = source, videoTime = -1, ready = false;
-  let lastFrame: Frame | undefined;
+  let lastFrame: Frame | undefined, frameTime = 0;
+  let scene = image, wake = image;
+  let comparison: ReturnType<typeof colorTarget> | undefined;
+  let clearTrail: WebGLTexture | undefined;
   let cellWidth = 0, cellHeight = 0, dpr = 1;
   const rectangles = new Float32Array(16);
   const cellCss = Math.min(PRINT.maxCellCss,Math.max(1,Number(new URLSearchParams(location.search).get('cell')) || PRINT.cellCss));
@@ -44,7 +47,8 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     ready = true;
     return true;
   }
-  function render(frame: Frame, now: number) {
+  function render(frame: Frame, now: number, inspect = false) {
+    frameTime = now;
     lastFrame = frame;
     const { view, pose, rect, keep, yaw, dissolve, seal } = frame;
     const { width, height } = view;
@@ -57,10 +61,10 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     cellHeight = Math.ceil(h/cellPx);
     gl.disable(gl.SCISSOR_TEST);
     const live = mesh && current === source;
-    let scene = image, wake = image;
+    scene = image;
     if (live && mesh && trail) {
       scene = mesh.render(cellWidth,cellHeight,yaw,frame.pitch,frame.roll,frame.chestYaw,frame.light,view);
-      wake = trail.draw(width,height,now);
+      if (!inspect) wake = trail.draw(width,height,now);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     gl.viewport(0,0,w,h);
@@ -98,8 +102,45 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     gl.drawArrays(gl.TRIANGLES,0,3);
     gl.disable(gl.SCISSOR_TEST);
   }
+  // Composite the resident scene twice. Neither draw advances the mesh, trail, ring or clock.
+  function difference() {
+    if (!ready || !lastFrame || current!==source || !mesh) return;
+    const {width:w,height:h} = canvas, u = composite.uniforms;
+    comparison ??= colorTarget(gl,false);
+    comparison.size(w,h);
+    if (!clearTrail) {
+      clearTrail = texture(gl);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+    }
+    gl.useProgram(composite.program);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,comparison.buffer);
+    gl.viewport(0,0,w,h);
+    bindTexture(gl,0,scene);
+    const count = lastFrame.rings?.count ?? 0;
+    const capture = (field: WebGLTexture, rings: number) => {
+      gl.disable(gl.SCISSOR_TEST);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      if (lastFrame!.pose.clip) gl.enable(gl.SCISSOR_TEST);
+      bindTexture(gl,1,field);
+      gl.uniform1i(u.uRingCount,rings);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+      const pixels = new Uint8Array(w*h*4);
+      gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      return pixels;
+    };
+    const withEffects = capture(wake,count), withoutEffects = capture(clearTrail,0);
+    gl.disable(gl.SCISSOR_TEST);
+    bindTexture(gl,1,wake);
+    gl.uniform1i(u.uRingCount,count);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    const changed = new Uint8Array(w*h);
+    const before = new Uint32Array(withoutEffects.buffer), after = new Uint32Array(withEffects.buffer);
+    for (let i=0;i<changed.length;i++) changed[i] = Number(before[i]!==after[i]);
+    return {changed,withEffects,withoutEffects,width:w,height:h,time:frameTime,
+      rings:Array.from(lastFrame.rings?.uniforms.subarray(0,3*count) ?? [])};
+  }
   return {
-    cellCss, poll, render,
+    cellCss, poll, render, difference,
     useMesh(data: MeshData) {
       mesh = meshPasses(gl,data);
       trail = cursorTrail(gl);
@@ -118,14 +159,15 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
       if (!ready || !lastFrame || gl.isContextLost()) return {ready:false};
       gl.finish();
       const start = performance.now();
-      render(lastFrame,start);
+      render(lastFrame,frameTime,true);
       gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
       const ms = performance.now()-start;
       return {ready:true, ms, yaw:lastFrame.yaw, pitch:lastFrame.pitch, roll:lastFrame.roll, chestYaw:lastFrame.chestYaw, band:lastFrame.band, intro:lastFrame.intro, eyeY:lastFrame.pose.eyeY, cells:[cellWidth,cellHeight], headPx:lastFrame.pose.headPx,
         ...printStats(gl,lastFrame.view,lastFrame.pose,dpr,lastFrame.keep), wakeMax:trail?.maximum() ?? 0};
     },
     dispose() {
-      mesh?.dispose(); trail?.dispose();
+      mesh?.dispose(); trail?.dispose(); comparison?.dispose();
+      if (clearTrail) gl.deleteTexture(clearTrail);
       gl.deleteTexture(image);
       gl.deleteProgram(composite.program);
     },

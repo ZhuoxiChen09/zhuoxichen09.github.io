@@ -756,6 +756,128 @@ async function wakePrint(browser) {
   await page.close();
 }
 
+// Measure only painted pixels. A cell that is displaced across the silhouette counts
+// if either render painted it. Net dark-ink coverage distinguishes a visible stroke
+// from a rearrangement of isolated screen dots.
+function installEffectSampler() {
+  window.sampleEffect = (kind,save) => {
+    const {changed,withEffects:a,withoutEffects:b,width,height,time,rings} = window.__stage.difference();
+    let near=0,far=0,nearDiff=0,farDiff=0,lime=0,painted=0,allDiff=0,inkGain=0;
+    const radius = rings[2];
+    for (let i=0;i<changed.length;i++) {
+      const k=4*i;
+      if (!a[k+3] && !b[k+3]) continue;
+      painted++; allDiff+=changed[i];
+      const x=i%width+.5, y=height-Math.floor(i/width)-.5;
+      const distance = kind==='wake' ? Math.hypot(Math.max(470-x,0,x-974),y-460)
+        : radius-Math.hypot(x-1100,y-300);
+      const inside = kind==='wake' ? distance<=40 : distance>=0 && distance<28;
+      if (inside) {
+        near++; nearDiff+=changed[i];
+        inkGain+=Number(a[k]===13 || a[k]===23)-Number(b[k]===13 || b[k]===23);
+        if (a[k]===215 && a[k+1]===242 && a[k+2]===100) lime++;
+      } else if (kind==='ring' || distance>160) {
+        far++; farDiff+=changed[i];
+      }
+    }
+    return {near:100*nearDiff/Math.max(near,1),far:100*farDiff/Math.max(far,1),painted:near,
+      lime:100*lime/Math.max(near,1),all:100*allDiff/Math.max(painted,1),
+      inkGain:100*inkGain/Math.max(near,1),time,radius,
+      png:save ? document.querySelector('.print-stage').toDataURL() : undefined};
+  };
+}
+
+async function visitorEffects(browser) {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await observePrint(page);
+  await page.addInitScript(installEffectSampler);
+  await page.goto(base+'/?debug');
+  await page.locator('.film[data-stage=on]').waitFor();
+  await page.waitForFunction(() => {
+    const f=window.__stage.probe();
+    return f.intro===1 && !f.band.active;
+  });
+  const cdp = await page.context().newCDPSession(page);
+  const save = Boolean(process.env.STAGE_CAPTURES);
+  const settleAt = (x,y) => page.evaluate(async ({x,y}) => {
+    const u=(x-720)/720, yaw=1.25*Math.sign(u)*Math.abs(u)**1.3;
+    for (let frames=0;frames<180;frames++) {
+      dispatchEvent(new PointerEvent('pointermove',{clientX:x,clientY:y,pointerType:'mouse'}));
+      await window.nextPrint();
+      const f=window.__stage.probe();
+      if (Math.abs(f.yaw-yaw)<.001 && Math.abs(f.roll)<.001 && f.wakeMax<.01) return;
+    }
+    throw Error('Pointer and wake did not settle at '+[x,y]);
+  },{x,y});
+  await settleAt(470,460);
+  await page.evaluate(save => {
+    window.visitorWake = new Promise(resolve => {
+      const end = async event => {
+        if (event.clientX!==974) return;
+        removeEventListener('pointermove',end);
+        await window.nextPrint();
+        const first=window.sampleEffect('wake',save), times=[];
+        let last=first.time, now=last;
+        do {
+          await window.nextPrint();
+          now=document.timeline.currentTime;
+          times.push(now-last); last=now;
+        } while (now-first.time<3000);
+        const healed=window.sampleEffect('wake',false);
+        times.sort((a,b)=>a-b);
+        resolve({first,healed:healed.all,frames:times.length,medianMs:times[Math.floor(times.length/2)]});
+      };
+      addEventListener('pointermove',end);
+    });
+  },save);
+  const start = Date.now();
+  await Promise.all(Array.from({length:12},async (_,i) => {
+    const at = (i+1)*200/12;
+    await new Promise(resolve=>setTimeout(resolve,at));
+    await cdp.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:470+(i+1)*42,y:460,timestamp:(start+at)/1000});
+  }));
+  const {first:{png,...wake},...decay}=await page.evaluate(()=>window.visitorWake);
+  check(wake.painted>0 && wake.near>=25 && wake.far<=2 && decay.healed<=2 && wake.inkGain>=10,
+    'visitor wake (%): '+JSON.stringify({...wake,...decay}));
+  await storeCapture('visitor-wake',png);
+  await settleAt(1100,300);
+  await page.evaluate(save => {
+    window.visitorRing = new Promise(resolve => {
+      addEventListener('pointerdown', async () => {
+        const frames=[]; let best, image;
+        do {
+          await window.nextPrint();
+          const f=window.sampleEffect('ring',false);
+          frames.push([f.time,f.radius,f.near,f.far,f.lime,f.inkGain,f.painted]);
+          if (f.near>=20 && f.far<=2 && f.lime<=2 && (!best || f.painted*f.near>best.painted*best.near)) {
+            best=f;
+            if(save) image=document.querySelector('.print-stage').toDataURL();
+          }
+        } while (frames.length===1 || frames.at(-1)[1]!==undefined);
+        resolve({best,frames,image});
+      },{once:true});
+    });
+  },save);
+  await page.mouse.click(1100,300);
+  const {best,frames,image}=await page.evaluate(()=>window.visitorRing);
+  check(best?.near>=20 && best.far<=2 && best.lime<=2 && best.inkGain>=10,
+    'visitor ring (%): '+JSON.stringify(best)+' across '+JSON.stringify(frames));
+  await storeCapture('visitor-ring',image);
+  await cdp.detach();
+  await page.close();
+
+  const still = await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+  const errors=[];
+  still.on('pageerror',error=>errors.push(error.message));
+  await still.goto(base+'/?debug',{waitUntil:'networkidle'});
+  await still.mouse.move(470,460);
+  await still.mouse.move(974,460,{steps:12});
+  await still.mouse.click(1100,300);
+  const canvases=await still.locator('canvas').count();
+  check(canvases===0 && !errors.length,'reduced-motion wake and click: '+canvases+' canvases, errors '+JSON.stringify(errors));
+  await still.close();
+}
+
 async function stoneSurface(page, pose) {
   const counts = await page.evaluate(() => {
     const gl = document.querySelector('.print-stage').getContext('webgl2');
@@ -1316,6 +1438,7 @@ try {
   await printedBand(browser);
   await ringPrint(browser);
   await wakePrint(browser);
+  await visitorEffects(browser);
   await blockedPosters(browser);
   await bustChecks(browser);
   await invalidReload(browser, false);
