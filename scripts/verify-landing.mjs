@@ -591,15 +591,16 @@ async function observePrint(page, frameStep = 0) {
   await page.addInitScript(step => {
     // For short transients, advance the page clock once per presented frame.
     // Software rendering can otherwise skip an entire 28px annulus between samples.
-    if (step) {
+    window.usePrintFrameClock = increment => {
       const raf = requestAnimationFrame.bind(window);
       let time = performance.now(), previous = -1;
       performance.now = () => time;
       window.requestAnimationFrame = callback => raf(timestamp => {
-        if (timestamp!==previous) { time+=step; previous=timestamp; }
+        if (timestamp!==previous) { time+=increment; previous=timestamp; }
         callback(time);
       });
-    }
+    };
+    if (step) window.usePrintFrameClock(step);
     const proto = WebGL2RenderingContext.prototype;
     const draw = proto.drawArrays;
     let pending;
@@ -1019,7 +1020,11 @@ async function visitorEffects(browser) {
     'visitor wake (%): '+JSON.stringify({...wake,...decay}));
   await storeCapture('visitor-wake',png);
   await settleAt(1100,300);
-  await page.evaluate(save => {
+  await page.evaluate(async save => {
+    // Full-frame GPU readback can take longer than the ring's trip across
+    // the bust. Sample that same click and shader at 40 ms per drawn frame.
+    window.usePrintFrameClock(40);
+    await window.nextPrint();
     window.visitorRing = new Promise(resolve => {
       addEventListener('pointerdown', async () => {
         const frames=[]; let best, image;
