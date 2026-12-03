@@ -205,6 +205,15 @@ async function bustChecks(browser) {
       if (probe.openingPoses && probe.lit && this.canvas.classList.contains('print-stage') && probe.active===probe.print && !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) {
         const uniform=(p,key)=>this.getUniform(p,locate.call(this,p,key));
         const reveal=uniform(probe.print,'uIntro')<1, scan=uniform(probe.print,'uScan')>=0;
+        const time = uniform(probe.print,'uTime')*1000;
+        if (probe.holdEnd === undefined && probe.openingPoses.length && !reveal && !scan)
+          probe.holdEnd = time;
+        if (probe.holdEnd !== undefined && !probe.breathSix) {
+          const elapsed = time-probe.holdEnd;
+          const yaw = uniform(probe.lit,'uTurn');
+          if (elapsed >= 2000) probe.breathTwo ??= {elapsed,yaw};
+          if (elapsed >= 6000) probe.breathSix = {elapsed,yaw};
+        }
         if (reveal || scan) probe.openingPoses.push({reveal,scan,
           angles:['uTurn','uPitch','uRoll'].map(key=>uniform(probe.lit,key))});
       }
@@ -1167,16 +1176,24 @@ async function printChecks(page,indices,landmarks) {
     const ticks = Array.from(dial.querySelectorAll('.dial-tick'),tick=>{ const t=getComputedStyle(tick).transform, m=new DOMMatrix(t==='none'?undefined:t); return Math.round(Math.atan2(m.b,m.a)*180/Math.PI); });
     const indicator=dial.querySelector('.nod-indicator');
     const nod=indicator ? new DOMMatrix(getComputedStyle(indicator).transform).m42 : null;
-    return {stats, tone, needle,ticks,nod,heading:document.querySelector('[data-heading]').textContent,dialHidden:dial.getAttribute('aria-hidden')==='true', scissor:record.scissor, draws:record.draws,
+    return {stats, breathElapsed:gl.getUniform(record.print,gl.getUniformLocation(record.print,'uTime'))*1000-record.holdEnd, tone, needle,ticks,nod,heading:document.querySelector('[data-heading]').textContent,dialHidden:dial.getAttribute('aria-hidden')==='true', scissor:record.scissor, draws:record.draws,
       chest:painted(Math.floor(gl.canvas.width/2),Math.ceil(innerHeight*.97),1,Math.floor(innerHeight*.03)),
       copy:inside('.arrival-lede',16)+inside('.figure-caption',16),
       names:inside('.name-left',0)+inside('.name-right',0)};
   });
+  const breath = await page.evaluate(async () => {
+    const probe = window.bustProbe;
+    for (let i=0; i<1800 && !probe.breathSix; i++) await window.nextPrint();
+    return [probe.breathTwo,probe.breathSix];
+  });
+  check(breath[1]?.yaw-breath[0]?.yaw >= .02,'untouched yaw at +2s and +6s: '+JSON.stringify(breath));
   const rest = await inspect();
-  const atRest = f => Math.max(Math.abs(f.yaw-.62),Math.abs(f.pitch-.03),Math.abs(f.roll-.05))<=.002;
+  const sine = Math.sin(rest.breathElapsed*2*Math.PI/22000);
+  const atRest = f => Math.max(Math.abs(f.yaw-(.62+.05*sine)),
+    Math.abs(f.pitch-(.03+.012*sine)),Math.abs(f.roll-.05))<=.002;
   check(atRest(rest.stats),'before the first move, rendered yaw/pitch/roll: '+[rest.stats.yaw,rest.stats.pitch,rest.stats.roll]);
-  check(rest.dialHidden && rest.needle===36 && rest.nod===2 && rest.ticks.join(',')==='-72,0,72' &&
-    rest.heading==='Heading 036° · at rest','rest dial: '+[rest.needle,rest.nod,rest.ticks,rest.heading]);
+  check(rest.dialHidden && rest.needle===Math.round(rest.stats.yaw*180/Math.PI) && rest.nod===Math.round(rest.stats.pitch/.16*8) && rest.ticks.join(',')==='-72,0,72' &&
+    rest.heading===content.arrival.heading(rest.needle,true),'rest dial: '+[rest.needle,rest.nod,rest.ticks,rest.heading]);
   const {pixels,anatomy}=await pinProjection(page,indices,landmarks);
   check(rest.draws.length===2 && rest.draws.every(d=>Math.abs(d.roll-.05)<.002) && pixels<=1.5,
     'six pins at rest roll against the GPU, both sides: '+pixels.toFixed(4)+'px; pass rolls '+rest.draws.map(d=>d.roll));

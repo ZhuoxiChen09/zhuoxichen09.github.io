@@ -56,6 +56,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
   let last = 0,
     lastMove = openingPointer?.timeStamp ?? -Infinity;
   let wasHolding = false;
+  let breathStart: number | undefined;
   let followYaw = spring(4.6), restYaw = spring(4.6,REST.yaw);
   let followPitch = spring(4.6), restPitch = spring(4.6,REST.pitch), followRoll = spring(4.6,REST.roll);
   const followRole = spring(4.6);
@@ -117,10 +118,11 @@ export function mountStage(root: HTMLElement, resuming = false) {
     const v = fixedPose ? 0 : unit((pointer[1]-eyeY)/(pointer[1]<eyeY ? eyeY : height-eyeY));
     const light = lightDirection(LIGHT.azimuth + lampX(idle ? 0 : .45*u, elapsed),
       LIGHT.elevation + lampY(idle ? 0 : -.25*v, elapsed));
-    const breathing = idle && !hold && Number.isFinite(lastMove);
-    const phase = (time-lastMove-3400)*2*Math.PI/22000;
-    const restingYaw = idle ? REST.yaw + (breathing ? .05*Math.sin(phase) : 0) : 0;
-    const restingPitch = REST.pitch + (breathing ? .012*Math.sin(phase) : 0);
+    if (idle && !hold) breathStart ??= Number.isFinite(lastMove) ? lastMove+3400 : time;
+    else breathStart = undefined;
+    const phase = breathStart === undefined ? 0 : (time-breathStart)*2*Math.PI/22000;
+    const restingYaw = idle ? REST.yaw + .05*Math.sin(phase) : 0;
+    const restingPitch = REST.pitch + .012*Math.sin(phase);
     const pointerYaw = followYaw(idle ? 0 : 1.25*Math.sign(u)*Math.abs(u)**1.3, elapsed);
     const statueYaw = restYaw(restingYaw, elapsed);
     const pointerPitch = followPitch(idle ? 0 : .16*v, elapsed);
@@ -235,6 +237,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
     request?.abort();
     introStart = undefined;
     wasHolding = false;
+    breathStart = undefined;
     rings.reset(); scanner.reset(); lastScan = performance.now();
     mesh = undefined;
     measureLayout = undefined; layout = undefined; lastDock = undefined;
