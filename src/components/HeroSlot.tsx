@@ -8,7 +8,10 @@ function hideMissingPoster(image: HTMLImageElement) {
 }
 
 function Portrait({hero = false}: {hero?: boolean}) {
-  return <img src={portrait} alt={person.portraitAlt} className={hero ? undefined : 'film-still'}
+  return <img src={portrait}
+    srcSet={hero ? '/media/bust-fallback-340.webp 340w, /media/bust-fallback.webp 540w, /media/bust-fallback-680.webp 680w, /media/bust-fallback-1020.webp 1020w' : undefined}
+    sizes={hero ? 'min(78vw, 340px)' : undefined}
+    alt={person.portraitAlt} className={hero ? undefined : 'film-still'}
     loading={hero ? 'eager' : 'lazy'} fetchPriority={hero ? 'high' : undefined}
     ref={image => { if (image?.complete && !image.naturalWidth) hideMissingPoster(image); }}
     onError={event => hideMissingPoster(event.currentTarget)} />;

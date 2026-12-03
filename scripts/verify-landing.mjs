@@ -374,13 +374,36 @@ async function posterEdges(page) {
 
 async function stillPosters(browser) {
   for (const [width,height] of [[390,844],[1440,900]]) {
-    const page = await browser.newPage({viewport:{width,height},
-      reducedMotion:width===1440?'reduce':'no-preference'});
-    await page.goto(base);
-    const ratios = await posterEdges(page);
-    check(Object.values(ratios).every(v => v>=0 && v<.25),
-      width+' still poster edge/center alpha: '+JSON.stringify(ratios));
-    await page.close();
+    for (const deviceScaleFactor of [1,1.5,2,3]) {
+      const page = await browser.newPage({viewport:{width,height},deviceScaleFactor,
+        reducedMotion:width===1440?'reduce':'no-preference'});
+      const errors = [];
+      page.on('pageerror', e => errors.push(e.message));
+      await page.goto(base);
+      const delivery = await page.locator('#portrait-mount img').evaluate(async img => {
+        await img.decode();
+        // naturalWidth on an element using w descriptors is density corrected.
+        // Decode the chosen URL alone to measure its actual raster width.
+        const resource = new Image();
+        resource.src = img.currentSrc;
+        await resource.decode();
+        const css = img.getBoundingClientRect().width;
+        const link = document.querySelector('link[rel=preload][as=image]');
+        return {file:new URL(resource.src).pathname, pixels:resource.naturalWidth, css,
+          ratio:resource.naturalWidth/(css*devicePixelRatio),
+          preload:!!img.srcset && img.srcset===link?.imageSrcset && img.sizes===link.imageSizes};
+      });
+      check(delivery.preload && delivery.ratio>=.95 && delivery.ratio<=1.7 && !errors.length,
+        width+' DPR '+deviceScaleFactor+' poster: '+JSON.stringify({...delivery,errors}));
+      if (deviceScaleFactor===1) {
+        const ratios = await posterEdges(page);
+        check(Object.values(ratios).every(v => v>=0 && v<.25),
+          width+' still poster edge/center alpha: '+JSON.stringify(ratios));
+      }
+      if (process.env.STAGE_CAPTURES && [1,2].includes(deviceScaleFactor))
+        await page.screenshot({path:process.env.STAGE_CAPTURES+'/still-'+width+'-dpr'+deviceScaleFactor+'.png'});
+      await page.close();
+    }
   }
 }
 
@@ -402,13 +425,16 @@ async function blockedPosters(browser) {
     if (mode === 'lost-context') {
       await page.goto(base);
       await page.locator('.film[data-stage=on]').waitFor();
-      await page.route('**/bust-fallback.webp*', route => route.abort());
+      await page.route('**/bust-fallback*.webp*', route => route.abort());
       await page.evaluate(selector => {
         document.querySelector('.print-stage').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();
-        for (const img of document.querySelectorAll(selector)) img.src = '/media/bust-fallback.webp?retry';
+        for (const img of document.querySelectorAll(selector)) {
+          if (img.srcset) img.srcset = img.srcset.replaceAll('.webp ','.webp?retry ');
+          img.src = '/media/bust-fallback.webp?retry';
+        }
       }, selector);
     } else {
-      await page.route('**/bust-fallback.webp*', route => route.abort());
+      await page.route('**/bust-fallback*.webp*', route => route.abort());
       // Hold hydration until the prerendered hero has genuinely failed.
       let resume;
       const paused = new Promise(resolve => { resume = resolve; });

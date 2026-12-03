@@ -1,4 +1,4 @@
-// Run after scripts/scan/prepare.py. Only the three delivery assets leave materials/.
+// Run after scripts/scan/prepare.py to produce the delivery mesh and posters.
 import { readFile, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
@@ -96,9 +96,16 @@ try {
     return route.fulfill({body:'<!doctype html><title>Bust poster</title>',contentType:'text/html'});
   });
   await page.goto('http://poster.local/');
-  const webp = await page.evaluate(async url => (await import(url)).printPoster(), moduleURL);
-  if (!webp.startsWith('data:image/webp;base64,')) throw new Error('WebP encoding failed');
-  await writeFile(output + 'bust-fallback.webp', Buffer.from(webp.split(',')[1], 'base64'));
+  // The holding page uses the approved 540px master. Poster-only runs add
+  // native prints for the landing without writing that master or the mesh.
+  const widths = process.argv.includes('--poster-only') ? [340,680,1020] : [540,340,680,1020];
+  for (const width of widths) {
+    await page.setViewportSize({width,height:Math.round(width*700/540)});
+    const webp = await page.evaluate(async url => (await import(url)).printPoster(), moduleURL);
+    if (!webp.startsWith('data:image/webp;base64,')) throw new Error('WebP encoding failed');
+    const filename = width===540 ? 'bust-fallback.webp' : `bust-fallback-${width}.webp`;
+    await writeFile(output + filename, Buffer.from(webp.split(',')[1], 'base64'));
+  }
 } finally {
   await browser.close();
 }
