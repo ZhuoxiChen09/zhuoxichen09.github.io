@@ -16,6 +16,12 @@ import { nextFrame, cancelFrame } from './clock';
 // visit in the same document. A browser reload starts a new intro.
 let openingPrinted = false;
 
+// Hydration can mount the stage after Chromium reports the parked cursor.
+let openingPointer: PointerEvent | undefined;
+function rememberOpeningPointer(event: PointerEvent) { openingPointer = event; }
+if (typeof window !== 'undefined' && location.pathname === '/')
+  window.addEventListener('pointermove', rememberOpeningPointer);
+
 export function mountStage(root: HTMLElement, resuming = false) {
   const query = new URLSearchParams(location.search);
   const isolateWake = query.has('debug') && query.get('isolate') === 'wake';
@@ -48,12 +54,15 @@ export function mountStage(root: HTMLElement, resuming = false) {
   let mesh: BustInfo | undefined;
   let request: AbortController | undefined;
   let last = 0,
-    lastMove = -Infinity;
+    lastMove = openingPointer?.timeStamp ?? -Infinity;
+  let wasHolding = false;
   let followYaw = spring(4.6), restYaw = spring(4.6,REST.yaw);
   let followPitch = spring(4.6), restPitch = spring(4.6,REST.pitch), followRoll = spring(4.6,REST.roll);
   const followRole = spring(4.6);
   const lampX = spring(6), lampY = spring(6);
-  const pointer = [-1000, -1000];
+  const pointer = [openingPointer?.clientX ?? -1000, openingPointer?.clientY ?? -1000];
+  window.removeEventListener('pointermove', rememberOpeningPointer);
+  openingPointer = undefined;
   const ledger = root.querySelector<HTMLElement>('#experience')!;
   const aside = root.querySelector<HTMLElement>('#aside')!;
   const asideMark = aside.querySelector<HTMLElement>('[data-dock=aside]')!;
@@ -100,7 +109,9 @@ export function mountStage(root: HTMLElement, resuming = false) {
       if (p<.08) { scanner.start(time,1200,'intro'); lastScan=time; }
     }
     const hold = p<.08 && (intro<1 || scanner.introducing(time));
-    const idle = !fixedPose && (hold || time-lastMove>3400);
+    if (wasHolding && !hold && Number.isFinite(lastMove)) lastMove = time;
+    wasHolding = hold;
+    const idle = !fixedPose && (hold || time-lastMove>=3400);
     const {cx,eyeY} = layout.hero;
     const u = fixedPose ? 0 : unit((pointer[0]-cx)/(width/2));
     const v = fixedPose ? 0 : unit((pointer[1]-eyeY)/(pointer[1]<eyeY ? eyeY : height-eyeY));
@@ -223,6 +234,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
     generation++;
     request?.abort();
     introStart = undefined;
+    wasHolding = false;
     rings.reset(); scanner.reset(); lastScan = performance.now();
     mesh = undefined;
     measureLayout = undefined; layout = undefined; lastDock = undefined;

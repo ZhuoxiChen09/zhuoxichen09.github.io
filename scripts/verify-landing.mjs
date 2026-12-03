@@ -976,6 +976,100 @@ async function stoneSurface(page, pose) {
     'lit scene at '+pose+': '+counts.marks+' texels with nonzero green or blue ('+counts.covered+' covered)');
 }
 
+// Observe the values submitted to the mesh and final composite on both routes.
+// A microtask reads the heading after Stage finishes that same draw.
+async function recordOpening(page) {
+  await page.addInitScript(() => {
+    const proto = WebGL2RenderingContext.prototype;
+    const locate = proto.getUniformLocation, uniform = proto.uniform1f, draw = proto.drawArrays;
+    const names = new WeakMap(), values = {};
+    window.openingFrames = [];
+    proto.getUniformLocation = function(program, name) {
+      const location = locate.call(this, program, name);
+      if (location && this.canvas.classList.contains('print-stage')) names.set(location, name);
+      return location;
+    };
+    proto.uniform1f = function(location, value) {
+      const name = names.get(location);
+      if (name) values[name] = value;
+      uniform.call(this, location, value);
+    };
+    proto.drawArrays = function(...args) {
+      draw.apply(this, args);
+      if (values.uTime === undefined || !this.canvas.classList.contains('print-stage') ||
+          this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) return;
+      const frame = {time:values.uTime * 1000, hold:values.uIntro < 1 || values.uScan >= 0,
+        yaw:values.uTurn, pitch:values.uPitch, roll:values.uRoll};
+      queueMicrotask(() => {
+        frame.heading = document.querySelector('[data-heading]').textContent;
+        window.openingFrames.push(frame);
+      });
+    };
+  });
+}
+
+async function parkedPointer(browser) {
+  for (const [width,height] of [[1024,768],[1440,900]]) {
+    const page = await browser.newPage({viewport:{width,height}});
+    await page.goto(base+'/?debug');
+    await page.locator('.film[data-source=mesh]').waitFor();
+    const eye = await page.evaluate(() => Math.round(window.__stage.probe().eyeY));
+    await page.mouse.move(0, eye);
+    await recordOpening(page);
+    // The entry module schedules hydration. Send the single event in the gap
+    // between evaluating the module and mounting the landing's layout effect.
+    await page.route('**/assets/index-*.js', async route => {
+      const response = await route.fetch();
+      await route.fulfill({response, body:await response.text() + `
+        window.preMountMove = !document.querySelector('.film').hasAttribute('data-source');
+        dispatchEvent(new PointerEvent('pointermove',{clientX:0,clientY:${eye},pointerType:'mouse'}));`});
+    });
+    for (const path of ['/', '/?debug']) {
+      await page.goto(base+path);
+      await page.reload();
+      const preMount = await page.evaluate(() => window.preMountMove);
+      for (const replay of [false,true]) {
+        if (replay) await page.evaluate(eye => {
+          window.openingFrames = [];
+          document.querySelector('[data-replay]').click();
+          dispatchEvent(new PointerEvent('pointermove',{clientX:0,clientY:eye,pointerType:'mouse'}));
+        },eye);
+        const frames = await page.evaluate(async () => {
+          for (let i=0; i<1800; i++) {
+            await new Promise(requestAnimationFrame);
+            const end = window.openingFrames.find(f => !f.hold);
+            if (end && window.openingFrames.at(-1).time-end.time >= 5000) break;
+          }
+          return window.openingFrames;
+        });
+        const end = frames.findIndex(f => !f.hold);
+        if (end < 1) {
+          check(false,width+' '+path+' missing intro hold or release');
+          continue;
+        }
+        const release = frames[end].time;
+        const follow = frames.slice(end).filter(f => f.time-release < 3400);
+        const rest = frames.slice(end+follow.length);
+        const reversal = follow.find((f,i) => f.yaw > (i ? follow[i-1].yaw : .62)+.0001 ||
+          !f.heading.endsWith('following you'));
+        const wrongReturn = rest.find((f,i) => !f.heading.endsWith('at rest') ||
+          (Math.abs(f.yaw-.62) > .05 && f.yaw <= (i ? rest[i-1] : follow.at(-1)).yaw));
+        const label = width+' '+path+(replay?' Replay':' reload')+' parked cursor';
+        check(preMount && end>0 && !reversal &&
+          follow.at(-1).yaw < -1.24 && rest.at(-1)?.time-release>=5000 && !wrongReturn && rest.at(-1).yaw > .55,
+          label+' release '+Math.round(release)+' ms, last following yaw '+follow.at(-1).yaw+
+          ', first bad frame '+JSON.stringify(reversal ?? wrongReturn ?? null));
+        if (process.env.STAGE_CAPTURES) {
+          const {writeFile} = await import('node:fs/promises');
+          await writeFile(process.env.STAGE_CAPTURES+'/parked-'+width+(path==='/'?'-plain':'-debug')+(replay?'-replay':'-reload')+'.json',
+            JSON.stringify(frames));
+        }
+      }
+    }
+    await page.close();
+  }
+}
+
 async function statueMotion(page,eye) {
   await settle(page,1440,eye,1.25,0);
   const opening = await page.evaluate(() => {
@@ -1583,6 +1677,7 @@ let browser;
 try {
   await waitForServer();
   browser = await chromium.launch();
+  await parkedPointer(browser);
   await dissolvePrint(browser);
   await roleBands(browser);
   await loadingAndReplay(browser);
