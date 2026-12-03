@@ -320,6 +320,70 @@ async function bustChecks(browser) {
 }
 
 
+async function posterEdges(page) {
+  const poster = page.locator('#portrait-mount img');
+  await poster.evaluate(img => img.decode());
+  // Two mattes isolate the ink alpha from its color, including CSS compositing.
+  const captures = [];
+  for (const matte of ['black','white']) {
+    await poster.evaluate((img,color) => img.parentElement.style.backgroundColor=color,matte);
+    captures.push((await poster.screenshot()).toString('base64'));
+  }
+  await poster.evaluate(img => img.parentElement.style.removeProperty('background-color'));
+  return page.evaluate(async captures => {
+    const [black,white] = await Promise.all(captures.map(async data => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,'+data;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width=image.width; canvas.height=image.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image,0,0);
+      return ctx.getImageData(0,0,image.width,image.height);
+    }));
+    function mean(x0,x1,y0,y1) {
+      let alpha=0, count=0;
+      for (let y=Math.ceil(y0*black.height); y<y1*black.height; y++) {
+        for (let x=Math.ceil(x0*black.width); x<x1*black.width; x++) {
+          const i=4*(y*black.width+x);
+          alpha += 1-(white.data[i]-black.data[i])/255;
+          count++;
+        }
+      }
+      return alpha/count;
+    }
+    // Compare the cut sides at chest height and the foot across its full width.
+    const chest = mean(.35,.65,.80,.94);
+    // The source has transparent padding below the mesh. Check the last
+    // painted transition too, so fading empty pixels cannot hide a hard cut.
+    let abrupt = 0, columns = 0;
+    for (let x=Math.ceil(.35*black.width); x<.65*black.width; x++) {
+      let bottom = black.height-3;
+      const alpha = y => {
+        const i=4*(y*black.width+x);
+        return 1-(white.data[i]-black.data[i])/255;
+      };
+      while (bottom>.8*black.height && alpha(bottom)<.1) bottom--;
+      if (alpha(bottom-2)>.75) abrupt++;
+      columns++;
+    }
+    return {left:mean(0,.06,.80,.94)/chest, right:mean(.94,1,.80,.94)/chest,
+      bottom:mean(0,1,.97,1)/mean(0,1,.35,.65), abrupt:abrupt/columns};
+  },captures);
+}
+
+async function stillPosters(browser) {
+  for (const [width,height] of [[390,844],[1440,900]]) {
+    const page = await browser.newPage({viewport:{width,height},
+      reducedMotion:width===1440?'reduce':'no-preference'});
+    await page.goto(base);
+    const ratios = await posterEdges(page);
+    check(Object.values(ratios).every(v => v>=0 && v<.25),
+      width+' still poster edge/center alpha: '+JSON.stringify(ratios));
+    await page.close();
+  }
+}
+
 async function blockedPosters(browser) {
   for (const mode of ['reduced', 'phone', 'no-webgl', 'lost-context']) {
     const page = await browser.newPage({
@@ -1702,6 +1766,7 @@ try {
   await ringPrint(browser);
   await wakePrint(browser);
   await visitorEffects(browser);
+  await stillPosters(browser);
   await blockedPosters(browser);
   await bustChecks(browser);
   await invalidReload(browser, false);
