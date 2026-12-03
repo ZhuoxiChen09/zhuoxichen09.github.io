@@ -12,6 +12,8 @@ import { measurePins } from './anchors';
 import { progress, beat } from './scenes';
 import { nextFrame, cancelFrame } from './clock';
 
+export const motionQuery = '(min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference)';
+
 // A client-side return, context restore, or motion preference change keeps the
 // visit in the same document. A browser reload starts a new intro.
 let openingPrinted = false;
@@ -19,7 +21,6 @@ let openingPrinted = false;
 // Hydration can mount the stage after Chromium reports the parked cursor.
 let openingPointer: PointerEvent | undefined;
 function rememberOpeningPointer(event: PointerEvent) { openingPointer = event; }
-const motionQuery = '(min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference)';
 function stopOpeningPointer() {
   window.removeEventListener('pointermove', rememberOpeningPointer);
   window.removeEventListener('load', stopOpeningPointer);

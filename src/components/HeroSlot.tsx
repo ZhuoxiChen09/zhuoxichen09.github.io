@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { arrival, person, ui } from '../content';
+import { motionQuery } from '../stage/Stage';
 import { portrait } from '../stage/sources';
 
 function hideMissingPoster(image: HTMLImageElement) {
@@ -8,7 +9,7 @@ function hideMissingPoster(image: HTMLImageElement) {
   if (film) film.dataset.posterMissing = '';
 }
 
-const motion = '((min-width:900px) and (min-height:560px) and (prefers-reduced-motion:no-preference))';
+const motion = `(${motionQuery})`;
 const medium = '((min-width:1380px) and (min-height:914px))';
 const large = '((min-width:1760px) and (min-height:1160px))';
 const stillWidths = [216,270,324];
