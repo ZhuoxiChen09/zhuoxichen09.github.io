@@ -1,7 +1,7 @@
 import type { MeshData } from './sources';
-import { camera, type Camera, type Placement, type Rect } from './engine/camera';
+import type { Camera, Placement, Rect } from './engine/camera';
 import { bindTexture, linkPass, texture } from './engine/gl';
-import { PRINT, LIGHT, lightDirection } from './engine/look';
+import { PRINT } from './engine/look';
 import { meshPasses } from './engine/mesh';
 import { printStats } from './engine/probe';
 import { screenVS, compFS } from './engine/shaders';
@@ -12,7 +12,7 @@ interface Frame {
   intro?: number;
   band?: {active:boolean; row:number; serial:number; reason:string; duration:number};
   rings?: {uniforms:Float32Array; count:number};
-  yaw: number; pitch: number; light: Float32Array; cellCss: number; dissolve: number; seal: number;
+  yaw: number; pitch: number; roll: number; chestYaw: number; light: Float32Array; cellCss: number; dissolve: number; seal: number;
 }
 
 export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
@@ -59,7 +59,7 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     const live = mesh && current === source;
     let scene = image, wake = image;
     if (live && mesh && trail) {
-      scene = mesh.render(cellWidth,cellHeight,yaw,frame.pitch,frame.light,view);
+      scene = mesh.render(cellWidth,cellHeight,yaw,frame.pitch,frame.roll,frame.chestYaw,frame.light,view);
       wake = trail.draw(width,height,now);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
@@ -121,16 +121,8 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
       render(lastFrame,start);
       gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
       const ms = performance.now()-start;
-      return {ready:true, ms, yaw:lastFrame.yaw, pitch:lastFrame.pitch, band:lastFrame.band, intro:lastFrame.intro, eyeY:lastFrame.pose.eyeY, cells:[cellWidth,cellHeight], headPx:lastFrame.pose.headPx,
+      return {ready:true, ms, yaw:lastFrame.yaw, pitch:lastFrame.pitch, roll:lastFrame.roll, chestYaw:lastFrame.chestYaw, band:lastFrame.band, intro:lastFrame.intro, eyeY:lastFrame.pose.eyeY, cells:[cellWidth,cellHeight], headPx:lastFrame.pose.headPx,
         ...printStats(gl,lastFrame.view,lastFrame.pose,dpr,lastFrame.keep), wakeMax:trail?.maximum() ?? 0};
-    },
-    // The offline packer submits one image and immediately reads the detached canvas.
-    draw(rect: Rect & {angle: number}) {
-      gl.useProgram(composite.program);
-      if (!poll()) throw new Error('Poster program unavailable');
-      const pose = {cx:rect.x+rect.w/2,eyeY:rect.y+rect.h/2,headPx:rect.h,angle:rect.angle,clip:null};
-      const view = camera(canvas.clientWidth || innerWidth,canvas.clientHeight || innerHeight,pose);
-      render({rect,pose,view,keep:[],yaw:0,pitch:0,light:lightDirection(LIGHT.azimuth,LIGHT.elevation),cellCss,dissolve:0,seal:0},performance.now());
     },
     dispose() {
       mesh?.dispose(); trail?.dispose();

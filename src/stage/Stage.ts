@@ -1,4 +1,4 @@
-import { LIGHT, lightDirection } from './engine/look';
+import { LIGHT, REST, NECK, lightDirection } from './engine/look';
 import { clickRings, scanBand } from './engine/effects';
 import { spring, unit } from './engine/motion';
 import { arrival } from '../content';
@@ -49,7 +49,9 @@ export function mountStage(root: HTMLElement, resuming = false) {
   let request: AbortController | undefined;
   let last = 0,
     lastMove = -Infinity;
-  const followYaw = spring(4.6), followPitch = spring(4.6), followRole = spring(4.6);
+  let followYaw = spring(4.6), restYaw = spring(4.6,REST.yaw);
+  let followPitch = spring(4.6), restPitch = spring(4.6,REST.pitch), followRoll = spring(4.6,REST.roll);
+  const followRole = spring(4.6);
   const lampX = spring(6), lampY = spring(6);
   const pointer = [-1000, -1000];
   const ledger = root.querySelector<HTMLElement>('#experience')!;
@@ -74,6 +76,9 @@ export function mountStage(root: HTMLElement, resuming = false) {
     }
     if (!print.poll()) { schedule(); return; }
     if (root.dataset.source !== 'mesh') {
+      if (fixedPose) {
+        restYaw = spring(4.6); restPitch = spring(4.6); followRoll = spring(4.6);
+      }
       if (!openingPrinted && (!fixedPose || query.get('isolate')==='intro')) introStart = time;
       openingPrinted = true;
       root.dataset.source = 'mesh';
@@ -88,15 +93,28 @@ export function mountStage(root: HTMLElement, resuming = false) {
     const elapsed = Math.max(0, (time - last) / 1000);
     const dt = Math.min(0.05, elapsed);
     last = time;
-    const idle = !fixedPose && time - lastMove > 3400;
+    const p = progress(opening.getBoundingClientRect());
+    const intro = introStart === undefined ? 1 : Math.min(1, Math.max(0,(time-introStart)/1100));
+    if (introStart!==undefined && intro>=1) {
+      introStart = undefined;
+      if (p<.08) { scanner.start(time,1200,'intro'); lastScan=time; }
+    }
+    const hold = p<.08 && (intro<1 || scanner.introducing(time));
+    const idle = !fixedPose && (hold || time-lastMove>3400);
     const {cx,eyeY} = layout.hero;
     const u = fixedPose ? 0 : unit((pointer[0]-cx)/(width/2));
     const v = fixedPose ? 0 : unit((pointer[1]-eyeY)/(pointer[1]<eyeY ? eyeY : height-eyeY));
     const light = lightDirection(LIGHT.azimuth + lampX(idle ? 0 : .45*u, elapsed),
       LIGHT.elevation + lampY(idle ? 0 : -.25*v, elapsed));
-    const phase = time*2*Math.PI/22000;
-    const yaw = followYaw(idle ? .9*Math.sin(phase) : 1.25*Math.sign(u)*Math.abs(u)**1.3, elapsed);
-    const pitch = followPitch(idle ? .05*Math.cos(phase) : .16*v, elapsed);
+    const breathing = idle && !hold && Number.isFinite(lastMove);
+    const phase = (time-lastMove-3400)*2*Math.PI/22000;
+    const restingYaw = idle ? REST.yaw + (breathing ? .05*Math.sin(phase) : 0) : 0;
+    const restingPitch = REST.pitch + (breathing ? .012*Math.sin(phase) : 0);
+    const pointerYaw = followYaw(idle ? 0 : 1.25*Math.sign(u)*Math.abs(u)**1.3, elapsed);
+    const statueYaw = restYaw(restingYaw, elapsed);
+    const pointerPitch = followPitch(idle ? 0 : .16*v, elapsed);
+    const lift = restPitch(idle ? restingPitch : 0, elapsed);
+    const roll = followRoll(idle ? REST.roll : 0, elapsed);
     const bounds = sections.map((s) => s.getBoundingClientRect());
     const letterBeat = beat(
       innerHeight * 0.9 - bounds[5].top,
@@ -113,8 +131,6 @@ export function mountStage(root: HTMLElement, resuming = false) {
     }
     letter.style.setProperty('--part', String(part));
     print.setSource(ending.source(letterBeat > 0.65));
-    const openingRect = opening.getBoundingClientRect();
-    const p = progress(openingRect);
     const seam = beat(p, 0.7, 1);
     const docked = bounds[2].top <= 0;
     const dissolve = docked
@@ -129,8 +145,12 @@ export function mountStage(root: HTMLElement, resuming = false) {
     const exit = beat(p, 0.08, 0.28);
     // Arrive settles front-on. A small pointer-driven turn remains on Measure.
     const influence = idle ? 0 : beat(p, .28, .5);
-    const turn = yaw * (1-exit + influence*.3/1.25) * (1-seam);
-    const nod = pitch * (1-exit + influence*.06/.16) * (1-seam);
+    const arrive = (1-exit)*(1-seam);
+    const pointerTurn = pointerYaw*(arrive + influence*.3/1.25*(1-seam));
+    const turn = statueYaw*arrive + pointerTurn;
+    // Pointer Y grows down the screen. In mesh space positive pitch lifts the nose.
+    const pointerNod = pointerPitch*(arrive + influence*.06/.16*(1-seam));
+    const nod = lift*arrive - pointerNod;
     root.style.setProperty('--intro-opacity', String(1 - exit));
     root.style.setProperty('--intro-hit', exit < 0.9 ? 'auto' : 'none');
     root.style.setProperty('--name-travel', exit * innerWidth * 0.15 + 'px');
@@ -168,7 +188,9 @@ export function mountStage(root: HTMLElement, resuming = false) {
     const renderedYaw = Math.round(angle * 1000) / 1000;
     const view = camera(width,height,pose);
     const renderedPitch = Math.round(nod*1000)/1000;
-    syncPins(p, renderedYaw, renderedPitch, mesh, view);
+    const renderedRoll = Math.round(roll*arrive*1000)/1000;
+    const chestYaw = NECK.chest*(pointerTurn+roleYaw);
+    syncPins(p,renderedYaw,renderedPitch,renderedRoll,chestYaw,mesh,view);
     const keep = [];
     if (!docked && (exit<1 || readoutOpacity>0)) {
       const region = box(openingPin);
@@ -182,16 +204,11 @@ export function mountStage(root: HTMLElement, resuming = false) {
       scanner.start(time,1200,'idle');
       lastScan = time;
     }
-    const intro = introStart === undefined ? 1 : Math.min(1, Math.max(0,(time-introStart)/1100));
-    if (introStart!==undefined && intro>=1) {
-      introStart = undefined;
-      if (!docked && p<.08) { scanner.start(time,1200,'intro'); lastScan=time; }
-    }
     const band = scanner.frame(time,project([0,mesh.crown,0],view).y,project([0,mesh.bottom,0],view).y);
-    print.render({intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, light, rings:rings.frame(time), dissolve, cellCss:cell, seal},time);
+    print.render({intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light, rings:rings.frame(time), dissolve, cellCss:cell, seal},time);
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
-    nodIndicator.style.transform = 'translateY('+Math.round(renderedPitch/.16*8)+'px)';
+    nodIndicator.style.transform = 'translateY('+Math.round((lift*arrive+pointerNod)/.16*8)+'px)';
     const heading = arrival.heading(degrees, idle);
     if (readout.textContent !== heading) readout.textContent = heading;
     frame = nextFrame(renderFrame);
@@ -254,6 +271,9 @@ export function mountStage(root: HTMLElement, resuming = false) {
   }
   replay.addEventListener('click',() => {
     if (root.dataset.stage !== 'on') return;
+    followYaw = spring(4.6); restYaw = spring(4.6,fixedPose ? 0 : REST.yaw);
+    followPitch = spring(4.6); restPitch = spring(4.6,fixedPose ? 0 : REST.pitch);
+    followRoll = spring(4.6,fixedPose ? 0 : REST.roll);
     introStart = performance.now();
     scanner.reset();
     lastScan = introStart;

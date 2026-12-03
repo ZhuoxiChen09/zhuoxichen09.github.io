@@ -90,7 +90,7 @@ export const arrival = {
   loading: (percent: number) => 'Loading scan · '+percent+'%',
   replay: 'Replay', replayLabel: 'Replay the print',
   heading: (degrees: number, idle: boolean) =>
-    'Heading ' + (degrees < 0 ? '−' : '') + String(Math.abs(degrees)).padStart(3,'0') + '° · ' + (idle ? 'drifting' : 'following you'),
+    'Heading ' + (degrees < 0 ? '−' : '') + String(Math.abs(degrees)).padStart(3,'0') + '° · ' + (idle ? 'at rest' : 'following you'),
 };
 export const letter = {
   caption:'Fig. 3 — Zhuoxi Chen, head study',

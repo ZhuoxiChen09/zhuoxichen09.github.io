@@ -1,5 +1,7 @@
 // Distances in the print and wake are CSS pixels. Depth bias and neck height
 // are measured in the scan's chin-to-crown units.
+// Owner decision, 2 Dec 2026: turn the resting head right, lift the chin and tilt the crown left.
+export const REST = { yaw: 0.62, pitch: 0.03, roll: 0.05 } as const;
 export const LIGHT = {
   azimuth: -.8, elevation: .5,
   rim: [.8, .32, -.5], fill: [.62, -.2, .76],

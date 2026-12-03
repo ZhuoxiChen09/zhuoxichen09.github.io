@@ -26,7 +26,7 @@ function prepareToneSource(context: CanvasRenderingContext2D) {
       break;
     }
   }
-  // Blur at half the measured 3.6 px dot spacing to preserve the face contours.
+  // Chest FFT: the poster repeats every 2 px along each axis (1.41 px diagonally). Filter before the 3.6 px sampling grid.
   source.height = printedHeight;
   context.filter = 'blur(1.8px)';
   context.drawImage(portrait, 0, 0);

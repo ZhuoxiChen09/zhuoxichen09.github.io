@@ -27,6 +27,7 @@ export function scanBand() {
     start(now: number, length: number, trigger: 'intro'|'idle'|'role') {
       start = now; duration = length; reason = trigger; serial++;
     },
+    introducing(now: number) { return reason==='intro' && now>=start && now-start<duration; },
     frame(now: number, top: number, bottom: number) {
       const progress = (now-start)/duration;
       return {active:progress>=0 && progress<1, row:top+(bottom-top)*Math.min(1,Math.max(0,progress)),

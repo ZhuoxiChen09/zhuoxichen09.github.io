@@ -82,30 +82,28 @@ const manifest = { bounds: { min, max }, anchors, framing, yaw: [-.5, .5], bytes
 
 // Use the stage's actual print program for the static, transparent poster.
 const bundle = await build({ configFile: false, logLevel: 'silent', build: {
-  lib: { entry: 'src/stage/print.ts', formats: ['es'] }, write: false, minify: false,
+  lib: { entry: 'src/stage/poster.ts', formats: ['es'] }, write: false, minify: false,
 } });
 const moduleURL = 'data:text/javascript;base64,' + Buffer.from(bundle[0].output[0].code).toString('base64');
-const light = 'data:image/png;base64,' + (await readFile(input + 'head-light.png')).toString('base64');
+const measurements = JSON.parse(await readFile(output + 'bust.json', 'utf8'));
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 540, height: 700 } });
-  const webp = await page.evaluate(async ({ moduleURL, light }) => {
-    const { makePrint } = await import(moduleURL);
-    const source = new Image();
-    source.src = light;
-    await source.decode();
-    const canvas = document.createElement('canvas');
-    const print = makePrint(canvas, source);
-    print.draw({ x: 0, y: 0, w: innerWidth, h: innerHeight, angle: 0 }, 0, [-1000, -1000], 0);
-    const result = canvas.toDataURL('image/webp', .96);
-    print.dispose();
-    return result;
-  }, { moduleURL, light });
+  await page.route('http://poster.local/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/media/bust.bin') return route.fulfill({body:bin,contentType:'application/octet-stream'});
+    if (path === '/media/bust.json') return route.fulfill({json:{...measurements,...manifest}});
+    return route.fulfill({body:'<!doctype html><title>Bust poster</title>',contentType:'text/html'});
+  });
+  await page.goto('http://poster.local/');
+  const webp = await page.evaluate(async url => (await import(url)).printPoster(), moduleURL);
   if (!webp.startsWith('data:image/webp;base64,')) throw new Error('WebP encoding failed');
   await writeFile(output + 'bust-fallback.webp', Buffer.from(webp.split(',')[1], 'base64'));
 } finally {
   await browser.close();
 }
-await writeFile(output + 'bust.bin', bin);
-await writeFile(output + 'bust.json', JSON.stringify(manifest, null, 2) + '\n');
-console.log(`Packed ${used} vertices, ${triangles} triangles into ${bin.length} bytes`);
+if (!process.argv.includes('--poster-only')) {
+  await writeFile(output + 'bust.bin', bin);
+  await writeFile(output + 'bust.json', JSON.stringify(manifest, null, 2) + '\n');
+  console.log(`Packed ${used} vertices, ${triangles} triangles into ${bin.length} bytes`);
+}

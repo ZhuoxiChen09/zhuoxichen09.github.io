@@ -1,5 +1,5 @@
-export function spring(omega: number) {
-  let position = 0, velocity = 0;
+export function spring(omega: number, initial = 0) {
+  let position = initial, velocity = 0;
   return (target: number, dt: number) => {
     const offset = position - target, rate = velocity + omega * offset;
     const decay = Math.exp(-omega * dt);
