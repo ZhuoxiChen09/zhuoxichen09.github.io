@@ -31,9 +31,10 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **P12-0** | Privacy: take the owner's real photo off the holding page, `public/` and `docs/`; replace it with a 16×21 ghost; add a guard | Codex; prompt supplied privately by Claude | **done** (2 Dec 2026, reviewed on `db9d18a`: photo out of the tree, guard works, gate green). The live site and two old Pages artifacts still served the photo at review time: the owner redeploys `holding` and deletes the artifacts. Four small defects go into P12-0-fix and the P7-fix-b addendum |
 | **P12-H** | Purge the owner's photos and email from git history (one-time rewrite and force-push, authorised by the owner on 2 Dec 2026), then a GitHub Support request and fresh clones everywhere | Codex on the owner's PC; prompt supplied privately by Claude | **done** (2 Dec 2026, reviewed on `5ba842f`, tree identical to the old `ac78d13`; CI fixed on `7828005`). GitHub Support purge of `refs/pull/1..9` and cached commit views still pending |
 | **P7-fix-b** | The motion: full turn and nod, intro, click ring, cursor lamp, scan band, dial; restore the lime rim; prove the wake; dark irises; plus the addendum in P12 (missing poster in the still layout) | Codex; prompt supplied privately by Claude | **done with carry-over** (2 Dec 2026, reviewed on `f2485e4`: items 1–4 and 7–11 accepted; the wake and click ring are proven only in `?isolate` mode; the owner rejected the irises (item 12)). Carry-over in P7-fix-c |
-| **P7-fix-c** | Stone eyes (remove the irises), the statue rest pose, the wake and click ring proven in normal use | Codex; prompt below | **next** (unblocked: P12-0-fix is done). Includes the addendum in the P12-0-fix review |
+| **P7-fix-c** | Stone eyes (remove the irises), the statue rest pose, the wake and click ring proven in normal use | Codex; prompt below | **done with carry-over** (3 Dec 2026, reviewed on `ce5ce7c`: items 1–4 accepted; the new poster regresses the holding page and aliases in the still layout). Carry-over in P7-fix-d |
+| **P7-fix-d** | Poster with a flat base, holding tone fitted to the new poster, still posters at 1:1, nod indicator sign | Codex; prompt below | **next**. Do not redeploy `holding` until it is done |
 | **P12-0-fix** | Holding print reaches the viewport bottom without a box or moiré; no broken image; share image regenerated from `content.ts` | Codex; prompt below | **done** (3 Dec 2026, reviewed on `6ebec8f`: all six items accepted, each new check fails when its fix is undone, gate green). The owner redeploys `holding`. One note carried into P7-fix-c |
-| **P12a** | Two models: the Character (cartoon as a palette pixel print), the Specimen/Character switch, the cartoon assets | Codex on the owner's PC; needs `kling/character-idle.mp4` in site-materials | after P7-fix-c is marked done |
+| **P12a** | Two models: the Character (cartoon as a palette pixel print), the Specimen/Character switch, the cartoon assets | Codex on the owner's PC; needs `kling/character-idle.mp4` in site-materials | after P7-fix-d is marked done (both touch the poster markup) |
 | **P12b** | The instrument hero: dot-matrix name, model card, live readout with "let the model pick", cursor lens, ghost layer | Codex | after P12a is marked done |
 | **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex | after P12b is marked done |
 | P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
@@ -376,6 +377,55 @@ ACCEPTANCE
 - (6) Mutation-tested by Claude: centring the crop again fails the floor check (34 px gap), removing the fade fails the shoulder check (L 98.5, R 93.2 against a centre of 132.8), and dropping the early opacity fails the poster check.
 - Note, carried into P7-fix-c: the blur comment in `src/holding/main.ts` gives its reason as "half the measured 3.6 px dot spacing", but 3.6 px is the holding cell. The current poster carries a ~2 px Bayer cell and a ~6 px beat grid, and `blur(1.8px)` happens to suppress both. P7-fix-c regenerates the poster, so the radius has to be checked again then.
 - Still open: `refs/pull/1..9` still exist on the remote (checked 3 Dec), so there are still no new pull requests.
+
+**Review of P7-fix-c (`f72cfa5` – `ce5ce7c`): done with carry-over.** Fresh install: `npm ci` and `npm run verify` pass (206 checks, 261 s). GitHub checks are green on `ce5ce7c`. The four commits touch only the files the phase owns and carry the noreply author. Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion, scrolling the whole page; no page errors; the only images requested are `bust-fallback.webp` and the six schematic covers.
+- (1) Stone eyes: accepted. No dark disc at rest or at −72°; the lit scene has 0 texels with green or blue; the forbidden-symbol rule is in place.
+- (2) Rest pose: accepted. The page loads at "Heading 036° · at rest" and holds it through the reveal and the scan band. The projected pose shows the nose 151 px right and 4 px higher, the crown 26 px left, and no chest shift. The pointer still reaches −72°, idle returns to rest in 11 frames, and the 22 s breath is within 0.0005 rad. Face at rest: paper 67.5%, deep 2.5%, sun 0.6%, other 0%, chin to crown 513 px. Measure stays front-on.
+- (3) Wake and ring: accepted. Measured on the composited frame through the new `?debug` difference probe on the plain page, the ring is a dark grain arc across the face and the wake a grain smudge along the path (gate: 61% near the path and 0% far; ring 43% in the band and 0% outside). Note: at 133 ms a frame, Playwright screenshots stall rendering (three consecutive shots were pixel-identical), so screenshots alone cannot show these effects on software WebGL. The P7-fix-b finding was partly that artefact.
+- (4) Checks: accepted, with one error that came from Claude's brief. Pointer up lifts the chin and moves the nod indicator up (−6 px), but the rest pose, which also lifts the chin, puts it 2 px down. The brief wrote `+REST.pitch/0.16×8`; the sign should be negative.
+- Carry-over, from the new poster. `bust-fallback.webp` is now the live four-ink print at rest (crisper and better than before), but:
+  - its base is slanted (last opaque row 650 on the left, 668 on the right), so the holding page leaves a green wedge under the left of the chest, and the still layout shows a slanted cut;
+  - the holding page's fixed luminance window was tuned on the old, darker poster. Its head box (30–70% of the box width, 10–60% of its height) now averages 179 in a screenshot against 128 before, so the hair washes out and the eyes go faint. The gate checks only the floor and the fade, so it stays green;
+  - in the still layout, the 1 px dither is shown at about 0.63× (340 px wide at 1440 reduced, about 304 px at 390), which aliases into a grid on the cheek and neck.
+- The live holding page still has the old poster (deployed from `ed33fe0`). Do not redeploy `holding` until P7-fix-d is done.
+
+## P7-fix-d — Flat poster base, holding tone, still posters at 1:1, nod sign
+
+```text
+You are the builder. Phase: P7-fix-d — Flat poster base, holding tone, still posters at 1:1, nod sign.
+
+SETUP (do this first)
+- Work in the fresh clone made after P12-H, on main (never an old clone).
+- Run: git pull --rebase   (main must include ce5ce7c)
+- Run: npm ci
+- Run: npm run materials:sync   (item 1 re-renders the poster from the private mesh)
+- Read AGENTS.md first; it wins over this prompt.
+- git pull --rebase again before every push. Never force-push, never --no-verify.
+
+Files you own: scripts/pack-bust.mjs (the poster step only), src/stage/poster.ts, public/media/bust-fallback.webp, new public/media/bust-still*.webp, src/holding/main.ts, scripts/verify-holding.mjs, the Portrait component in src/components/HeroSlot.tsx, the still-layout rules that size the Arrive and Letter portraits in src/index.css, the nod-indicator line in src/stage/Stage.ts, and the rest-dial and still-poster checks in scripts/verify-landing.mjs. Touch nothing else. If something else must change, stop and ask.
+
+CONTEXT (measured by Claude on ce5ce7c)
+- public/media/bust-fallback.webp is now the live four-ink print at REST, 540×700. Its base is slanted: the last opaque row is about 650 at the left edge and 668 at the right.
+- The holding page fits the lowest opaque row to the floor, so at 1440×900 the left of the chest floats about 14 px above it. Its tone window, clamp((luminance − .262) / .586), was tuned on the old poster. In a screenshot, the holding head box (x 30–70% of the .portrait box, y 10–60%) has mean luminance 179 at 1440×900 and 178 at 390×844; with the P12-0-fix print (6ebec8f) it was 128 and 127. The 10th percentile of 8 px block means rose from 97 to 115. The hair washes out to paper and the eyes go faint.
+- In the still layout (reduced motion, and under 900 px), the poster is drawn at about 0.63× (340×441 CSS px at 1440 reduced, about 304×394 at 390). A 1 px ordered dither cannot be resampled: it aliases into a grid on the cheek and neck.
+- The nod indicator moves up (−6 px) when the pointer is above the eye (chin up), but sits 2 px down at REST, which also lifts the chin. Claude's P7-fix-c brief had the sign wrong.
+
+DO (one commit per item, in this order)
+
+1. Flat base. In the poster step of scripts/pack-bust.mjs (or src/stage/poster.ts), cut the rendered poster flat: over the columns that are opaque 24 px above their own lowest opaque row, take the highest of those lowest rows, and clear every row below it. Keep 540×700 and the transparency. Do not hand-edit the image. Check (verify-holding): in bust-fallback.webp, every column that is opaque 24 rows above the cut ends exactly at the cut row; on the holding page at the five desktop sizes, the lowest printed dot is within 4 px of the floor in both the left third and the right third of the box.
+
+2. Holding tone. Replace the fixed window with one fitted to the poster at runtime (for example, percentiles of the blurred luminance over opaque pixels, plus a gamma if needed). No constant tuned to one poster. Keep the 3.6 px cells, the fade, the floor and the blur (re-measure the blur only if banding appears). Check (verify-holding, at 1440×900 and 390×844): composite the print canvas over the page background in the page and measure the head box above. Calibrate by measuring the P12-0-fix print the same way (check out 6ebec8f's src/holding/main.ts and its poster in a scratch worktree you never push, and report both numbers). The new mean must be within ±10% of that value, and the 10th percentile no more than 8 above it. Visually the hair must read as hair and the eyes and brows must show; compare 1440 and 390 screenshots with the P12-0-fix ones.
+
+3. Still posters at 1:1. Render, with the same poster program, one poster at the exact CSS size of each box the still layout uses for the Arrive and Letter portraits (or fix those boxes to one or two sizes and render those), with 1 CSS px cells, as public/media/bust-still-<width>.webp. In the still layout those portraits show that file at exactly 1 image px per CSS px, with image-rendering: pixelated, the same alt text, and the same missing-poster behaviour. The smaller room thumbnails and the motion-mode preload keep bust-fallback.webp. Media stays within budget (report the bytes). Check (verify-landing, in the still layout at 1440 reduced, 1024 reduced, 390×844 and 375×667): each of those imgs has naturalWidth === clientWidth, naturalHeight === clientHeight and computed image-rendering "pixelated", and the blocked-poster checks still pass.
+
+4. Nod indicator sign. Chin up moves the indicator up in every case: translateY(round(8 · (pointerNod − lift·arrive) / 0.16)) or equivalent. At REST it sits at translateY(−2px): round the magnitude, then apply the sign. Update the rest-dial check to expect −2, and add one check that the pointer above the eye gives a negative offset and below gives a positive one.
+
+ACCEPTANCE
+- npm run verify passes on a clean install. GitHub checks green on your last push. Each new or changed check fails when its fix is undone (say how).
+- Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion, scrolling the whole page; plus the holding page at 1440 and 390. Screenshots outside the repo, paths listed. Include the new poster, the holding page before and after, and close-ups of a still-layout face at 1440 reduced and 390.
+- Do not deploy. Claude reviews, then the owner redeploys holding.
+- Report per AGENTS.md §5.
+```
 
 ## P7-fix-c — Stone eyes, the statue rest pose, the wake and ring in normal use
 
