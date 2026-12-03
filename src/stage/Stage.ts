@@ -263,18 +263,27 @@ export function mountStage(root: HTMLElement, resuming = false) {
     print?.dispose();
     print = undefined;
   }
-  async function configure() {
-    if (!resuming) stop();
+  function useStillLayout() {
     resuming = false;
-    if (!motion.matches) return canvas.remove();
+    stop();
+    canvas.remove();
+  }
+  async function configure() {
+    if (!motion.matches) return useStillLayout();
+    if (typeof WebGL2RenderingContext === 'undefined') return useStillLayout();
+    if (print) return;
+    if (!resuming) {
+      root.dataset.stage = 'loading';
+      lastScan = performance.now();
+    }
+    resuming = false;
     if (!canvas.isConnected) root.insertBefore(canvas,opening);
-    const token = generation;
+    const token = ++generation;
     try {
       const source = await still.load();
       if (generation !== token) return;
       print = makePrint(canvas, source);
       if (!print) { stop(); return; }
-      if (root.dataset.stage!=='on') root.dataset.stage='loading';
       const loading = (fraction: number) => {
         root.dataset.meshProgress = String(fraction);
         readout.textContent = arrival.loading(Math.round(100*Number(root.dataset.meshProgress)));

@@ -9,7 +9,7 @@ function hideMissingPoster(image: HTMLImageElement) {
   if (film) film.dataset.posterMissing = '';
 }
 
-const motion = `(${motionQuery})`;
+const motion = `(${motionQuery} and (scripting: enabled))`;
 const medium = '((min-width:1380px) and (min-height:914px))';
 const large = '((min-width:1760px) and (min-height:1160px))';
 const stillWidths = [216,270,324];
