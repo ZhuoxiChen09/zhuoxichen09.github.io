@@ -19,8 +19,17 @@ let openingPrinted = false;
 // Hydration can mount the stage after Chromium reports the parked cursor.
 let openingPointer: PointerEvent | undefined;
 function rememberOpeningPointer(event: PointerEvent) { openingPointer = event; }
-if (typeof window !== 'undefined' && location.pathname === '/')
+const motionQuery = '(min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference)';
+function stopOpeningPointer() {
+  window.removeEventListener('pointermove', rememberOpeningPointer);
+  window.removeEventListener('load', stopOpeningPointer);
+}
+if (typeof window !== 'undefined' && location.pathname === '/' && document.readyState !== 'complete'
+    && matchMedia(motionQuery).matches && typeof WebGL2RenderingContext !== 'undefined') {
   window.addEventListener('pointermove', rememberOpeningPointer);
+  // Bound the pre-hydration listener even when no landing effect ever runs.
+  window.addEventListener('load', stopOpeningPointer, {once:true});
+}
 
 export function mountStage(root: HTMLElement, resuming = false) {
   const query = new URLSearchParams(location.search);
@@ -43,9 +52,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
   const readout = root.querySelector<HTMLElement>('[data-heading]')!;
   const needle = root.querySelector<HTMLElement>('.heading-needle')!;
   const nodIndicator = root.querySelector<HTMLElement>('.nod-indicator')!;
-  const motion = matchMedia(
-    '(min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference)'
-  );
+  const motion = matchMedia(motionQuery);
   const events = new AbortController();
   const opts = { signal: events.signal };
   let print: ReturnType<typeof makePrint>,
@@ -62,7 +69,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
   const followRole = spring(4.6);
   const lampX = spring(6), lampY = spring(6);
   const pointer = [openingPointer?.clientX ?? -1000, openingPointer?.clientY ?? -1000];
-  window.removeEventListener('pointermove', rememberOpeningPointer);
+  stopOpeningPointer();
   openingPointer = undefined;
   const ledger = root.querySelector<HTMLElement>('#experience')!;
   const aside = root.querySelector<HTMLElement>('#aside')!;
