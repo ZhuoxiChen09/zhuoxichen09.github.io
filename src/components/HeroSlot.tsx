@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { arrival, person, ui } from '../content';
 import { portrait } from '../stage/sources';
@@ -7,14 +8,58 @@ function hideMissingPoster(image: HTMLImageElement) {
   if (film) film.dataset.posterMissing = '';
 }
 
+const motion = '((min-width:900px) and (min-height:560px) and (prefers-reduced-motion:no-preference))';
+const medium = '((min-width:1380px) and (min-height:914px))';
+const large = '((min-width:1760px) and (min-height:1160px))';
+const stillWidths = [216,270,324];
+function posterPath(width: number) {
+  if (width === 540) return portrait;
+  return `/media/bust-${width < 540 ? 'still' : 'motion'}-${width}.webp`;
+}
+
+// Disjoint queries let the HTML preload exactly the same resource as the picture.
+const posterQueries = [
+  [900, `${motion} and ${large}`],
+  [700, `${motion} and ${medium} and (not ${large})`],
+  [540, `${motion} and (not ${medium})`],
+  [324, `(not ${motion}) and (min-width:420px)`],
+  [270, `(not ${motion}) and (310px <= width < 420px)`],
+  [216, `(not ${motion}) and (256px <= width < 310px)`],
+  [540, '(width < 256px)'],
+] as const;
+export const heroPosters = posterQueries.map(([width,media]) => ({width,media,
+  height:Math.round(width*700/540),src:posterPath(width)}));
+
 function Portrait({hero = false}: {hero?: boolean}) {
-  return <img src={portrait}
-    srcSet={hero ? '/media/bust-fallback-340.webp 340w, /media/bust-fallback.webp 540w, /media/bust-fallback-680.webp 680w, /media/bust-fallback-1020.webp 1020w' : undefined}
-    sizes={hero ? 'min(78vw, 340px)' : undefined}
+  const ref = useRef<HTMLImageElement>(null);
+  const [width, setWidth] = useState<number>();
+  useLayoutEffect(() => {
+    const img = ref.current!;
+    const film = img.closest<HTMLElement>('.film')!;
+    const select = () => {
+      const css = img.getBoundingClientRect().width;
+      const live = ['loading','on'].includes(film.dataset.stage ?? '');
+      setWidth(!live && stillWidths.includes(css) ? css : undefined);
+    };
+    // ResizeObserver delivers the initial size after the landing restores its shell.
+    const resize = new ResizeObserver(select);
+    resize.observe(img);
+    const mode = new MutationObserver(select);
+    mode.observe(film,{attributes:true,attributeFilter:['data-stage']});
+    if (img.complete && !img.naturalWidth && img.loading !== 'lazy') hideMissingPoster(img);
+    return () => { resize.disconnect(); mode.disconnect(); };
+  }, []);
+  const size = width ?? 540;
+  const image = <img ref={ref} src={posterPath(size)} width={size} height={Math.round(size*700/540)}
     alt={person.portraitAlt} className={hero ? undefined : 'film-still'}
     loading={hero ? 'eager' : 'lazy'} fetchPriority={hero ? 'high' : undefined}
-    ref={image => { if (image?.complete && !image.naturalWidth) hideMissingPoster(image); }}
     onError={event => hideMissingPoster(event.currentTarget)} />;
+  if (!hero) return image;
+  return <picture>
+    {width && <source srcSet={posterPath(width)} width={width} height={Math.round(width*700/540)} />}
+    {heroPosters.map(p => <source key={p.media} media={p.media} srcSet={p.src} width={p.width} height={p.height} />)}
+    {image}
+  </picture>;
 }
 
 export function FilmStill() {

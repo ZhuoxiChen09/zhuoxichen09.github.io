@@ -1015,6 +1015,10 @@ h3 {
   position: relative;
   pointer-events: none;
 }
+.film:not([data-stage=on],[data-stage=loading]) :is(.dock > img, #portrait-mount img) {
+  image-rendering: pixelated;
+}
+#portrait-mount picture { display:block; width:100%; height:100%; }
 .dock > img,
 #portrait-mount {
   display: block;

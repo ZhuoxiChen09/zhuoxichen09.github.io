@@ -96,6 +96,9 @@
   width: 100%;
   background: var(--color-ink);
 }
+@media (min-width:900px) {
+  .film:not([data-stage=on],[data-stage=loading]) .ledger-rail figure { width:216px; }
+}
 .ledger-rail figcaption {
   margin-top: 10px;
 }

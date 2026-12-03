@@ -274,8 +274,10 @@ async function bustChecks(browser) {
   }
   await page.evaluate(() => document.querySelector('.print-stage').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
   await page.locator('.film[data-stage="still"][data-source="still"]').waitFor();
-  check(await page.locator('#portrait-mount img').evaluate(img => img.naturalWidth > 0 &&
-    img.src.endsWith('bust-fallback.webp') && getComputedStyle(img).opacity === '1'), 'lost context: printed bust in flow');
+  await page.waitForFunction(() => document.querySelector('#portrait-mount img').currentSrc.endsWith('bust-still-324.webp'));
+  await checkStillBoxes(page, 'lost context', 1);
+  check(await page.locator('#portrait-mount img').evaluate(img => getComputedStyle(img).opacity === '1'),
+    'lost context: printed bust in flow');
   await page.close();
 
   for (const mode of ['reduced','phone','no WebGL2','invalid mesh','link failure','HTTP-decoded mesh']) {
@@ -368,7 +370,7 @@ async function posterFiles(browser) {
   const page = await browser.newPage();
   for (const file of readdirSync('public/media').filter(name => /^bust-.*\.webp$/.test(name))) {
     // Highest supported base row measured on the uncropped mesh print.
-    const cutRows = {340:411, 540:653, 680:823, 1020:1235};
+    const cutRows = {216:261, 270:326, 324:392, 540:653, 700:847, 900:1090};
     const result = await page.evaluate(async ({data, inks, cutRows}) => {
       const img = new Image();
       img.src = 'data:image/webp;base64,' + data;
@@ -401,39 +403,90 @@ async function posterFiles(browser) {
   await page.close();
 }
 
-async function stillPosters(browser) {
-  for (const [width,height] of [[390,844],[1440,900]]) {
-    for (const deviceScaleFactor of [1,1.5,2,3]) {
-      const page = await browser.newPage({viewport:{width,height},deviceScaleFactor,
-        reducedMotion:width===1440?'reduce':'no-preference'});
-      const errors = [];
-      page.on('pageerror', e => errors.push(e.message));
-      await page.goto(base);
-      const delivery = await page.locator('#portrait-mount img').evaluate(async img => {
-        await img.decode();
-        // naturalWidth on an element using w descriptors is density corrected.
-        // Decode the chosen URL alone to measure its actual raster width.
-        const resource = new Image();
-        resource.src = img.currentSrc;
-        await resource.decode();
-        const css = img.getBoundingClientRect().width;
-        const link = document.querySelector('link[rel=preload][as=image]');
-        return {file:new URL(resource.src).pathname, pixels:resource.naturalWidth, css,
-          ratio:resource.naturalWidth/(css*devicePixelRatio),
-          preload:!!img.srcset && img.srcset===link?.imageSrcset && img.sizes===link.imageSizes};
-      });
-      check(delivery.preload && delivery.ratio>=.95 && delivery.ratio<=1.7 && !errors.length,
-        width+' DPR '+deviceScaleFactor+' poster: '+JSON.stringify({...delivery,errors}));
-      if (deviceScaleFactor===1) {
-        const ratios = await posterEdges(page);
-        check(Object.values(ratios).every(v => v>=0 && v<.25),
-          width+' still poster edge/center alpha: '+JSON.stringify(ratios));
-      }
-      if (process.env.STAGE_CAPTURES && [1,2].includes(deviceScaleFactor))
-        await page.screenshot({path:process.env.STAGE_CAPTURES+'/still-'+width+'-dpr'+deviceScaleFactor+'.png'});
-      await page.close();
+async function checkStillBoxes(page, label, dpr) {
+  for (const img of await page.locator('#portrait-mount img, img.film-still').all()) {
+    await img.evaluate(el => el.scrollIntoView({block:'center'}));
+    await img.evaluate(el => el.decode());
+    const box = await img.evaluate(async el => {
+      const file = new Image();
+      file.src = el.currentSrc;
+      await file.decode();
+      const rect = el.getBoundingClientRect();
+      return {css:[rect.width,rect.height], raster:[file.width,file.height],
+        attributes:[Number(el.getAttribute('width')),Number(el.getAttribute('height'))], rendering:getComputedStyle(el).imageRendering,
+        file:new URL(file.src).pathname, room:el.closest('[data-dock]').dataset.dock};
+    });
+    if (box.css[0]<200) {
+      check(box.file==='/media/bust-fallback.webp', label+' '+box.room+' small portrait');
+      continue;
+    }
+    check(box.css.every((v,i)=>v===box.raster[i] && v===box.attributes[i]) && box.rendering==='pixelated',
+      label+' '+box.room+' native portrait: '+JSON.stringify(box));
+    if (dpr===1) {
+      const shot = (await img.screenshot()).toString('base64');
+      const result = await img.evaluate(async (el,{shot,inks}) => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,'+shot;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width=image.width; canvas.height=image.height;
+        const ctx=canvas.getContext('2d');
+        ctx.drawImage(image,0,0);
+        const x=Math.floor(image.width*.48), y=Math.floor(image.height*.25);
+        const pixels=ctx.getImageData(x,y,Math.floor(.18*image.width),Math.floor(.19*image.height)).data;
+        let off=0;
+        for(let i=0;i<pixels.length;i+=4) {
+          if (!inks.some(rgb=>rgb.every((v,k)=>v===pixels[i+k]))) off++;
+        }
+        return off/(pixels.length/4);
+      },{shot,inks:Object.values(INKS)});
+      check(result<=.01,label+' '+box.room+' off-ink face pixels: '+(100*result).toFixed(3)+'%');
     }
   }
+}
+
+async function stillPosters(browser) {
+  for (const [width,height,dpr] of [[1440,900,1],[1024,768,1],[390,844,1],[375,667,1],[390,844,3],[390,844,2]]) {
+    const page = await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr,
+      reducedMotion:width>=900?'reduce':'no-preference'});
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.goto(base);
+    await page.locator('.film[data-stage=still]').waitFor();
+    await checkStillBoxes(page,width+' DPR '+dpr,dpr);
+    await page.locator('#portrait-mount img').evaluate(el=>el.scrollIntoView({block:'center'}));
+    if (dpr===1) {
+      const ratios=await posterEdges(page);
+      check(Object.values(ratios).every(v=>v>=0 && v<.25),width+' printed edges: '+JSON.stringify(ratios));
+    }
+    check(!errors.length && await preloadMatches(page),width+' still preload and page errors: '+errors);
+    await page.close();
+  }
+  for (const [width,height] of [[1024,768],[1440,900],[1920,1080],[2560,1440]]) {
+    for (const dpr of [1,2]) {
+      const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr});
+      let release;
+      const paused=new Promise(resolve=>{release=resolve;});
+      await page.route('**/bust.bin',async route=>{await paused;await route.abort();});
+      try {
+        await page.goto(base,{waitUntil:'domcontentloaded'});
+        await page.locator('.film[data-stage=loading]').waitFor();
+        const ratio=await page.locator('#portrait-mount img').evaluate(async img=>{
+          const file=new Image();file.src=img.currentSrc;await file.decode();
+          return file.width/img.getBoundingClientRect().width;
+        });
+        check(ratio>=.95 && ratio<=1.35 && await preloadMatches(page),
+          width+' DPR '+dpr+' loading poster / CSS width: '+ratio);
+      } finally {release();await page.close();}
+    }
+  }
+}
+
+function preloadMatches(page) {
+  return page.evaluate(()=>{
+    const links=[...document.querySelectorAll('link[rel=preload][as=image]')].filter(l=>matchMedia(l.media).matches);
+    return links.length===1 && links[0].href===document.querySelector('#portrait-mount img').currentSrc;
+  });
 }
 
 async function blockedPosters(browser) {
@@ -454,16 +507,16 @@ async function blockedPosters(browser) {
     if (mode === 'lost-context') {
       await page.goto(base);
       await page.locator('.film[data-stage=on]').waitFor();
-      await page.route('**/bust-fallback*.webp*', route => route.abort());
+      await page.route('**/bust-*.webp*', route => route.abort());
       await page.evaluate(selector => {
         document.querySelector('.print-stage').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();
         for (const img of document.querySelectorAll(selector)) {
-          if (img.srcset) img.srcset = img.srcset.replaceAll('.webp ','.webp?retry ');
+          for (const source of img.closest('picture')?.querySelectorAll('source') ?? []) source.srcset += '?retry';
           img.src = '/media/bust-fallback.webp?retry';
         }
       }, selector);
     } else {
-      await page.route('**/bust-fallback*.webp*', route => route.abort());
+      await page.route('**/bust-*.webp*', route => route.abort());
       // Hold hydration until the prerendered hero has genuinely failed.
       let resume;
       const paused = new Promise(resolve => { resume = resolve; });

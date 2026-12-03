@@ -28,7 +28,12 @@ main:not([data-archive-mode=shelf]) .print-stage { visibility:hidden; }
 .name-type { display:block; font:400 clamp(54px,7.4vw,122px)/.9 var(--font-display); letter-spacing:-.055em; }
 .arrival .headline { font-size:clamp(26px,3.1vw,48px); margin:12px 0 0; }
 .arrival .headline em { font-synthesis:style; }
-.arrival .dock { width:min(78vw,340px); margin:auto; }
+.film { --still-width:324px; }
+@media (width < 420px) { .film { --still-width:270px; } }
+@media (width < 310px) { .film { --still-width:216px; } }
+@media (width < 256px) { .film { --still-width:min(100%,180px); } }
+.film:not([data-stage=on],[data-stage=loading]) #contact .dock { width:var(--still-width); }
+.arrival .dock { width:var(--still-width); margin:auto; }
 #portrait-mount, #portrait-mount img { width:100%; height:100%; }
 #portrait-mount video { display:none; }
 .arrival-lede { max-width:34ch; font-size:15px; }

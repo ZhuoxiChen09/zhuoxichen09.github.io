@@ -97,12 +97,12 @@ try {
   });
   await page.goto('http://poster.local/');
   // Poster-only runs regenerate all prints without changing the delivery mesh.
-  const widths = [540,340,680,1020];
+  const widths = [216,270,324,540,700,900];
   for (const width of widths) {
     await page.setViewportSize({width,height:Math.round(width*700/540)});
     const webp = await page.evaluate(async url => (await import(url)).printPoster(), moduleURL);
     if (!/^data:image\/(webp|png);base64,/.test(webp)) throw new Error('Poster encoding failed');
-    const filename = width===540 ? 'bust-fallback.webp' : `bust-fallback-${width}.webp`;
+    const filename = width===540 ? 'bust-fallback.webp' : `bust-${width < 540 ? "still" : "motion"}-${width}.webp`;
     await writeFile(output + filename, Buffer.from(webp.split(',')[1], 'base64'));
   }
 } finally {
