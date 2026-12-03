@@ -11,7 +11,7 @@
 //  4. /cv renders text and no canvas or video.
 // Values come from src/content.ts, so the check follows the content.
 import { preview } from 'vite';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import ts from 'typescript';
 
@@ -370,6 +370,38 @@ async function posterEdges(page) {
     return {left:mean(0,.06,.80,.94)/chest, right:mean(.94,1,.80,.94)/chest,
       bottom:mean(0,1,.97,1)/mean(0,1,.35,.65), abrupt:abrupt/columns};
   },captures);
+}
+
+const look = ts.transpileModule(readFileSync('src/stage/engine/look.ts','utf8'), {
+  compilerOptions: {module:ts.ModuleKind.ESNext},
+}).outputText;
+const {INKS} = await import('data:text/javascript,' + encodeURIComponent(look));
+
+async function posterFiles(browser) {
+  const page = await browser.newPage();
+  for (const file of readdirSync('public/media').filter(name => /^bust-.*\.webp$/.test(name))) {
+    const result = await page.evaluate(async ({data, inks}) => {
+      const img = new Image();
+      img.src = 'data:image/webp;base64,' + data;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img,0,0);
+      const pixels = ctx.getImageData(0,0,img.width,img.height).data;
+      let opaque = 0, partial = 0, offInk = 0;
+      for (let i=0; i<pixels.length; i+=4) {
+        if (!pixels[i+3]) continue;
+        if (pixels[i+3] !== 255) partial++;
+        else opaque++;
+        if (!inks.some(rgb => rgb.every((v,k) => v === pixels[i+k]))) offInk++;
+      }
+      return {opaque,partial,offInk};
+    }, {data:readFileSync('public/media/'+file).toString('base64'), inks:Object.values(INKS)});
+    check(result.opaque>0 && !result.partial && !result.offInk, file+' decoded print: '+JSON.stringify(result));
+  }
+  await page.close();
 }
 
 async function stillPosters(browser) {
@@ -1797,6 +1829,7 @@ try {
   await ringPrint(browser);
   await wakePrint(browser);
   await visitorEffects(browser);
+  await posterFiles(browser);
   await stillPosters(browser);
   await blockedPosters(browser);
   await bustChecks(browser);
