@@ -32,9 +32,10 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **P12-H** | Purge the owner's photos and email from git history (one-time rewrite and force-push, authorised by the owner on 2 Dec 2026), then a GitHub Support request and fresh clones everywhere | Codex on the owner's PC; prompt supplied privately by Claude | **done** (2 Dec 2026, reviewed on `5ba842f`, tree identical to the old `ac78d13`; CI fixed on `7828005`). GitHub Support purge of `refs/pull/1..9` and cached commit views still pending |
 | **P7-fix-b** | The motion: full turn and nod, intro, click ring, cursor lamp, scan band, dial; restore the lime rim; prove the wake; dark irises; plus the addendum in P12 (missing poster in the still layout) | Codex; prompt supplied privately by Claude | **done with carry-over** (2 Dec 2026, reviewed on `f2485e4`: items 1–4 and 7–11 accepted; the wake and click ring are proven only in `?isolate` mode; the owner rejected the irises (item 12)). Carry-over in P7-fix-c |
 | **P7-fix-c** | Stone eyes (remove the irises), the statue rest pose, the wake and click ring proven in normal use | Codex; prompt below | **done with carry-over** (3 Dec 2026, reviewed on `ce5ce7c`: items 1–4 accepted; the new poster regresses the holding page and aliases in the still layout). Carry-over in P7-fix-d. The unbriefed follow-up `ec1fb5a` – `df5e9c7` was reviewed on 3 Dec: two commits accepted, the rest carried into the rewritten P7-fix-d |
-| **P7-fix-d** | Lossless four-ink posters, one file per still box at 1 CSS px, a printed edge, nod indicator sign | Codex on the owner's PC (re-renders posters from the private mesh); prompt below | **next** (brief rewritten 3 Dec 2026 after reviewing `ec1fb5a` – `df5e9c7`). Do not redeploy `holding` until it is done |
+| **P7-fix-d** | Lossless four-ink posters, one file per still box at 1 CSS px, a printed edge, nod indicator sign | Codex on the owner's PC (re-renders posters from the private mesh); prompt below | **done** (3 Dec 2026, reviewed on `842bfef`: all five items accepted, mutation-tested, gate green). The owner can redeploy `holding`. One carry-over (desktop's first paint) in P7-fix-e |
+| **P7-fix-e** | First paint in the motion layout on desktop; no still downloads in motion mode | Codex; prompt below | **next** |
 | **P12-0-fix** | Holding print reaches the viewport bottom without a box or moiré; no broken image; share image regenerated from `content.ts` | Codex; prompt below | **done** (3 Dec 2026, reviewed on `6ebec8f`: all six items accepted, each new check fails when its fix is undone, gate green). The owner redeploys `holding`. One note carried into P7-fix-c |
-| **P12a** | Two models: the Character (cartoon as a palette pixel print), the Specimen/Character switch, the cartoon assets | Codex on the owner's PC; needs `kling/character-idle.mp4` in site-materials | after P7-fix-d is marked done (both touch the poster markup) |
+| **P12a** | Two models: the Character (cartoon as a palette pixel print), the Specimen/Character switch, the cartoon assets | Codex on the owner's PC; needs `kling/character-idle.mp4` in site-materials | after P7-fix-e is marked done (both touch the poster markup and the pre-paint script) |
 | **P12b** | The instrument hero: dot-matrix name, model card, live readout with "let the model pick", cursor lens, ghost layer | Codex | after P12a is marked done |
 | **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex | after P12b is marked done |
 | P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
@@ -56,6 +57,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 - P12-0: `public/media/portrait-still.webp` (removed), `public/media/ghost.png`, `scripts/ghost.mjs`, `public/og.jpg`, `scripts/og.mjs`, `holding/`, `scripts/build-holding.mjs`, the preload in `scripts/build.mjs`, the poster recovery in `src/stage/Stage.ts`, fixtures in `scripts/verify-rooms.mjs`, the guard in `scripts/verify-public.mjs`, images in `docs/design-review/`, the privacy rule in `AGENTS.md` and `docs/PRD-v3.md`
 - P7-fix-c: `src/stage/**`, `public/media/bust.json`, `public/media/bust-fallback.webp`, `scripts/bust-meta.mjs`, `scripts/pack-bust.mjs` (poster pose only), the `arrival` block of `src/content.ts`, the stage checks in `scripts/verify-landing.mjs`
 - P7-fix-d: `src/stage/poster.ts`, the poster step of `scripts/pack-bust.mjs`, `public/media/bust-fallback*.webp`, new `public/media/bust-still-*.webp` and `bust-motion-*.webp`, the `Portrait` component in `src/components/HeroSlot.tsx`, the poster preload in `scripts/build.mjs`, the still-portrait sizing rules in `src/stage/stage.css`, `src/stage/rooms.css` and `src/index.css`, the nod-indicator line and the opening pointer listener in `src/stage/Stage.ts`, the poster and rest-dial checks in `scripts/verify-landing.mjs`, the floor check in `scripts/verify-holding.mjs`
+- P7-fix-e: the pre-paint step (`src/lib/landing-reload.ts`, `src/prerender.tsx` or a new inline script from `scripts/build.mjs`), the still/motion layout selectors in `src/stage/stage.css` and `src/index.css`, the motion query and the start of `configure()` in `src/stage/Stage.ts`, the `Portrait` component and poster media queries in `src/components/HeroSlot.tsx`, the first-paint checks in `scripts/verify-landing.mjs`
 - P12-0-fix: `holding/`, `src/holding/**`, `scripts/verify-holding.mjs`, `public/og.jpg`, new `scripts/og.mjs`, the `og` script in `package.json`
 - P12a: `scripts/character.mjs`, `public/media/character/**`, `public/media/character.json`, `src/stage/**`, the switch in `src/components/Header.tsx`, poster markup in the room components, the `models` block of `src/content.ts`, a pre-paint script in `index.html`, stage checks
 - P12b: `src/components/DotWord.tsx`, `src/lib/dotfont.ts`, `src/components/HeroSlot.tsx`, `src/stage/**`, the `arrival`, `modelCard` and `readout` blocks of `src/content.ts`, stage checks
@@ -405,6 +407,67 @@ ACCEPTANCE
   8. Small: the `pointermove` listener that `ec1fb5a` adds at import is never removed when the stage does not mount (the still layout).
 - The P7-fix-d brief below is rewritten to cover these. The live holding page still has the old poster; do not redeploy `holding` until P7-fix-d is done.
 - Process: every brief now reaches `main` in the builder's setup step (a fast-forward of Claude's branch), so the builder always works from the plan Claude reviews against.
+
+**Review of P7-fix-d (`09b9e81` – `842bfef`, 3 Dec 2026): done, with one carry-over.** Fresh install: `npm ci` and `npm run verify` pass (294 checks, 351 s). GitHub checks are green on `842bfef`. All five commits carry the noreply author, and Claude's brief reached `main` through the fast-forward in the setup step. The commit messages have no bodies, so the removal of the "abrupt" base sub-check in `posterEdges` is not explained in its commit; the new per-file foot check covers the same defect more directly. Browser pass at 1440×900, 1024×768, 390×844, 375×667, 390×844 at DPR 3, and 1440 reduced at DPR 1 and 2, scrolling forward and back; plus the hero while the scan loads, and the holding page at 1440 and 390. No page errors.
+- (1) Lossless posters: accepted. All six poster files decode to the four inks only, with binary alpha. Together they are 95.5 KB, down from 661.7 KB; the 540 px master is 17.1 KB.
+- (2) Printed edge: accepted. The base is flat, and the sides and foot dissolve in ordered dots, with no blurred band. The holding page keeps its tone (head box 179.2 at 1440 and 178.2 at 390, against 179.3 and 178.2 before), and the chest still meets the floor.
+- (3) One file per still box: accepted. The still widths are 324 px (viewports 420 px and wider), 270 px (310–419), 216 px (256–309, and the Experience portrait at 900 px and wider), and the 540 px master below 256 px. Every still portrait 200 px or wider is exactly 1:1 with `pixelated`: 0% off-ink in the face at 1440, 1024, 390 and 375, and clean 2×2 and 3×3 cells at DPR 2 and 3. The loading poster is chosen by CSS width: 0.97–1.29× its box at 1024, 1440, 1920 and 2560, at DPR 1 and 2.
+- (4) Nod sign: accepted. −2 px at rest, −8 px with the pointer above the eye, +8 px below it.
+- (5) Opening listener: accepted. In the still layout, the only `pointermove` listener left on `window` is the stage's own, which is tied to its abort signal.
+- Mutation-tested by Claude: re-encoding `bust-still-324.webp` lossily fails the file check and the face check (100% off-ink); removing `image-rendering: pixelated` fails every native-portrait check; the old nod formula fails the rest dial. 25 failures in all, and the tree restored afterwards.
+- Carry-over, in P7-fix-e: **desktop's first paint is the still layout.** The prerendered `.film` has no `data-stage`, and `configure()` sets `still` before it sets `loading`, so until the stage starts, desktop paints the still layout with a 324×420 dock. The picture's media queries have already chosen the motion file, and the still rule turns on `pixelated`, so the 540 px print is squeezed 1.67× by nearest neighbour into a blocky checkerboard. With the landing module delayed 2 s, the visitor sees that for 2 s; on a normal local load it lasts about 120–180 ms, then the dock jumps to 558×723. In that window the Portrait effect also adds a still source: each of 9 test loads at 1024, 1440 and 1920 downloaded `bust-still-324.webp` (two also `bust-still-216.webp`) and threw it away. The layout jump predates P7-fix-d; the blocky first paint and the extra downloads are new.
+- The owner can redeploy `holding` now: it reads only `bust-fallback.webp`, which P7-fix-e does not change.
+
+## P7-fix-e — First paint in the motion layout
+
+```text
+You are the builder. Phase: P7-fix-e — First paint in the motion layout.
+
+SETUP (do this first)
+- Work in the fresh clone made after P12-H, on main (never an old clone).
+- Run: git pull --rebase   (main must include 842bfef)
+- Run: git fetch origin claude/compassionate-cerf-62xa01
+- Run: git merge --ff-only FETCH_HEAD
+  This brings Claude's P7-fix-d review and this brief (docs only) onto main. If it is not a fast-forward, stop and ask.
+- Run: npm ci
+- No poster or mesh changes in this phase, so npm run materials:sync is not needed.
+- Read AGENTS.md first; it wins over this prompt.
+- git pull --rebase again before every push. Never force-push, never --no-verify.
+
+Files you own: the pre-paint step (in src/lib/landing-reload.ts and src/prerender.tsx, or a new inline script that scripts/build.mjs emits next to reloadScript); the selectors that switch between the still and motion layouts in src/stage/stage.css and src/index.css; the motion query and the start of configure() in src/stage/Stage.ts; the Portrait component and the poster media queries in src/components/HeroSlot.tsx; the first-paint checks in scripts/verify-landing.mjs. Touch nothing else. If something else must change, stop and ask.
+
+CONTEXT (measured by Claude on 842bfef)
+- The prerendered <div class="film"> has no data-stage. Until the stage starts, every viewport paints the still layout, so on desktop the Arrive dock is 324×420.
+- The hero <picture> chooses its file by media query, so at 1440×900 it already shows bust-fallback.webp (540 px). The still rule sets image-rendering: pixelated, so the 540 px print is squeezed 1.67× by nearest neighbour into a blocky checkerboard on the face.
+- With the landing module delayed by 2 s (Playwright route on /assets/*.js, page.goto with waitUntil 'commit', screenshot at 900 ms), the visitor sees that for 2 s. On a normal local load it lasts about 120–180 ms. Then the dock jumps to min(62svh, 41vw), 558×723 at 1440×900. The module script is fetchpriority="low", so on a slow connection this is the first hero a visitor sees.
+- configure() in src/stage/Stage.ts calls stop(), which sets data-stage="still", then awaits still.load() and makePrint() before it sets "loading". That is the window.
+- During it, the Portrait effect sees a 324 px box in a stage that is not live, and adds a still <source>. On 9 of 9 desktop loads (1024, 1440 and 1920) the page downloaded bust-still-324.webp, and on 2 of them also bust-still-216.webp, and then discarded them.
+
+DO (one commit per item, in this order)
+
+1. One motion query. Keep the motion media query string in one place and use it in Stage.ts, HeroSlot.tsx and the pre-paint step. No second copy.
+
+2. Paint the motion layout from the first frame.
+   - Add a synchronous step to the prerendered landing that runs before first paint. When the motion query matches and WebGL2RenderingContext exists, it marks the film as motion-pending (for example data-stage="loading", or a new attribute that the motion layout rules also accept). Keep the existing reload restore working.
+   - configure() must not drop a motion-pending film back to "still" on its way to "loading". It falls back to "still" only as now: the motion query stops matching, WebGL2 or the print fails, or the mesh fails.
+   - With JavaScript off, the page keeps the still layout. Add (scripting: enabled) to the motion sources in the picture, so that with (scripting: none) a still source is chosen.
+
+3. No still downloads in motion mode. The Portrait effect must not choose a still width while the film is motion-pending, loading or on.
+
+4. Checks, in verify-landing:
+   - First paint with the module delayed: at 1024×768, 1440×900 and 1920×1080, route /assets/*.js with a 2 s delay, goto with waitUntil 'commit', and wait for the hero to decode. Before the module runs: the Arrive dock box equals the motion dock within 1 px, the hero raster is 0.95–1.35× its CSS width, and computed image-rendering is not pixelated. Once the stage reaches "on", the dock box has moved by at most 1 px.
+   - No waste: over 3 loads each at 1024×768, 1440×900 and 1920×1080 in motion mode, no request for /media/bust-still-*.webp.
+   - JavaScript off (javaScriptEnabled: false) at 1440×900: the hero shows a still file exactly 1:1 in its box, with pixelated rendering.
+   - The P7-fix-d still-layout checks (reduced motion, 390, 375, DPR 2 and 3, lost context, no WebGL) stay green, unchanged.
+   - Show that each new check fails when its fix is undone (say how).
+
+ACCEPTANCE
+- npm run verify passes on a clean install. GitHub checks are green on your last push.
+- Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion, scrolling the whole page forward and back; plus 1440×900 with the module delayed 2 s, screenshotted at 900 ms. Screenshots outside the repo, paths listed.
+- Commit messages say what changed and why (AGENTS.md §4), including any check you change or remove.
+- Do not deploy. Claude reviews.
+- Report per AGENTS.md §5.
+```
 
 ## P7-fix-d — Lossless posters at 1 CSS px, a printed edge, nod sign
 
