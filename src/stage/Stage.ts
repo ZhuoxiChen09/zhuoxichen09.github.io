@@ -221,7 +221,7 @@ export function mountStage(root: HTMLElement, resuming = false) {
     print.render({intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light, rings:rings.frame(time), dissolve, cellCss:cell, seal},time);
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
-    nodIndicator.style.transform = 'translateY('+Math.round((lift*arrive+pointerNod)/.16*8)+'px)';
+    nodIndicator.style.transform = 'translateY('+(-Math.sign(nod)*Math.round(Math.abs(nod)*8/.16))+'px)';
     const heading = arrival.heading(degrees, idle);
     if (readout.textContent !== heading) readout.textContent = heading;
     frame = nextFrame(renderFrame);

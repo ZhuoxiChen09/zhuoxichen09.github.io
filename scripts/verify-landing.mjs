@@ -1369,7 +1369,7 @@ async function printChecks(page,indices,landmarks) {
   const atRest = f => Math.max(Math.abs(f.yaw-(.62+.05*sine)),
     Math.abs(f.pitch-(.03+.012*sine)),Math.abs(f.roll-.05))<=.002;
   check(atRest(rest.stats),'before the first move, rendered yaw/pitch/roll: '+[rest.stats.yaw,rest.stats.pitch,rest.stats.roll]);
-  check(rest.dialHidden && rest.needle===Math.round(rest.stats.yaw*180/Math.PI) && rest.nod===Math.round(rest.stats.pitch/.16*8) && rest.ticks.join(',')==='-72,0,72' &&
+  check(rest.dialHidden && rest.needle===Math.round(rest.stats.yaw*180/Math.PI) && rest.nod===-2 && rest.nod===-Math.round(rest.stats.pitch/.16*8) && rest.ticks.join(',')==='-72,0,72' &&
     rest.heading===content.arrival.heading(rest.needle,true),'rest dial: '+[rest.needle,rest.nod,rest.ticks,rest.heading]);
   const {pixels,anatomy}=await pinProjection(page,indices,landmarks);
   check(rest.draws.length===2 && rest.draws.every(d=>Math.abs(d.roll-.05)<.002) && pixels<=1.5,
@@ -1419,10 +1419,12 @@ async function printChecks(page,indices,landmarks) {
   }
   await rolledCorners(page,indices);
   const lampTones = [];
+  const nodOffsets = [];
   for (const [x,y] of [[0,0],[1440,900],[0,900],[1440,0]]) {
     const yaw = x ? 1.25 : -1.25, pitch = y ? .16 : -.16;
     const frames = await settle(page,x,y,yaw,-pitch);
     const side = await inspect();
+    nodOffsets.push({y,offset:side.nod});
     check(side.needle===Math.round(side.draws.find(pass=>pass.lit).yaw*180/Math.PI) && side.nod===Math.sign(pitch)*8,
       'dial at '+[yaw,pitch]+': needle '+side.needle+' degrees, nod '+side.nod+'px');
     const pins = await pinProjection(page,indices);
@@ -1445,6 +1447,8 @@ async function printChecks(page,indices,landmarks) {
     await settle(page,0,eye,-1.25,0);
     await page.screenshot({path:process.env.STAGE_CAPTURES+'/stone-minus72.png',clip:{x:460,y:340,width:315,height:230}});
   }
+  check(nodOffsets.every(({y,offset})=>y<eye ? offset<0 : offset>0),
+    'nod above and below eye: '+JSON.stringify(nodOffsets));
   check(lampTones.length===2 && (lampTones[0][0]-lampTones[0][1])*(lampTones[1][0]-lampTones[1][1])<0,
     'lamp face halves, far left and far right: '+JSON.stringify(lampTones));
   await statueMotion(page,eye);
