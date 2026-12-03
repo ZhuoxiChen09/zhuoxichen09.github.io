@@ -354,21 +354,8 @@ async function posterEdges(page) {
     }
     // Compare the cut sides at chest height and the foot across its full width.
     const chest = mean(.35,.65,.80,.94);
-    // The source has transparent padding below the mesh. Check the last
-    // painted transition too, so fading empty pixels cannot hide a hard cut.
-    let abrupt = 0, columns = 0;
-    for (let x=Math.ceil(.35*black.width); x<.65*black.width; x++) {
-      let bottom = black.height-3;
-      const alpha = y => {
-        const i=4*(y*black.width+x);
-        return 1-(white.data[i]-black.data[i])/255;
-      };
-      while (bottom>.8*black.height && alpha(bottom)<.1) bottom--;
-      if (alpha(bottom-2)>.75) abrupt++;
-      columns++;
-    }
     return {left:mean(0,.06,.80,.94)/chest, right:mean(.94,1,.80,.94)/chest,
-      bottom:mean(0,1,.97,1)/mean(0,1,.35,.65), abrupt:abrupt/columns};
+      bottom:mean(0,1,.97,1)/mean(0,1,.35,.65)};
   },captures);
 }
 
@@ -380,7 +367,9 @@ const {INKS} = await import('data:text/javascript,' + encodeURIComponent(look));
 async function posterFiles(browser) {
   const page = await browser.newPage();
   for (const file of readdirSync('public/media').filter(name => /^bust-.*\.webp$/.test(name))) {
-    const result = await page.evaluate(async ({data, inks}) => {
+    // Highest supported base row measured on the uncropped mesh print.
+    const cutRows = {340:411, 540:653, 680:823, 1020:1235};
+    const result = await page.evaluate(async ({data, inks, cutRows}) => {
       const img = new Image();
       img.src = 'data:image/webp;base64,' + data;
       await img.decode();
@@ -397,8 +386,16 @@ async function posterFiles(browser) {
         else opaque++;
         if (!inks.some(rgb => rgb.every((v,k) => v === pixels[i+k]))) offInk++;
       }
-      return {opaque,partial,offInk};
-    }, {data:readFileSync('public/media/'+file).toString('base64'), inks:Object.values(INKS)});
+      const cut = cutRows[img.width];
+      let belowCut = 0, bottomDots = 0;
+      for (let x=0; x<img.width; x++) {
+        for (let y=cut+1; y<img.height; y++) belowCut += Number(pixels[(y*img.width+x)*4+3]>0);
+        if (x>.3*img.width && x<.7*img.width && pixels[(cut*img.width+x)*4+3]) bottomDots++;
+      }
+      return {opaque,partial,offInk,width:img.width,cut,belowCut,bottomDots};
+    }, {data:readFileSync('public/media/'+file).toString('base64'), inks:Object.values(INKS), cutRows});
+    check(result.cut && !result.belowCut && result.bottomDots>0 && result.bottomDots<.3*result.width,
+      file+' ordered foot at the mesh cut: '+JSON.stringify(result));
     check(result.opaque>0 && !result.partial && !result.offInk, file+' decoded print: '+JSON.stringify(result));
   }
   await page.close();

@@ -123,7 +123,9 @@ try {
       const canvas = document.querySelector('canvas');
       const box = canvas.getBoundingClientRect();
       const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
-      const lastInk = pixels.findLastIndex((c, i) => i % 4 === 3 && c > 128);
+      const lastInk = pixels.findLastIndex((c, i) => i % 4 === 3 && c > 128 &&
+        (Math.floor(i / 4) % canvas.width + .5) / canvas.width >= .3 &&
+        (Math.floor(i / 4) % canvas.width + .5) / canvas.width <= .7);
       const lastRow = Math.floor(lastInk / (4 * canvas.width));
       const inkBottom = box.top + (lastRow + 1) * box.height / canvas.height;
       const portrait = document.querySelector('.portrait');
