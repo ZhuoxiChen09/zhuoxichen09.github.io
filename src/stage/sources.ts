@@ -23,7 +23,6 @@ export async function loadMesh(signal: AbortSignal, progress: (received: number,
   const vector = (v: number[]) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
   if (!landmarks.every(k => vector(info.anchors[k].p) && vector(info.anchors[k].n)) ||
       !vector(info.bounds.min) || !vector(info.bounds.max) ||
-      !(info.eyes?.length===2 && info.eyes.every(e=>vector(e.p) && vector(e.n) && Number.isFinite(e.r) && e.r>0)) ||
       !(info.nod?.length === 2 && info.nod.every(Number.isFinite)) || !Number.isFinite(info.eye) ||
       !Number.isFinite(info.crown) || !Number.isFinite(info.bottom) || !(info.crown > info.bottom) ||
       !Number.isFinite(info.framing.centerY) || !(info.framing.height > 0) ||

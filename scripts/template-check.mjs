@@ -27,6 +27,9 @@ function check(ok, message) {
   console.log((ok ? 'PASS ' : 'FAIL ') + message);
   if (!ok) process.exitCode = 1;
 }
+const paintedFeatures = sources('src/stage').filter(file =>
+  /uEyeSamples|uDiscs|uEyeNormals|iris|pupil|catchlight/i.test(read(file)));
+check(paintedFeatures.length === 0, 'Stone eyes in src/stage: ' + (paintedFeatures.join(', ') || 'clear'));
 const vendor = 'vendor/scrolltide/';
 const gitPaths = args => execFileSync('git', args, { encoding: 'utf8' }).split('\0').filter(Boolean);
 const tracked = gitPaths(['ls-files', '-z']);
