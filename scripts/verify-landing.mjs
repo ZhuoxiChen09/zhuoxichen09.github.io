@@ -445,6 +445,66 @@ async function checkStillBoxes(page, label, dpr) {
   }
 }
 
+async function heroPrint(page) {
+  return page.locator('#portrait-mount img').evaluate(async img => {
+    await img.decode();
+    const file = new Image();
+    file.src = img.currentSrc;
+    await file.decode();
+    const {x,y,width,height} = img.closest('.dock').getBoundingClientRect();
+    return {box:{x,y,width,height}, pixels:[file.width,file.height], file:new URL(file.src).pathname,
+      rendering:getComputedStyle(img).imageRendering};
+  });
+}
+
+async function firstPaint(browser) {
+  for (const [width,height] of [[1024,768],[1440,900],[1920,1080]]) {
+    const viewport = {width,height};
+    const page = await browser.newPage({viewport});
+    let moduleReleased = false;
+    await page.route('**/assets/*.js', async route => {
+      await new Promise(resolve => setTimeout(resolve,2000));
+      moduleReleased = true;
+      await route.continue();
+    });
+    await page.goto(base,{waitUntil:'commit'});
+    const first = await heroPrint(page);
+    const dockWidth = Math.min(.62*height,.41*width);
+    const dockHeight = dockWidth*700/540;
+    const expected = {x:(width-dockWidth)/2, y:.93*height-dockHeight, width:dockWidth, height:dockHeight};
+    const near = (a,b) => Object.keys(a).every(key => Math.abs(a[key]-b[key])<=1);
+    const ratio = first.pixels[0]/first.box.width;
+    check(!moduleReleased && near(first.box,expected) && ratio>=.95 && ratio<=1.35 && first.rendering!=='pixelated',
+      width+' pre-module motion dock and print: '+JSON.stringify(first));
+    await page.locator('.film[data-stage=on]').waitFor();
+    const live = await page.locator('[data-dock=arrive]').boundingBox();
+    check(live && near(first.box,live),width+' first dock stays in place at stage on: '+JSON.stringify(live));
+    await page.close();
+
+    const stillRequests = [];
+    for (let visit=1; visit<=3; visit++) {
+      // Each new page has its own browser context and empty HTTP cache.
+      const cold = await browser.newPage({viewport});
+      cold.on('request', req => {
+        const path = new URL(req.url()).pathname;
+        if (path.startsWith('/media/bust-still-') && path.endsWith('.webp')) stillRequests.push({visit,path});
+      });
+      await cold.goto(base,{waitUntil:'networkidle'});
+      await cold.locator('.film[data-stage=on]').waitFor();
+      await cold.close();
+    }
+    check(!stillRequests.length,width+' motion still requests over three cold loads: '+JSON.stringify(stillRequests));
+  }
+
+  const page = await browser.newPage({viewport:{width:1440,height:900},javaScriptEnabled:false});
+  await page.goto(base);
+  const still = await heroPrint(page);
+  check(still.file==='/media/bust-still-324.webp' && still.box.width===still.pixels[0] &&
+    still.box.height===still.pixels[1] && still.rendering==='pixelated',
+    '1440 without JavaScript: native still hero: '+JSON.stringify(still));
+  await page.close();
+}
+
 async function stillPosters(browser) {
   for (const [width,height,dpr] of [[1440,900,1],[1024,768,1],[390,844,1],[375,667,1],[390,844,3],[390,844,2]]) {
     const page = await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr,
@@ -1884,6 +1944,7 @@ try {
   await wakePrint(browser);
   await visitorEffects(browser);
   await posterFiles(browser);
+  await firstPaint(browser);
   await stillPosters(browser);
   await blockedPosters(browser);
   await bustChecks(browser);
