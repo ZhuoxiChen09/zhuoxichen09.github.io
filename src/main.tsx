@@ -12,9 +12,11 @@ const app = (
     <App />
   </BrowserRouter>
 );
-// Keep the prerendered portrait in place on a fresh visit. A restored shelf
-// has a client-specific snapshot which must seed a fresh mount.
-if (location.pathname === '/' && root.querySelector('.landing') && !initialLanding) {
+// Keep prerendered cases readable while their lazy route loads. A restored
+// landing still needs a fresh mount seeded from its client-specific snapshot.
+const freshLanding = location.pathname === '/' && root.querySelector('.landing') && !initialLanding;
+const prerenderedCase = location.pathname.startsWith('/work/') && root.querySelector('article.case');
+if (freshLanding || prerenderedCase) {
   hydrateRoot(root, app);
 } else {
   createRoot(root).render(app);

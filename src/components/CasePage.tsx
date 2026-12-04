@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { glyph, specimens, ui } from '../content';
 import { ordinary, useArchive } from '../lib/archive';
@@ -8,15 +8,20 @@ import HelixMark from './HelixMark';
 import MethodStack from './MethodStack';
 import RegionPlate from './RegionPlate';
 const SignalReadout = lazy(() => import('./SignalReadout'));
+const subscribe = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
+
 export default function CasePage() {
-  const { slug } = useParams(),
-    { close } = useArchive();
-  const [entered, setEntered] = useState(false);
-  useEffect(() => {
-    setEntered(false);
-    const frame = requestAnimationFrame(() => setEntered(true));
-    return () => cancelAnimationFrame(frame);
-  }, [slug]);
+  const { slug } = useParams();
+  return <Case key={slug} slug={slug} />;
+}
+
+function Case({ slug }: { slug?: string }) {
+  const { close } = useArchive();
+  // Capture the mount only. Hydrating an existing article must never start an entrance.
+  const clientMount = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot);
+  const [animateEntrance] = useState(clientMount);
   const index = specimens.findIndex((s) => s.slug === slug);
   const location = useLocation();
   useEffect(() => {
@@ -42,7 +47,7 @@ export default function CasePage() {
     </ol>
   );
   return (
-    <article className={'frame case page ' + (entered ? 'is-in' : '')}>
+    <article className={'frame case page' + (animateEntrance ? ' is-in' : '')}>
       <Link
         className="textlink"
         to="/#specimens"
@@ -63,7 +68,9 @@ export default function CasePage() {
           <span>{item.title}</span>
         </h1>
         <p className="rise">{item.question}</p>
-        {slug === 'signalor-diagnostics' && <Suspense fallback={null}><SignalReadout /></Suspense>}
+        {slug === 'signalor-diagnostics' && (
+          <Suspense fallback={null}><SignalReadout animateEntrance={animateEntrance} /></Suspense>
+        )}
         <ul className="stack rise">
           {item.stack.map((s) => (
             <li key={s}>{s}</li>

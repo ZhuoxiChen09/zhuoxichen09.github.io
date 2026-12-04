@@ -1384,18 +1384,6 @@ h3 {
 .case > figure .sleeve {
   max-width: 560px;
 }
-.page .rise {
-  opacity: 0;
-  transform: translateY(26px);
-}
-.page.is-in .rise {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 0.8s var(--ease-out-soft),
-    transform 1s var(--ease-out-soft);
-  transition-delay: calc(0.12s + var(--d, 0) * 70ms);
-}
 .stack {
   --d: 1;
 }
@@ -1408,12 +1396,26 @@ h3 {
 }
 .mask-rise > span {
   display: block;
-  transform: translateY(105%);
 }
-.page.is-in .mask-rise > span {
-  transform: none;
-  transition: transform 1.1s var(--ease-out-soft);
-  transition-delay: 0.16s;
+@media (prefers-reduced-motion: no-preference) {
+  .page.is-in .rise {
+    transition:
+      opacity 0.8s var(--ease-out-soft),
+      transform 1s var(--ease-out-soft);
+    transition-delay: calc(0.12s + var(--d, 0) * 70ms);
+  }
+  .page.is-in .mask-rise > span {
+    transition: transform 1.1s var(--ease-out-soft) 0.16s;
+  }
+  @starting-style {
+    .page.is-in .rise {
+      opacity: 0;
+      transform: translateY(26px);
+    }
+    .page.is-in .mask-rise > span {
+      transform: translateY(105%);
+    }
+  }
 }
 @media (scripting: none) {
   .page .rise,

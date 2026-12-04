@@ -9,9 +9,9 @@ const readings = [
   ['Output', output[1].toLowerCase()],
 ];
 
-export default function SignalReadout() {
+export default function SignalReadout({ animateEntrance }: { animateEntrance: boolean }) {
   const reduced = useReducedMotion();
-  const enter = typeof window !== 'undefined' && !reduced;
+  const enter = animateEntrance && !reduced;
   return (
     <dl className="signal-readout" aria-label={signal.title}>
       {readings.map(([label, value], i) => (
