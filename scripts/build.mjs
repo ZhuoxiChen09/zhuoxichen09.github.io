@@ -31,12 +31,12 @@ process.env.CV_PRINT = browser ? '1' : '0';
 await build();
 const template = await readFile('dist/index.html', 'utf8');
 // The portrait and first-screen styles can start painting from the HTML response.
-// Other routes share the cacheable stylesheet emitted by Vite.
-let landingTemplate = template
+// Direct case visits can also paint their title and question before loading JavaScript.
+let inlineTemplate = template
   .replace('<script type="module"', '<script type="module" fetchpriority="low"');
 for (const [tag, href] of template.matchAll(/<link rel="stylesheet"[^>]+href="(\/assets\/[^"]+\.css)"[^>]*>/g)) {
   const css = await readFile(join('dist', href), 'utf8');
-  landingTemplate = landingTemplate.replace(tag, () => '<style>' + css + '</style>');
+  inlineTemplate = inlineTemplate.replace(tag, () => '<style>' + css + '</style>');
 }
 const loader = await createServer({
   server: { middlewareMode: true, hmr: false },
@@ -46,12 +46,13 @@ try {
   const { heroPosters } = await loader.ssrLoadModule('/src/components/HeroSlot.tsx');
   const preloads = heroPosters.map(({src,media}) =>
     `<link rel="preload" as="image" fetchpriority="high" href="${src}" media="${media.replaceAll('<','&lt;')}">`).join('\n');
-  landingTemplate = landingTemplate.replace('<link rel="icon"', preloads+'\n    <link rel="icon"');
+  const landingTemplate = inlineTemplate.replace('<link rel="icon"', preloads+'\n    <link rel="icon"');
   const { pages, render, reloadScript } = await loader.ssrLoadModule('/src/prerender.tsx');
   const { metaTags } = await loader.ssrLoadModule('/vite.config.ts');
   for (const path of [...pages, '/404']) {
     const markup = await render(path);
-    const html = (path === '/' ? landingTemplate : template)
+    const routeTemplate = path.startsWith('/work/') ? inlineTemplate : template;
+    const html = (path === '/' ? landingTemplate : routeTemplate)
       .replace(/<!--meta-start-->[\s\S]*?<!--meta-end-->/, () => metaTags(path))
       .replace(
         '<div id="root"></div>',
