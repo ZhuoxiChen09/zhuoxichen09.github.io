@@ -34,9 +34,10 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **P7-fix-c** | Stone eyes (remove the irises), the statue rest pose, the wake and click ring proven in normal use | Codex; prompt below | **done with carry-over** (3 Dec 2026, reviewed on `ce5ce7c`: items 1–4 accepted; the new poster regresses the holding page and aliases in the still layout). Carry-over in P7-fix-d. The unbriefed follow-up `ec1fb5a` – `df5e9c7` was reviewed on 3 Dec: two commits accepted, the rest carried into the rewritten P7-fix-d |
 | **P7-fix-d** | Lossless four-ink posters, one file per still box at 1 CSS px, a printed edge, nod indicator sign | Codex on the owner's PC (re-renders posters from the private mesh); prompt below | **done** (3 Dec 2026, reviewed on `842bfef`: all five items accepted, mutation-tested, gate green). The owner can redeploy `holding`. One carry-over (desktop's first paint) in P7-fix-e |
 | **P7-fix-e** | First paint in the motion layout on desktop; no still downloads in motion mode | Codex; prompt below | **done** (4 Dec 2026, reviewed on `b87757d`: items 1–4 accepted, gate green, the first-paint check fails when the pre-paint script is removed). Two small notes carried into P12a |
-| **C2** | QA re-run after the bust: Lighthouse, keyboard, contrast beside the live print, budgets, and the stage engine out of the phone bundle | Codex; prompt below; needs no media | **next** (runs while the owner adds the idle clip) |
+| **C2** | QA re-run after the bust: Lighthouse, keyboard, contrast beside the live print, budgets, and the stage engine out of the phone bundle | Codex; prompt below; needs no media | **done with carry-over** (4 Dec 2026, reviewed on `b5c9ef6`: items 1–7 accepted; the case pages hide their text until the script runs, which predates C2). Carry-over in C2-fix |
+| **C2-fix** | Case pages readable before the script runs | Codex; prompt below; needs no media | **next** |
 | **P12-0-fix** | Holding print reaches the viewport bottom without a box or moiré; no broken image; share image regenerated from `content.ts` | Codex; prompt below | **done** (3 Dec 2026, reviewed on `6ebec8f`: all six items accepted, each new check fails when its fix is undone, gate green). The owner redeploys `holding`. One note carried into P7-fix-c |
-| **P12a** | Two models: the Character (cartoon as a palette pixel print), the Specimen/Character switch, the cartoon assets | Codex on the owner's PC; needs `kling/character-idle.mp4` in site-materials | after C2 is marked done **and** `kling/character-idle.mp4` is in site-materials; brief below (public: it quotes no licensed numbers) |
+| **P12a** | Two models: the Character (cartoon as a palette pixel print), the Specimen/Character switch, the cartoon assets | Codex on the owner's PC; needs `kling/character-idle.mp4` in site-materials | after C2-fix is marked done **and** `kling/character-idle.mp4` is in site-materials; brief below (public: it quotes no licensed numbers) |
 | **P12b** | The instrument hero: dot-matrix name, model card, live readout with "let the model pick", cursor lens, ghost layer | Codex | after P12a is marked done |
 | **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex | after P12b is marked done |
 | P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
@@ -60,6 +61,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 - P7-fix-d: `src/stage/poster.ts`, the poster step of `scripts/pack-bust.mjs`, `public/media/bust-fallback*.webp`, new `public/media/bust-still-*.webp` and `bust-motion-*.webp`, the `Portrait` component in `src/components/HeroSlot.tsx`, the poster preload in `scripts/build.mjs`, the still-portrait sizing rules in `src/stage/stage.css`, `src/stage/rooms.css` and `src/index.css`, the nod-indicator line and the opening pointer listener in `src/stage/Stage.ts`, the poster and rest-dial checks in `scripts/verify-landing.mjs`, the floor check in `scripts/verify-holding.mjs`
 - P7-fix-e: the pre-paint step (`src/lib/landing-reload.ts`, `src/prerender.tsx` or a new inline script from `scripts/build.mjs`), the still/motion layout selectors in `src/stage/stage.css` and `src/index.css`, the motion query and the start of `configure()` in `src/stage/Stage.ts`, the `Portrait` component and poster media queries in `src/components/HeroSlot.tsx`, the first-paint checks in `scripts/verify-landing.mjs`
 - P12-0-fix: `holding/`, `src/holding/**`, `scripts/verify-holding.mjs`, `public/og.jpg`, new `scripts/og.mjs`, the `og` script in `package.json`
+- C2-fix: the reveal rules for `.rise` and `.mask-rise` in `src/index.css`, the reveal in `src/components/CasePage.tsx`, the case checks in `scripts/verify-landing.mjs` (or a new `scripts/verify-case.mjs` that `scripts/verify.mjs` runs)
 - C2: whatever it fixes, listed in its report; the stage engine split touches `src/router.tsx`, a new `src/stage/query.ts` and the imports of `motionQuery`; it must not change the print, the motion or any locked constant
 - P12a: `scripts/character.mjs`, `public/media/character/**`, `public/media/character.json`, `src/stage/**`, the switch in `src/components/Header.tsx`, the `Portrait` component and poster markup in `src/components/HeroSlot.tsx` and the room components, the `models` block and new readout strings in `src/content.ts`, the pre-paint script, `vendor/scrolltide/manifest.json`, new checks in `scripts/verify-landing.mjs` (or a new `scripts/verify-character.mjs` that `scripts/verify.mjs` runs)
 - P12b: `src/components/DotWord.tsx`, `src/lib/dotfont.ts`, `src/components/HeroSlot.tsx`, `src/stage/**`, the `arrival`, `modelCard` and `readout` blocks of `src/content.ts`, stage checks
@@ -364,7 +366,7 @@ ACCEPTANCE
 
 **Review of P12-H (old `ac78d13` → new `5ba842f`, same tree `5de0db7`): done.** Checked on a fresh full clone: 103 commits, all with noreply author and committer addresses; no retired photo paths in any commit; none of the 401 blobs matches the nine denied SHA-256 hashes in `scripts/verify-public.mjs`; the owner's personal address is in no blob or commit message; the remote has only `main`, no tags and no forks. CI went green again on `7828005` after the wake check was changed to count frames (GitHub's software WebGL runs at 75–150 ms a frame). Still open: GitHub Support must dereference `refs/pull/1..9/head`, which still serve the old commits, and purge cached views. When Support replies, Claude checks `git ls-remote origin 'refs/pull/*'`, fetches `refs/pull/1/head` into a throwaway repo (then deletes it), and checks that `/commit/ac78d13` and `/commit/dd88e82` return 404. Only after that does the owner delete the two backups on their PC. Until then, no new pull requests.
 
-**Order:** P12-0 → P12-H → P7-fix-b (with P12-0-fix beside it) → P7-fix-c → P7-fix-d → P7-fix-e → C2 → P12a → P12b → P12c. (Updated 4 Dec 2026: the P12a brief is now public in this file, because it quotes no licensed numbers; the builder reads the Scrolltide prompts through its own MCP, as for P11a. P12b and P12c follow the same rule.) Claude reviews each in a browser before the next. The P7-fix-b and P12a – P12c prompts quote licensed numbers, and the P12-H prompt maps where the old photos live, so those are not in this repo; the owner pastes them from Claude's private copy. P12-0-fix quotes neither, so its prompt is below.
+**Order:** P12-0 → P12-H → P7-fix-b (with P12-0-fix beside it) → P7-fix-c → P7-fix-d → P7-fix-e → C2 → C2-fix → P12a → P12b → P12c. (Updated 4 Dec 2026: the P12a brief is now public in this file, because it quotes no licensed numbers; the builder reads the Scrolltide prompts through its own MCP, as for P11a. P12b and P12c follow the same rule.) Claude reviews each in a browser before the next. The P7-fix-b and P12a – P12c prompts quote licensed numbers, and the P12-H prompt maps where the old photos live, so those are not in this repo; the owner pastes them from Claude's private copy. P12-0-fix quotes neither, so its prompt is below.
 
 **Review of P7-fix-b (`74093a8` – `f2485e4`): done with carry-over.** Fresh clone: `npm ci` and `npm run verify` pass (186 checks, 200 s). GitHub checks are green on `f2485e4`. All twelve commits carry the noreply author. The `valente` line is the only vendor change; no prompt text or template code is in the tree. Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion: no page errors, and the only images requested are `bust-fallback.webp` and the six schematic covers.
 - Accepted: (1) with the poster blocked, all five portrait imgs keep their box, opacity 0 and the alt text, in the still layout at 1440 reduced and 390; (2) the full turn reaches a clean profile at −72° with no neck tear; the corner checks hold pins within 1.5 px; (3) the shadow and scene share the key; (4) the lime rim is back as a thin line on the right contour; the face box stays within budget; (7) – (9) the scan band, the "Loading scan · NN%" readout, the 1.1 s reveal, Replay as a real button (hidden in the still layout), and the 450 ms role band; (10) the dissolve; (11) dial ticks at 0° and ±72° and a nod indicator.
@@ -430,6 +432,61 @@ ACCEPTANCE
   2. **The readout before the module runs** says "Heading 000° · at rest" while the poster shows the head at 36°. Prerender the rest heading, or the loading readout.
   3. Small, already accepted in P7-fix-d: portraits under 200 px (Education 96 px, the Aside chip 24 px, Experience 88 px at 390) load the 540 px master.
 
+**Review of C2 (`480741f` – `b5c9ef6`, 4 Dec 2026): done, with one carry-over.** Fresh install: `npm ci` and `npm run verify` pass (304 checks, 366 s). GitHub checks are green on `b5c9ef6`. The seven commits carry the noreply author. Six of the seven messages have a body that says what and why (`480741f` has none), including the change to the motion-query guard in `template-check.mjs`. Claude's brief reached `main` through the fast-forward. Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion, scrolling forward and back, plus the hero with the module delayed 2 s, a reload at 1800 px, and a direct case visit with a client-side return to `/`, at 1440 and 390: no page errors and no sideways scroll.
+- (1) Lighthouse: accepted. Every score is 93 or better; the mobile MIDI case rose from 89 to 93. Inlining the stylesheet adds 57,362 bytes of CSS (about 11 KB gzip) to each case page's HTML, uncached. That's acceptable at six pages. But the commit's reason, that the title and question "paint on the first response", is not true: see the carry-over.
+- (2) Keyboard and NVDA: accepted. Neither readout is a live region, so nothing is announced unasked; Replay is a native button with a visible focus ring.
+- (3) Contrast beside the print: accepted. The lowest ratio is 5.82:1 (the Seeking line, the print source and the readout), and the print never sits under a glyph at rest or at either turn limit.
+- (4) Budgets: accepted. `public/media/` is 1,760,288 bytes, 1,554,416 of them `bust.bin`. A cold phone visit fell from 364,318 to 350,791 bytes.
+- (5) Stage out of the entry chunk: accepted. Measured by Claude: entry 317,497 bytes (102,819 gzip), stage chunk 34,810 (14,307 gzip), as reported. The phone and the reduced-motion desktop never request `Stage-*.js`, the motion desktop does, and a client-side return from a case to `/` loads it and reaches "on" with the dock at 558×723. `motionQuery` is still one copy, now in `src/stage/query.ts`. The P7-fix-e first paint is unchanged: at 900 ms with the module delayed, the dock is 558×723 at (441, 114), not pixelated, and it does not move at "on". The parked-cursor capture moved into `router.tsx` and is released at `load` or when the engine takes it.
+- (6) Check: accepted. It finds the stage chunk by the module only it contains (`src/stage/engine/mesh.ts`), so a static import moves the mesh into the entry, and the phone and reduced-motion visits then request it and fail.
+- (7) The C2 block in PRD-v3 §10: accepted. The C block is kept.
+- Carry-over, in C2-fix (it predates C2): **case pages hide their text until the script runs.** In `src/index.css`, `.mask-rise > span` starts at `translateY(105%)` and the `.rise` items are hidden, until `CasePage` adds `.is-in`. Only `(scripting: none)` and reduced motion show them at rest. With the module delayed 5 s at 390×844, `/work/midi-composer` and `/work/th-intensity` show the eyebrow and the cover but not the title, the question, the stack or the whole case body. `/`, `/cv` and the 404 hide nothing. The module is `fetchpriority="low"`, so on a slow phone this is what the MS/PhD reader sees first. It breaks the AGENTS.md rule that text is always readable.
+
+## C2-fix — Case pages readable before the script runs
+
+```text
+You are the builder. Phase: C2-fix — Case pages readable before the script runs.
+
+SETUP (do this first)
+- Work in the fresh clone made after P12-H, on main (never an old clone).
+- Run: git pull --rebase   (main must include b5c9ef6)
+- Run: git fetch origin claude/determined-newton-81x328
+- Run: git merge --ff-only FETCH_HEAD
+  This brings Claude's C2 review and this brief (docs only) onto main. If it is not a fast-forward, stop and ask.
+- Run: npm ci
+- No media changes in this phase, so npm run materials:sync is not needed.
+- Read AGENTS.md first; it wins over this prompt.
+- git pull --rebase again before every push. Never force-push, never --no-verify.
+
+Files you own: the reveal rules for .rise and .mask-rise in src/index.css, the reveal in src/components/CasePage.tsx, and the case checks in scripts/verify-landing.mjs (or a new scripts/verify-case.mjs that scripts/verify.mjs runs). Touch nothing else. If something else must change, stop and ask.
+
+CONTEXT (measured by Claude on b5c9ef6)
+- In src/index.css, .mask-rise > span starts at translateY(105%) inside an overflow:hidden h1, and the .page .rise items start hidden. They show only when CasePage adds .is-in to .page. Only (scripting: none) and prefers-reduced-motion show them at rest.
+- The module script is fetchpriority="low". With /assets/*.js delayed 5 s at 390×844, /work/midi-composer and /work/th-intensity paint the header, "All work", the eyebrow and the cover box, but not the title, the question, the stack or the case body (div.case-body). /, /cv and the 404 hide nothing.
+- AGENTS.md: text is always readable and never depends on the motion.
+
+DO (one commit per item, in this order)
+
+1. Visible until the script can animate it. Prerendered case text is visible at rest, from the first paint, whether or not the script has arrived. The rise still plays when a case opens by client-side navigation (from the shelf, the index or a case link), as today.
+   - A direct visit (the prerendered HTML, then hydration) must never hide text that is already on screen: no visible → hidden → rise. On a direct visit, show the text at rest and skip the rise.
+   - No hydration mismatch warning in the console.
+   - (scripting: none) and reduced motion stay as they are.
+
+2. Checks:
+   - With /assets/*.js delayed 5 s, at 390×844 and 1440×900, for every /work/<slug>: before the module runs, the h1 text, the question, the stack and the first heading of the case body are inside the viewport or below the fold in normal flow, with opacity 1 and no transform that moves them out of their clip box.
+   - On a direct visit with no delay, sample the h1 over the first 1.5 s (every animation frame, through requestAnimationFrame in the page): it is never moved out of its clip box.
+   - Client-side navigation from the shelf to a case still plays the rise: the title's transform changes over at least 3 sampled frames and ends at none.
+   - The archive round trip, reduced motion and no-JS checks stay green, unchanged.
+   - Show that the first check fails on b5c9ef6's CSS (say how).
+
+ACCEPTANCE
+- npm run verify passes on a clean install. GitHub checks are green on your last push.
+- Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion, on / and on two case pages (direct visit, and opened from the shelf), scrolling forward and back; plus 390 with the module delayed 5 s, screenshotted at 1.5 s. Screenshots outside the repo, paths listed.
+- Commit messages say what changed and why (AGENTS.md §4), including any check you change.
+- Do not deploy. Claude reviews.
+- Report per AGENTS.md §5.
+```
+
 ## C2 — QA re-run after the bust
 
 ```text
@@ -488,7 +545,7 @@ You are the builder. Phase: P12a — Two models: the Character and the switch.
 
 SETUP (do this first)
 - Work in the fresh clone made after P12-H, on main, on the owner's PC (this phase needs the private materials and ffmpeg).
-- Run: git pull --rebase   (main must include C2, marked done by Claude in docs/UPGRADE-PLAN.md)
+- Run: git pull --rebase   (main must include C2-fix, marked done by Claude in docs/UPGRADE-PLAN.md)
 - If Claude has given you a branch name to fast-forward, run: git fetch origin <that branch> && git merge --ff-only FETCH_HEAD. If it is not a fast-forward, stop and ask.
 - Run: npm ci
 - Run: npm run materials:sync
