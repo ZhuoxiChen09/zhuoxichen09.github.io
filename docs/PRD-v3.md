@@ -368,9 +368,19 @@ Lighthouse 12.8.2 measured the locally previewed production pages with a fresh C
 
 ### Phase C2 audit · 4 Dec 2026
 
-NVDA 2026.3 in Chrome could read the loading percentage and heading on demand. While the mesh streamed and the pointer changed the heading, neither field produced unsolicited progress announcements. Both are ordinary text and the decorative dial is hidden from the accessibility tree. Replay is a native button with a 2 px focus outline, responds to the keyboard and disappears from the still layout. Keyboard traversal reached the skip link, all six proof pins and all six index links. Enter opened the shelf’s front case and Escape returned focus to the same shelf control.
+Lighthouse 12.8.2 audited the local production preview in a fresh Chrome profile for each run. Both headless Chrome and the separate visible Chrome window used the Intel Iris Xe via ANGLE/D3D11. Desktop landing performance, accessibility and best practices scored 100 in both windows before and after.
 
-At 1440×900 and 1024×768, the live print was sampled at rest and at both turn limits. Black and white text masks located glyph pixels. A second capture of the frozen frame with transparent text supplied the background beneath each pixel. Each row gives the lowest ratio across all six frames.
+| Route | Mobile performance, before / after | Desktop performance, before / after | Accessibility, both | Best practices, both |
+| --- | ---: | ---: | ---: | ---: |
+| `/` | 95 / 95 | 100 / 100 | 100 / 100 | 100 / 100 |
+| `/work/midi-composer` | 89 / 93 | 100 / 100 | 100 / 100 | 100 / 100 |
+| `/cv` | 95 / 95 | 100 / 100 | 100 / 100 | 100 / 100 |
+
+Inlining the existing case stylesheet in the prerendered HTML let the case title and question paint sooner. First contentful paint on the mobile MIDI case fell from 2.3 s to 1.7 s.
+
+NVDA 2026.3 in Chrome read “Loading scan · 0%” and “Heading 036° · at rest” on demand and identified “Replay the print” as a button. While the mesh streamed and the pointer changed the heading, neither field produced unsolicited progress announcements. Both are ordinary text and the decorative dial is hidden from the accessibility tree. Replay is a native button with a 2 px focus outline, responds to the keyboard and disappears from the still layout. Keyboard traversal reached the skip link, all six proof pins and all six index links. Enter opened the shelf’s front case and Escape returned focus to the same shelf control.
+
+At 1440×900 and 1024×768, the live print was sampled at rest and at both turn limits. Black and white text masks located glyph pixels. A second capture of the frozen frame with transparent text supplied the background beneath each pixel. Each row gives the lowest ratio across all six frames. All 60 measurements matched before and after the bundle split.
 
 | Text | Foreground | Background at lowest contrast | Minimum |
 | --- | --- | --- | ---: |
@@ -380,7 +390,19 @@ At 1440×900 and 1024×768, the live print was sampled at rest and at both turn 
 
 The checked-out `public/media/` totals 1,760,396 bytes on Windows (1,760,288 bytes in Git with LF endings). The five largest files are `bust.bin` (1,554,416 B), `schematics/cover-imagej.webp` (36,242 B), `bust-motion-900.webp` (35,946 B), `schematics/cover-leadsheet.webp` (26,592 B) and `bust-motion-700.webp` (25,216 B).
 
-Before splitting the stage, a cold visit to `/` transferred 1,823,986 B in 9 desktop requests and 364,318 B in 13 phone requests. Chrome’s network log includes every completed request through two seconds after network idle and the first live or still frame, with cache disabled and no scrolling.
+Cold visits to `/` used a new Chrome context with caching disabled. Totals sum every request in the network log through two seconds after network idle and the first live or still frame, without scrolling.
+
+| Visit | Before | After |
+| --- | ---: | ---: |
+| 1440×900 desktop | 1,823,986 B (9 requests) | 1,825,754 B (11 requests) |
+| 390×844 phone | 364,318 B (13 requests) | 350,791 B (13 requests) |
+
+| Production JavaScript | Before, raw / gzip | After, raw / gzip |
+| --- | ---: | ---: |
+| Entry | 351,760 / 116,340 B | 317,497 / 102,819 B |
+| Stage | Included in entry | 34,810 / 14,307 B |
+
+Gzip sizes use Node 22's default `gzipSync` on the built files. Desktop fetched the engine and its shared frame clock. Phone and reduced-motion desktop skipped the engine. Temporarily reinstating the static import moved the mesh pass into the entry, and both browser checks failed on its URL. Restoring the split made both pass, and the motion desktop fetched the identified chunk and reached the live frame.
 
 ## 11. Owner decisions
 
