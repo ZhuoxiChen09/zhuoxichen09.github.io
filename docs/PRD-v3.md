@@ -370,6 +370,14 @@ Lighthouse 12.8.2 measured the locally previewed production pages with a fresh C
 
 NVDA 2026.3 in Chrome could read the loading percentage and heading on demand. While the mesh streamed and the pointer changed the heading, neither field produced unsolicited progress announcements. Both are ordinary text and the decorative dial is hidden from the accessibility tree. Replay is a native button with a 2 px focus outline, responds to the keyboard and disappears from the still layout. Keyboard traversal reached the skip link, all six proof pins and all six index links. Enter opened the shelf’s front case and Escape returned focus to the same shelf control.
 
+At 1440×900 and 1024×768, the live print was sampled at rest and at both turn limits. Black and white text masks located glyph pixels. A second capture of the frozen frame with transparent text supplied the background beneath each pixel. Each row gives the lowest ratio across all six frames.
+
+| Text | Foreground | Background at lowest contrast | Minimum |
+| --- | --- | --- | ---: |
+| Both name halves, italic role, lede, figure caption, Replay | `#e9e3d0` | `#175236` | 7.125:1 |
+| Eyebrow | `#d7f264` | `#175236` | 7.304:1 |
+| Seeking line, print source, heading readout | `#cad1bd` | `#175236` | 5.820:1 |
+
 ## 11. Owner decisions
 
 - **Photo privacy (2 Dec 2026).** The owner's real photo is never shown recognisably anywhere (site, share image, docs, repo). It exists only as `public/media/ghost.png` (16x21). The 3D scan print and the cartoon are allowed.
