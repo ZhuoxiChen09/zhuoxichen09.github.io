@@ -366,6 +366,10 @@ Lighthouse 12.8.2 measured the locally previewed production pages with a fresh C
 - The gate limits all of `public/media/` to 25,000,000 bytes and each file to 6,000,000. The audited tree contains 197,134 bytes. The largest file is the 91,528-byte portrait.
 - In the Rollup module audit the entry fell from 460,493 to 320,824 bytes (150,823 to 104,253 gzip). Case figures, populated room decks and the Signalor readout load on demand. Three stays in the lazy Archive chunk.
 
+### Phase C2 audit · 4 Dec 2026
+
+NVDA 2026.3 in Chrome could read the loading percentage and heading on demand. While the mesh streamed and the pointer changed the heading, neither field produced unsolicited progress announcements. Both are ordinary text and the decorative dial is hidden from the accessibility tree. Replay is a native button with a 2 px focus outline, responds to the keyboard and disappears from the still layout. Keyboard traversal reached the skip link, all six proof pins and all six index links. Enter opened the shelf’s front case and Escape returned focus to the same shelf control.
+
 ## 11. Owner decisions
 
 - **Photo privacy (2 Dec 2026).** The owner's real photo is never shown recognisably anywhere (site, share image, docs, repo). It exists only as `public/media/ghost.png` (16x21). The 3D scan print and the cartoon are allowed.
