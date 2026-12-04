@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { arrival, person, ui } from '../content';
-import { motionQuery } from '../stage/Stage';
+import { motionQuery } from '../stage/query';
 import { portrait } from '../stage/sources';
 
 function hideMissingPoster(image: HTMLImageElement) {

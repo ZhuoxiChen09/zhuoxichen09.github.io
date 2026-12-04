@@ -122,7 +122,8 @@ check(contains(tree, (node) => ts.isJsxElement(node) &&
 
 // P1 uses the still texture. The clip hooks stay inert until the identity phase.
 check(/<canvas className="print-stage" aria-hidden="true"/.test(router) &&
-  /prefers-reduced-motion: no-preference/.test(film) &&
+  /export const motionQuery = '[^']*prefers-reduced-motion: no-preference/.test(read('src/stage/query.ts')) &&
+  /import \{ motionQuery \} from '\.\/query'/.test(film) && /const motion = matchMedia\(motionQuery\)/.test(film) &&
   /if \(!motion.matches\) return/.test(film) && /webglcontextlost/.test(film) &&
   /await still.load\(\)/.test(film) && !/\.currentTime\s*=(?!=)/.test(all),
   'One accessible stage prints the still with a motion guard and a context-loss fallback');

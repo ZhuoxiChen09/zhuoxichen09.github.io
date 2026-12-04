@@ -1,3 +1,4 @@
+import { printContext } from './query';
 import type { MeshData } from './sources';
 import type { Camera, Placement, Rect } from './engine/camera';
 import { bindTexture, colorTarget, linkPass, texture } from './engine/gl';
@@ -16,9 +17,7 @@ interface Frame {
 }
 
 export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
-  const context = canvas.getContext('webgl2', {
-    alpha:true, antialias:false, depth:false, premultipliedAlpha:false, powerPreference:'high-performance',
-  });
+  const context = printContext(canvas);
   if (!context) return;
   const gl = context;
   const parallel = gl.getExtension('KHR_parallel_shader_compile');

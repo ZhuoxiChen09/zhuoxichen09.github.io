@@ -2,7 +2,7 @@ import { renderToReadableStream, renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router';
 import App from './App';
 import { specimens, origin, metadata, ui } from './content';
-import { motionQuery } from './stage/Stage';
+import { motionQuery } from './stage/query';
 import { restoreLandingShell } from './lib/landing-reload';
 // Run as soon as the film opens, even when the rest of the HTML is still streaming.
 const filmStart = '<div class="film">';

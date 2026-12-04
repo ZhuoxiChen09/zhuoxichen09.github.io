@@ -11,28 +11,13 @@ import { box, dockedLayout, heroLayout, imageRect } from './engine/layout';
 import { measurePins } from './anchors';
 import { progress, beat } from './scenes';
 import { nextFrame, cancelFrame } from './clock';
-
-export const motionQuery = '(min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference)';
+import { motionQuery } from './query';
 
 // A client-side return, context restore, or motion preference change keeps the
 // visit in the same document. A browser reload starts a new intro.
 let openingPrinted = false;
 
-// Hydration can mount the stage after Chromium reports the parked cursor.
-let openingPointer: PointerEvent | undefined;
-function rememberOpeningPointer(event: PointerEvent) { openingPointer = event; }
-function stopOpeningPointer() {
-  window.removeEventListener('pointermove', rememberOpeningPointer);
-  window.removeEventListener('load', stopOpeningPointer);
-}
-if (typeof window !== 'undefined' && location.pathname === '/' && document.readyState !== 'complete'
-    && matchMedia(motionQuery).matches && typeof WebGL2RenderingContext !== 'undefined') {
-  window.addEventListener('pointermove', rememberOpeningPointer);
-  // Bound the pre-hydration listener even when no landing effect ever runs.
-  window.addEventListener('load', stopOpeningPointer, {once:true});
-}
-
-export function mountStage(root: HTMLElement, resuming = false) {
+export function mountStage(root: HTMLElement, resuming = false, openingPointer?: PointerEvent) {
   const query = new URLSearchParams(location.search);
   const isolateWake = query.has('debug') && query.get('isolate') === 'wake';
   const fixedPose = isolateWake || (query.has('debug') && ['ring','scan','intro'].includes(query.get('isolate') ?? ''));
@@ -70,8 +55,6 @@ export function mountStage(root: HTMLElement, resuming = false) {
   const followRole = spring(4.6);
   const lampX = spring(6), lampY = spring(6);
   const pointer = [openingPointer?.clientX ?? -1000, openingPointer?.clientY ?? -1000];
-  stopOpeningPointer();
-  openingPointer = undefined;
   const ledger = root.querySelector<HTMLElement>('#experience')!;
   const aside = root.querySelector<HTMLElement>('#aside')!;
   const asideMark = aside.querySelector<HTMLElement>('[data-dock=aside]')!;
