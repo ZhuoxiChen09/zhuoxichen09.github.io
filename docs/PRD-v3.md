@@ -378,6 +378,10 @@ At 1440×900 and 1024×768, the live print was sampled at rest and at both turn 
 | Eyebrow | `#d7f264` | `#175236` | 7.304:1 |
 | Seeking line, print source, heading readout | `#cad1bd` | `#175236` | 5.820:1 |
 
+The checked-out `public/media/` totals 1,760,396 bytes on Windows (1,760,288 bytes in Git with LF endings). The five largest files are `bust.bin` (1,554,416 B), `schematics/cover-imagej.webp` (36,242 B), `bust-motion-900.webp` (35,946 B), `schematics/cover-leadsheet.webp` (26,592 B) and `bust-motion-700.webp` (25,216 B).
+
+Before splitting the stage, a cold visit to `/` transferred 1,823,986 B in 9 desktop requests and 364,318 B in 13 phone requests. Chrome’s network log includes every completed request through two seconds after network idle and the first live or still frame, with cache disabled and no scrolling.
+
 ## 11. Owner decisions
 
 - **Photo privacy (2 Dec 2026).** The owner's real photo is never shown recognisably anywhere (site, share image, docs, repo). It exists only as `public/media/ghost.png` (16x21). The 3D scan print and the cartoon are allowed.
