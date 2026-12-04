@@ -34,8 +34,9 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **P7-fix-c** | Stone eyes (remove the irises), the statue rest pose, the wake and click ring proven in normal use | Codex; prompt below | **done with carry-over** (3 Dec 2026, reviewed on `ce5ce7c`: items 1–4 accepted; the new poster regresses the holding page and aliases in the still layout). Carry-over in P7-fix-d. The unbriefed follow-up `ec1fb5a` – `df5e9c7` was reviewed on 3 Dec: two commits accepted, the rest carried into the rewritten P7-fix-d |
 | **P7-fix-d** | Lossless four-ink posters, one file per still box at 1 CSS px, a printed edge, nod indicator sign | Codex on the owner's PC (re-renders posters from the private mesh); prompt below | **done** (3 Dec 2026, reviewed on `842bfef`: all five items accepted, mutation-tested, gate green). The owner can redeploy `holding`. One carry-over (desktop's first paint) in P7-fix-e |
 | **P7-fix-e** | First paint in the motion layout on desktop; no still downloads in motion mode | Codex; prompt below | **done** (4 Dec 2026, reviewed on `b87757d`: items 1–4 accepted, gate green, the first-paint check fails when the pre-paint script is removed). Two small notes carried into P12a |
+| **C2** | QA re-run after the bust: Lighthouse, keyboard, contrast beside the live print, budgets, and the stage engine out of the phone bundle | Codex; prompt below; needs no media | **next** (runs while the owner adds the idle clip) |
 | **P12-0-fix** | Holding print reaches the viewport bottom without a box or moiré; no broken image; share image regenerated from `content.ts` | Codex; prompt below | **done** (3 Dec 2026, reviewed on `6ebec8f`: all six items accepted, each new check fails when its fix is undone, gate green). The owner redeploys `holding`. One note carried into P7-fix-c |
-| **P12a** | Two models: the Character (cartoon as a palette pixel print), the Specimen/Character switch, the cartoon assets | Codex on the owner's PC; needs `kling/character-idle.mp4` in site-materials | **next**: waits for the owner to confirm `kling/character-idle.mp4` is in site-materials, and for its brief |
+| **P12a** | Two models: the Character (cartoon as a palette pixel print), the Specimen/Character switch, the cartoon assets | Codex on the owner's PC; needs `kling/character-idle.mp4` in site-materials | after C2 is marked done **and** `kling/character-idle.mp4` is in site-materials; brief below (public: it quotes no licensed numbers) |
 | **P12b** | The instrument hero: dot-matrix name, model card, live readout with "let the model pick", cursor lens, ghost layer | Codex | after P12a is marked done |
 | **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex | after P12b is marked done |
 | P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
@@ -59,7 +60,8 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 - P7-fix-d: `src/stage/poster.ts`, the poster step of `scripts/pack-bust.mjs`, `public/media/bust-fallback*.webp`, new `public/media/bust-still-*.webp` and `bust-motion-*.webp`, the `Portrait` component in `src/components/HeroSlot.tsx`, the poster preload in `scripts/build.mjs`, the still-portrait sizing rules in `src/stage/stage.css`, `src/stage/rooms.css` and `src/index.css`, the nod-indicator line and the opening pointer listener in `src/stage/Stage.ts`, the poster and rest-dial checks in `scripts/verify-landing.mjs`, the floor check in `scripts/verify-holding.mjs`
 - P7-fix-e: the pre-paint step (`src/lib/landing-reload.ts`, `src/prerender.tsx` or a new inline script from `scripts/build.mjs`), the still/motion layout selectors in `src/stage/stage.css` and `src/index.css`, the motion query and the start of `configure()` in `src/stage/Stage.ts`, the `Portrait` component and poster media queries in `src/components/HeroSlot.tsx`, the first-paint checks in `scripts/verify-landing.mjs`
 - P12-0-fix: `holding/`, `src/holding/**`, `scripts/verify-holding.mjs`, `public/og.jpg`, new `scripts/og.mjs`, the `og` script in `package.json`
-- P12a: `scripts/character.mjs`, `public/media/character/**`, `public/media/character.json`, `src/stage/**`, the switch in `src/components/Header.tsx`, poster markup in the room components, the `models` block of `src/content.ts`, a pre-paint script in `index.html`, stage checks
+- C2: whatever it fixes, listed in its report; the stage engine split touches `src/router.tsx`, a new `src/stage/query.ts` and the imports of `motionQuery`; it must not change the print, the motion or any locked constant
+- P12a: `scripts/character.mjs`, `public/media/character/**`, `public/media/character.json`, `src/stage/**`, the switch in `src/components/Header.tsx`, the `Portrait` component and poster markup in `src/components/HeroSlot.tsx` and the room components, the `models` block and new readout strings in `src/content.ts`, the pre-paint script, `vendor/scrolltide/manifest.json`, new checks in `scripts/verify-landing.mjs` (or a new `scripts/verify-character.mjs` that `scripts/verify.mjs` runs)
 - P12b: `src/components/DotWord.tsx`, `src/lib/dotfont.ts`, `src/components/HeroSlot.tsx`, `src/stage/**`, the `arrival`, `modelCard` and `readout` blocks of `src/content.ts`, stage checks
 - P12c: `src/stage/engine/forward.ts`, its hook-up in `src/stage/`, the Skip button and captions in `src/components/HeroSlot.tsx`, the `intro` block of `src/content.ts`, stage checks
 - P7: `scripts/scan/`, `scripts/pack-bust.mjs`, `public/media/bust.*`, `src/stage/sources.ts`, `src/stage/deform.ts`, `src/stage/anchors.ts`, `src/stage/Stage.ts`, `src/stage/print.ts`, and the bust checks it adds to `scripts/verify-landing.mjs`
@@ -362,7 +364,7 @@ ACCEPTANCE
 
 **Review of P12-H (old `ac78d13` → new `5ba842f`, same tree `5de0db7`): done.** Checked on a fresh full clone: 103 commits, all with noreply author and committer addresses; no retired photo paths in any commit; none of the 401 blobs matches the nine denied SHA-256 hashes in `scripts/verify-public.mjs`; the owner's personal address is in no blob or commit message; the remote has only `main`, no tags and no forks. CI went green again on `7828005` after the wake check was changed to count frames (GitHub's software WebGL runs at 75–150 ms a frame). Still open: GitHub Support must dereference `refs/pull/1..9/head`, which still serve the old commits, and purge cached views. When Support replies, Claude checks `git ls-remote origin 'refs/pull/*'`, fetches `refs/pull/1/head` into a throwaway repo (then deletes it), and checks that `/commit/ac78d13` and `/commit/dd88e82` return 404. Only after that does the owner delete the two backups on their PC. Until then, no new pull requests.
 
-**Order:** P12-0 → P12-H → P7-fix-b (with P12-0-fix beside it) → P7-fix-c → P12a → P12b → P12c. Claude reviews each in a browser before the next. The P7-fix-b and P12a – P12c prompts quote licensed numbers, and the P12-H prompt maps where the old photos live, so those are not in this repo; the owner pastes them from Claude's private copy. P12-0-fix quotes neither, so its prompt is below.
+**Order:** P12-0 → P12-H → P7-fix-b (with P12-0-fix beside it) → P7-fix-c → P7-fix-d → P7-fix-e → C2 → P12a → P12b → P12c. (Updated 4 Dec 2026: the P12a brief is now public in this file, because it quotes no licensed numbers; the builder reads the Scrolltide prompts through its own MCP, as for P11a. P12b and P12c follow the same rule.) Claude reviews each in a browser before the next. The P7-fix-b and P12a – P12c prompts quote licensed numbers, and the P12-H prompt maps where the old photos live, so those are not in this repo; the owner pastes them from Claude's private copy. P12-0-fix quotes neither, so its prompt is below.
 
 **Review of P7-fix-b (`74093a8` – `f2485e4`): done with carry-over.** Fresh clone: `npm ci` and `npm run verify` pass (186 checks, 200 s). GitHub checks are green on `f2485e4`. All twelve commits carry the noreply author. The `valente` line is the only vendor change; no prompt text or template code is in the tree. Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion: no page errors, and the only images requested are `bust-fallback.webp` and the six schematic covers.
 - Accepted: (1) with the poster blocked, all five portrait imgs keep their box, opacity 0 and the alt text, in the still layout at 1440 reduced and 390; (2) the full turn reaches a clean profile at −72° with no neck tear; the corner checks hold pins within 1.5 px; (3) the shadow and scene share the key; (4) the lime rim is back as a thin line on the right contour; the face box stays within budget; (7) – (9) the scan band, the "Loading scan · NN%" readout, the 1.1 s reveal, Replay as a real button (hidden in the still layout), and the 450 ms role band; (10) the dissolve; (11) dial ticks at 0° and ±72° and a nod indicator.
@@ -427,6 +429,135 @@ ACCEPTANCE
   1. **Size jump at the reveal.** The loading poster sits in the 558×723 dock (chin to crown about 420 px at 1440×900). The live print is placed by the layout function, larger and cut by the viewport bottom (about 520 px). When the stage reaches "on", the poster's opacity goes to 0 and the larger print comes in under the scan band, so on a slow connection the figure visibly grows by about 1.25× and its shoulders widen. This was already the case after P7-fix-d. Either draw the loading poster at the live print's size and position, or make the reveal start from the poster's box.
   2. **The readout before the module runs** says "Heading 000° · at rest" while the poster shows the head at 36°. Prerender the rest heading, or the loading readout.
   3. Small, already accepted in P7-fix-d: portraits under 200 px (Education 96 px, the Aside chip 24 px, Experience 88 px at 390) load the 540 px master.
+
+## C2 — QA re-run after the bust
+
+```text
+You are the builder. Phase: C2 — QA re-run after the bust.
+
+SETUP (do this first)
+- Work in the fresh clone made after P12-H, on main (never an old clone).
+- Run: git pull --rebase   (main must include b87757d)
+- Run: git fetch origin claude/determined-newton-81x328
+- Run: git merge --ff-only FETCH_HEAD
+  This brings Claude's P7-fix-e review and this brief (docs only) onto main. If it is not a fast-forward, stop and ask.
+- Run: npm ci
+- No media changes in this phase, so npm run materials:sync is not needed.
+- Read AGENTS.md first; it wins over this prompt. Then docs/PRD-v3.md §7 and §10 (the "Phase C audit · 1 Dec 2026" block is your baseline).
+- git pull --rebase again before every push. Never force-push, never --no-verify.
+
+Files you own: whatever you fix, listed in your report. Item 5 touches src/router.tsx, a new src/stage/query.ts and the files that import motionQuery (src/stage/Stage.ts, src/components/HeroSlot.tsx, src/prerender.tsx). Do not change the print, the motion, the posters or any locked constant. If a fix would, stop and ask.
+
+CONTEXT (measured by Claude on b87757d)
+- Phase C ran on 1 Dec, before the bust. Since then the landing gained the WebGL2 stage, the posters, the dial, Replay and the loading readout.
+- The entry chunk dist/assets/index-*.js is 351,760 bytes (116,012 gzip), up from 320,824 (104,253 gzip) after C.
+- src/router.tsx imports mountStage from src/stage/Stage.ts statically, so the whole stage engine (about 72 KB of TypeScript in src/stage/) is in the entry chunk. Phones and reduced-motion visitors download it and never run it.
+- public/media/ is 1,760,288 bytes against the 25,000,000 budget. The budget rule from C is in scripts/template-check.mjs and stays.
+
+DO (one commit per item, in this order)
+
+1. Lighthouse, mobile and desktop, on the built site served locally (npm run build, then npm run preview) for /, /work/midi-composer and /cv, a fresh Chrome profile per run. Use the same Lighthouse version as in §10 if you can and say which you used. Fix anything below 90 for performance, accessibility or best practices that our code caused. Desktop / now runs WebGL: if headless Chrome falls back to software WebGL, say so and also run it once in a normal Chrome window.
+
+2. Keyboard and screen reader, on what is new since C: Replay (a real button, focus visible, hidden in the still layout), the dial and the "Heading NNN° · at rest" readout, and the "Loading scan · NN%" readout. A screen reader must not announce every percent or every heading change: if either is in a live region, make it announce at most the start and the end, or take it out of the live region and keep a static label. Re-check the skip link, the six pins, the index, the shelf (Enter / Esc) and a case page. Use NVDA or VoiceOver and say which.
+
+3. Contrast beside the live print. At 1440×900 and 1024×768 with the stage on, measure each resting text colour on its real rendered background, sampled from a screenshot under the glyphs: the name halves, the eyebrow, the italic role line, the lede, "Seeking…", the caption, the readout and Replay. Do it at the rest pose and with the head at both turn limits (pointer at the far left and far right). List each pair and its lowest ratio. Fix anything under 4.5:1 for body text or 3:1 for large type without moving the figure (the keep-outs from P7-fix-a are the tool).
+
+4. Budgets: report the public/media/ total and the five largest files, and the bytes a first desktop visit and a first phone visit download for / (all requests, from the browser's network log).
+
+5. Stage engine out of the entry chunk. Move motionQuery to a new src/stage/query.ts (still the one copy) and import it from there in Stage.ts, HeroSlot.tsx and prerender.tsx. In src/router.tsx, load src/stage/Stage.ts with a dynamic import, only when the landing mounts and motionQuery matches with WebGL2 present; otherwise never fetch it. Keep the P7-fix-e first paint exactly as it is (the pre-paint script still marks the film loading; the stage still reaches "on" with the dock unmoved), the reload restore and the parked-cursor hold. Report the entry chunk and the new stage chunk sizes, before and after, raw and gzip. Do not raise chunkSizeWarningLimit.
+
+6. Checks, in scripts/verify-archive-bundle.mjs or verify-landing:
+   - At 390×844 and at 1440×900 with reduced motion, loading / requests no stage chunk (find it by a module that only the stage has).
+   - The P7-fix-e first-paint and no-waste checks and every existing check stay green, unchanged.
+   - Show that the new check fails when the static import is put back (say how).
+
+7. Add a "Phase C2 audit · <date>" block under the C block in docs/PRD-v3.md §10, with the scores, ratios and sizes, before and after. Leave the C block as it is.
+
+ACCEPTANCE
+- npm run verify passes on a clean install. GitHub checks are green on your last push.
+- Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion, scrolling the whole page forward and back. Screenshots outside the repo, paths listed.
+- Commit messages say what changed and why (AGENTS.md §4), including any check you change.
+- Do not deploy. Claude reviews.
+- Report per AGENTS.md §5.
+```
+
+## P12a — Two models: the Character and the switch
+
+```text
+You are the builder. Phase: P12a — Two models: the Character and the switch.
+
+SETUP (do this first)
+- Work in the fresh clone made after P12-H, on main, on the owner's PC (this phase needs the private materials and ffmpeg).
+- Run: git pull --rebase   (main must include C2, marked done by Claude in docs/UPGRADE-PLAN.md)
+- If Claude has given you a branch name to fast-forward, run: git fetch origin <that branch> && git merge --ff-only FETCH_HEAD. If it is not a fast-forward, stop and ask.
+- Run: npm ci
+- Run: npm run materials:sync
+- Check that materials/kling/character-idle.mp4 exists. If it does not, stop and tell the owner to add it to site-materials (docs/OWNER-MATERIALS.md §3c).
+- Read AGENTS.md first; it wins over this prompt. Then the P12 section of docs/UPGRADE-PLAN.md (the owner's decisions) and docs/PRD-v3.md §4 and §7.
+- Read these Scrolltide prompts in full through the Scrolltide MCP (search_library, then get_prompt): "either." (the character's idle and head follow, and how it is cut and sequenced) and "Ember & Tide" (the two-state switch and its icon). Take the mechanisms and their numbers. Write our own code. Never paste their code or text into a tracked file. Add their slugs to vendor/scrolltide/manifest.json with usedIn "P12a".
+- git pull --rebase again before every push. Never force-push, never --no-verify.
+
+Files you own: scripts/character.mjs (new), public/media/character/** and public/media/character.json (new), src/stage/**, the switch in src/components/Header.tsx, the Portrait component and poster markup in src/components/HeroSlot.tsx and the room components, the models block and new readout strings in src/content.ts, the pre-paint script, vendor/scrolltide/manifest.json, and new checks in scripts/verify-landing.mjs (or a new scripts/verify-character.mjs that scripts/verify.mjs runs). Touch nothing else. If something else must change, stop and ask.
+
+WHAT THE OWNER DECIDED (2 Dec 2026; do not reopen)
+- One site, two models. A header switch chooses how the owner appears: Specimen (the 3D scan as today's four-ink Bayer print; the default) or Character (his Kling cartoon as a fixed-palette pixel print). Copy, structure and links never change between the two.
+- Measure always uses the Specimen, because the six pins ride the scan.
+- The palette does not change: bottle green #175236, deep ink #0d3523, paper #e9e3d0, sun #d7f264 (INKS in src/stage/).
+- No photo of the owner anywhere. The cartoon and the scan print are allowed.
+- Until materials/kling/character-turn.mp4 exists, the Character idles (the idle clip loops). Once it exists, it follows the cursor.
+
+DO (one commit per item, in this order)
+
+0. Look at the clip first. Report its size, length, frame rate, where the KlingAI watermark is, and whether the background is one flat colour. Save three frame grabs outside the repo and list their paths.
+   - Flat background: key it out in step 1.
+   - Not flat: you may use a local, open-source matting tool on the owner's PC (no network API, nothing added to package.json; say which tool and version). The matte must be stable: the alpha masks of consecutive frames must overlap by at least 97% (intersection over union), measured on the head and shoulders. If no tool reaches that, stop and ask: the owner can re-make the clip on flat blue, as in §3c.
+
+1. scripts/character.mjs (ffmpeg, run on the owner's PC; like scripts/pack-bust.mjs it reads materials/ and writes public/media/):
+   - Crop off the watermark, drop the audio, cut the head and shoulders to the 540:700 portrait frame used by the bust (same head height and chin line as the Specimen poster at rest, within 3%), and remove the background.
+   - Quantise every frame to the four inks as a pixel print: one cell is 4 CSS px at the motion dock size; within a cell the colour is flat. Map tone to ink by luminance with a 4×4 ordered (Bayer) threshold on the cell grid, so it reads as pixels, not as the Specimen's 1 px dots. Alpha is binary. Sun may cover at most 1% of the figure's cells.
+   - Choose a seamless loop of the idle (no visible jump at the seam; if the clip has none, ping-pong it) and say how long it is and at what frame rate you sample it (8–12 fps reads as pixel animation; say which you chose and why).
+   - Write the frames as lossless WebP (one sprite sheet, or a few), plus posters printed by the same quantiser at the still widths from P7-fix-d (216, 270, 324 and the 540 master), each 1:1 in its box like the Specimen's. Write public/media/character.json with the frame size, cell, frame count, fps, loop, head box and "turn": false.
+   - If materials/kling/character-turn.mp4 exists, also write the turn frames indexed by yaw and set "turn": true. If not, skip that part without failing.
+   - Budget: all Character files together at most 1.5 MB; every file within the PRD-v3 §4 limits. Every opaque pixel is one of the four inks (check it like the P7-fix-d poster check).
+
+2. One print engine, two quantisers. In src/stage/, the Character is drawn by the same stage and print pass as the Specimen (no second WebGL context, no second rAF loop). Draw the pre-quantised frames with nearest-neighbour sampling, so cells stay sharp at DPR 1, 2 and 3. Keep the Specimen exactly as it is when it is chosen.
+   - Lamp and scan band: Specimen only. The visitor wake and click ring: on both, if they live in the print pass; otherwise Specimen only. Say which.
+   - Character with "turn": false: the idle loops; the pointer does not move the head. With "turn": true: the cursor picks the turn frame with the same follow, hold and return-to-rest timing as the Specimen's yaw (P7-fix-c), mapped to the clip's yaw range.
+   - The dial and readout: with the Character, show its own readout string from content.ts (for example "Character · idle"), not a heading.
+   - Load nothing of the Character until it is chosen, then load it once.
+
+3. The switch (the Ember & Tide mechanism for the icon and the change between states).
+   - Two states, labelled from content.ts: "Specimen" and "Character". It is a real control: either two buttons with aria-pressed or a radio group, keyboard operable, focus visible, at least 24×24 px targets. Lime only on the active state, and the lime budget (4 per viewport) still holds.
+   - Placement: in the header on desktop; on phones, inside the menu.
+   - The choice persists in localStorage. A pre-paint step (next to the P7-fix-e one) applies it to the document before first paint, so a reload with Character chosen never flashes the Specimen. Without JavaScript the switch is not shown and the Specimen is.
+   - Changing the model in motion mode dissolves from one print to the other with the existing dissolve (450 ms). With reduced motion it swaps at once.
+
+4. Where each model shows.
+   - Arrive, the rooms and the Letter show the chosen model.
+   - Measure always shows the Specimen: with the Character chosen, the print dissolves to the Specimen before the first pin appears, and back to the Character when you scroll back above Measure. Pins and leaders still ride the scan within 1.5 px.
+   - Still layout (phones, reduced motion, no WebGL): the chosen model's poster, native 1:1 with pixelated rendering, in the same boxes and sizes as the Specimen's. No animation.
+   - Alt text: the Specimen keeps "Two-tone dotted portrait of Zhuoxi Chen". The Character's alt is a new string in content.ts; use "Pixel-printed cartoon portrait of Zhuoxi Chen" and list it in your report so the owner can change it.
+
+5. Two notes carried from the P7-fix-e review (you own these files now):
+   - The size jump at the reveal: the loading poster sits in the dock at about 420 px chin to crown at 1440×900, the live print at about 520 px and cut by the viewport bottom. Make the loading poster match the live print's size and position (within 2%), or make the reveal start from the poster's box. Same for the Character's poster.
+   - Before the module runs, the readout says "Heading 000° · at rest" while the poster shows 36°. Prerender the rest heading (or the loading readout).
+
+6. Checks:
+   - Character purity: in Character mode at 1440×900 and 1024×768, every figure pixel on the composited frame is one of the four inks, cells are 4 CSS px (measure run lengths), sun ≤ 1% of figure cells.
+   - The switch: keyboard toggles it; aria-pressed (or aria-checked) follows; a reload keeps the choice, and a screenshot taken at first paint after reload with Character chosen shows no Specimen pixels in the dock.
+   - Measure: with the Character chosen, the first pin appears only over the Specimen, and the pin corner checks still hold.
+   - Lazy load: with the Specimen chosen, no request for /media/character*. With the Character chosen, each Character file is requested once.
+   - Still layout: with the Character chosen, at 1440 reduced, 390, 375 and DPR 2 and 3, every Character poster 200 px or wider is 1:1 and pixelated, and its face has 0% off-ink pixels.
+   - Budget: the Character files total ≤ 1.5 MB.
+   - All existing checks stay green, unchanged. Show that each new check fails when its fix is undone (say how).
+
+ACCEPTANCE
+- npm run verify passes on a clean install. GitHub checks are green on your last push.
+- Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion, in both models, scrolling the whole page forward and back; plus the switch mid-dissolve and a reload with the Character chosen. Screenshots outside the repo, paths listed.
+- Commit messages say what changed and why (AGENTS.md §4).
+- Do not deploy. Claude reviews.
+- Report per AGENTS.md §5, plus: the clip facts from step 0, the matting tool if any, the loop length and fps, the Character file sizes, and the Character alt text for the owner.
+```
 
 ## P7-fix-e — First paint in the motion layout
 
