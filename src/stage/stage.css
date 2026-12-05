@@ -21,16 +21,16 @@ html[data-model=character] .model-switch button[value=character] { background:va
 @media (max-width:739px) { .header-tools { display:none; } .mobile-nav .model-switch { margin:6px 0; } }
 /* Reserve Measure's lime for the six pins while the header is over the print. */
 .topbar[data-scrolled=true] { --active-model-ink:var(--color-paper); }
-html[data-model=character] .film img[data-portrait=specimen] { content:var(--character-poster,url('/media/character/poster-540.webp')); }
-html[data-model=character] .film img[data-portrait] { image-rendering:pixelated; }
-html[data-model=character] .film:not([data-stage=on],[data-stage=loading]) :is(#portrait-mount,.letter .dock) { --character-poster:url('/media/character/poster-324.webp'); }
-@media (310px <= width < 420px) {
-  html[data-model=character] .film:not([data-stage=on],[data-stage=loading]) :is(#portrait-mount,.letter .dock) { --character-poster:url('/media/character/poster-270.webp'); }
+/* A lazy, hidden Specimen has no image request on a saved Character visit.
+   Before hydration the selected print occupies the very same hero dock. */
+html[data-model=character] .film:not([data-stage=on]) [data-portrait=specimen],
+html:not([data-model=character]) [data-portrait=character] { display:none; }
+html[data-model=character] .film:not([data-stage=on]) #portrait-mount:not(:has([data-portrait=character]))::before,
+html[data-model=character] .film[data-resuming] #portrait-mount::before {
+  content:''; display:block; width:100%; height:100%;
+  background:var(--first-portrait) center/100% 100% no-repeat; image-rendering:pixelated;
 }
-@media (256px <= width < 310px) {
-  html[data-model=character] .film:not([data-stage=on],[data-stage=loading]) :is(#portrait-mount,.letter .dock) { --character-poster:url('/media/character/poster-216.webp'); }
-}
-html[data-resume-measure] .film[data-resuming] #portrait-mount img { content:url('/media/bust-fallback.webp'); }
+html[data-resume-measure] .film[data-resuming] #portrait-mount { --first-portrait:url('/media/bust-fallback.webp'); }
 html[data-model=character] .film[data-resuming] :is(.proof-pins,.pin-leaders) { visibility:hidden; }
 .print-stage { display:none; }
 /* Native scroll anchoring can move a restored frame when a font swaps.

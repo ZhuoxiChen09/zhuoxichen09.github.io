@@ -69,8 +69,9 @@ async function walk(page, label) {
 
 async function motion(width,height,dpr=1) {
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr});
-  const requests=[];
-  page.on('request',r=>{const p=new URL(r.url()).pathname;if(p.startsWith('/media/character')) requests.push(p);});
+  const requests=[], specimenPosters=[];
+  page.on('request',r=>{const p=new URL(r.url()).pathname;if(p.startsWith('/media/character')) requests.push(p);
+    if (/^\/media\/bust-[^/]+\.webp$/.test(p)) specimenPosters.push(p);});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{
     const proto=WebGL2RenderingContext.prototype,draw=proto.drawArrays;
@@ -204,6 +205,17 @@ async function motion(width,height,dpr=1) {
       const canvas=document.querySelector('canvas.print-stage');document.querySelector('img.print-stage').remove();canvas.style.removeProperty('visibility');
     });
   }
+  if (width===1024 && dpr===2) {
+    // Exercise both buttons while the dissolve is running, under preview's normal cache headers.
+    await page.evaluate(async () => {
+      const buttons = document.querySelector('.header-tools .model-switch');
+      for (let i=0;i<40;i++) {
+        buttons.querySelector(i%2 ? '[value=character]' : '[value=specimen]').click();
+        await new Promise(resolve => setTimeout(resolve,60+(i*73)%201));
+      }
+    });
+    assert.equal(new Set(specimenPosters).size,specimenPosters.length,'Specimen poster requested twice: '+specimenPosters);
+  }
   assert.ok(requests.includes('/media/character.json') && requests.includes(animation),'selected files missing');
   assert.equal(new Set(requests).size,requests.length,'Character file requested twice: '+requests);
   if (width===1440 && dpr===1) await firstPaint(page);
@@ -223,11 +235,11 @@ async function firstPaint(page) {
   await page.route('**/assets/*.js',async route=>{await held;await route.continue();});
   try {
     await page.reload({waitUntil:'commit'});
-    const dock=page.locator('#portrait-mount img');
+    const dock=page.locator('#portrait-mount');
     await dock.waitFor(); await page.evaluate(()=>document.fonts.ready);
     assert.equal(await page.locator('html').getAttribute('data-model'),'character','saved model missing before module');
     const load=await dock.evaluate(async el=>{
-      const source=getComputedStyle(el).content.match(/url\(["']?(.*?)["']?\)/)?.[1];
+      const source=getComputedStyle(el,'::before').backgroundImage.match(/url\(["']?(.*?)["']?\)/)?.[1];
       if (!source) return false;
       const img=new Image();img.src=source;await img.decode();return true;
     });
@@ -235,7 +247,7 @@ async function firstPaint(page) {
     const actual=await dock.screenshot();
     await record(page,'reload-character-first-paint');
     // Independently force the known Character source as a reference image.
-    await dock.evaluate(el=>el.style.setProperty('content','url("/media/character/poster-540.webp")','important'));
+    await dock.evaluate(el=>el.style.setProperty('--first-portrait','url("/media/character/poster-540.webp")','important'));
     const expected=await dock.screenshot();
     assert.ok(actual.equals(expected),'first rendered dock differs from Character-only reference');
   } finally {resume();}
@@ -247,6 +259,8 @@ async function firstPaint(page) {
 
 async function still(width,height,dpr,reduce,noWebGL=false) {
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr,reducedMotion:reduce?'reduce':'no-preference'});
+  const requested=[];
+  page.on('request',r=>{const url=new URL(r.url()).pathname; if(url.startsWith(path)) requested.push(url);});
   if(noWebGL) await page.addInitScript(()=>Object.defineProperty(window,'WebGL2RenderingContext',{value:undefined}));
   await page.goto(base);await page.locator('.film[data-stage=still]').waitFor();
   const label=noWebGL?'no-webgl':width+(reduce?'-reduced':'')+'-dpr'+dpr;
@@ -256,13 +270,15 @@ async function still(width,height,dpr,reduce,noWebGL=false) {
   await button.focus();await page.keyboard.press('Enter');
   if(width<740) await page.keyboard.press('Escape');
   await page.locator('#portrait-mount img[data-portrait=character]').waitFor();
-  for (const el of await page.locator('#portrait-mount img,.film-still').all()) {
+  const displayed=new Set();
+  for (const el of await page.locator('#portrait-mount img:visible,.film-still:visible').all()) {
     await el.evaluate(im=>im.scrollIntoView({block:'center'}));
     await el.evaluate(im=>im.decode());
     const box=await el.evaluate(im=>{
       const b=im.getBoundingClientRect();
       return {w:b.width,h:b.height,file:new URL(im.currentSrc).pathname,filter:getComputedStyle(im).imageRendering,alt:im.alt};
     });
+    displayed.add(box.file);
     assert.equal(box.alt,alt,label+' portrait alt');
     if(box.w<200) continue;
     assert.equal(box.file,path+'poster-'+box.w+'.webp',label+' native width');
@@ -284,7 +300,25 @@ async function still(width,height,dpr,reduce,noWebGL=false) {
     assert.equal(bad,0,label+' composited face off ink: '+box.file);
   }
   assert.equal(await page.evaluate(file=>performance.getEntriesByType('resource').some(r=>r.name.endsWith(file)),animation),false,'still loaded animation');
+  assert.deepEqual(new Set(requested),displayed,label+' fetched a Character file it never shows');
+  assert.equal(requested.length,displayed.size,label+' repeated still request: '+requested);
   if(dpr===1 && !noWebGL) await walk(page,label+'-character');
+  if (width===390 && dpr===1 || width===1440 && reduce) {
+    const cold=await browser.newPage({viewport:{width,height},reducedMotion:reduce?'reduce':'no-preference'});
+    const fetched=[];
+    await cold.addInitScript(()=>localStorage.setItem('portrait-model','character'));
+    cold.on('request',r=>{
+      const url=new URL(r.url()).pathname;
+      if(url.startsWith(path) || /^\/media\/bust-.*\.webp$/.test(url)) fetched.push(url);
+    });
+    await cold.goto(base,{waitUntil:'networkidle'});
+    for (const img of await cold.locator('img[data-portrait=character]').all()) {
+      await img.evaluate(el=>el.scrollIntoView({block:'center'}));
+      await img.evaluate(el=>el.decode());
+    }
+    assert.deepEqual(fetched.sort(),[...displayed].sort(),label+' cold saved poster requests');
+    await cold.close();
+  }
   await page.close();log(label+' still posters are native, pixelated, zero off-ink face pixels');
 }
 try {

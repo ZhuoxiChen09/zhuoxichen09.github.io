@@ -31,43 +31,53 @@ const posterQueries = [
   [216, `(not ${motion}) and (256px <= width < 310px)`],
   [540, '(width < 256px)'],
 ] as const;
-export const heroPosters = posterQueries.map(([width,media]) => ({width,media,
+export const responsivePosters = posterQueries.map(([width,media]) => ({width,media,
   height:Math.round(width*700/540),src:posterPath(width)}));
 
+// The static head serves unscripted visits. The pre-paint script preloads
+// the saved model before the first dock appears on scripted visits.
+export const heroPosters = responsivePosters.map(p => ({...p, media:`(${p.media}) and (scripting: none)`}));
+
 function Portrait({hero = false}: {hero?: boolean}) {
-  const character = useModel()==='character';
+  const model = useModel();
   const ref = useRef<HTMLImageElement>(null);
-  const [width, setWidth] = useState<number>();
+  const [stillWidth, setStillWidth] = useState<number>();
+  const [loadedCharacter, setLoadedCharacter] = useState(false);
   useLayoutEffect(() => {
     const img = ref.current!;
     const film = img.closest<HTMLElement>('.film')!;
-    const select = () => {
-      if (film.dataset.stage !== 'still') {
-        setWidth(undefined);
-        return;
-      }
-      const css = img.getBoundingClientRect().width;
-      setWidth(stillWidths.includes(css) ? css : undefined);
-    };
-    // ResizeObserver delivers the initial size after the landing restores its shell.
+    const dock = img.closest<HTMLElement>('.dock')!;
+    const select = () => setStillWidth(film.dataset.stage === 'still' ? dock.getBoundingClientRect().width : undefined);
     const resize = new ResizeObserver(select);
-    resize.observe(img);
+    resize.observe(dock);
     const mode = new MutationObserver(select);
     mode.observe(film,{attributes:true,attributeFilter:['data-stage']});
-    if (img.complete && !img.naturalWidth && img.loading !== 'lazy') hideMissingPoster(img);
+    select();
+    if (img.complete && !img.naturalWidth && img.currentSrc) hideMissingPoster(img);
     return () => { resize.disconnect(); mode.disconnect(); };
   }, []);
-  const size = width ?? 540;
-  const image = <img ref={ref} data-portrait={character ? 'character' : 'specimen'} src={posterPath(size,character)} width={size} height={Math.round(size*700/540)}
-    alt={character ? models.alt : person.portraitAlt} className={hero ? undefined : 'film-still'}
-    loading={hero ? 'eager' : 'lazy'} fetchPriority={hero ? 'high' : undefined}
+  useLayoutEffect(() => {
+    if (model==='character' && stillWidth) setLoadedCharacter(true);
+  }, [model, stillWidth]);
+
+  const native = stillWidths.includes(stillWidth ?? 0) ? stillWidth : undefined;
+  const size = native ?? 540;
+  const specimen = <img ref={ref} data-portrait="specimen" src={posterPath(size)} width={size} height={Math.round(size*700/540)}
+    alt={person.portraitAlt} className={hero ? undefined : 'film-still'}
+    loading="lazy" fetchPriority={hero ? 'high' : undefined}
     onError={event => hideMissingPoster(event.currentTarget)} />;
-  if (!hero) return image;
-  return <picture>
-    {width && <source srcSet={posterPath(width,character)} width={width} height={Math.round(width*700/540)} />}
-    {heroPosters.map(p => <source key={p.media} media={p.media} srcSet={character ? posterPath(p.width,true) : p.src} width={character ? Math.min(540,p.width) : p.width} height={character ? Math.round(Math.min(540,p.width)*700/540) : p.height} />)}
-    {image}
-  </picture>;
+  // Retain each element and its sources across switches. The small marks can
+  // reuse the hero print. Only a still dock needs a second bitmap.
+  const characterSize = native ?? (typeof window !== 'undefined' && window.innerWidth<420
+    ? (window.innerWidth<310 ? 216 : 270) : 324);
+  const character = loadedCharacter && stillWidth ? <img data-portrait="character" src={posterPath(characterSize,true)}
+    width={characterSize} height={Math.round(characterSize*700/540)} alt={models.alt}
+    className={hero ? undefined : 'film-still'} loading="lazy" onError={event => hideMissingPoster(event.currentTarget)} /> : null;
+  return <>{hero ? <picture data-portrait="specimen">
+    {native && <source srcSet={posterPath(native)} width={native} height={Math.round(native*700/540)} />}
+    {responsivePosters.map(p => <source key={p.media} media={p.media} srcSet={p.src} width={p.width} height={p.height} />)}
+    {specimen}
+  </picture> : specimen}{character}</>;
 }
 
 export function FilmStill() {
