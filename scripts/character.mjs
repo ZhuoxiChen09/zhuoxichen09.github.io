@@ -6,7 +6,7 @@ import { createServer } from 'vite';
 const ffmpeg = process.env.FFMPEG || 'ffmpeg';
 const media = 'public/media/character';
 const width = 540, height = 700, cell = 4, fps = 12;
-const frame = {width:172, height:223}; // One texel per printed cell at the 1440 dock.
+const frame = {width:192, height:249}; // Continuous tone samples, independent of the display grid.
 const columns = 8;
 const ranks = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
 const loader = await createServer({configFile:false,optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false}});
@@ -57,7 +57,7 @@ function matte(rgb,blue) {
   }
   return mask;
 }
-function print(rgb,mask,w,h) {
+function raster(rgb,mask,w,h,poster) {
   const out=Buffer.alloc(w*h*4);
   let opaque=0, suns=0;
   for (let y=0;y<h;y++) for (let x=0;x<w;x++) {
@@ -70,11 +70,17 @@ function print(rgb,mask,w,h) {
       n++;
       light+=.2126*rgb[3*i]+.7152*rgb[3*i+1]+.0722*rgb[3*i+2];
     }
+    if (!n || n<(right-left)*(bottom-top)*.5) continue;
+    const tone=light/(n*255);
+    if (!poster) {
+      const value=Math.round(255*tone);
+      out.set([value,value,value,255],(y*w+x)*4);
+      continue;
+    }
     const rank=(ranks[(y%4)*4+x%4]+.5)/16;
     const side=Math.min(x+.5,w-x-.5)/(.04*w);
     const foot=(654-(top+bottom)/2)/24;
-    if (n<(right-left)*(bottom-top)*.5 || rank>=Math.min(side,foot)) continue;
-    const tone=light/(n*255);
+    if (rank>=Math.min(side,foot)) continue;
     const level=Math.min(2,Math.pow(tone,.72)*2.45);
     let ink=Math.min(2,Math.floor(level)+(level%1>rank ? 1 : 0));
     if (tone>.68 && rank<.07) ink=3;
@@ -83,12 +89,12 @@ function print(rgb,mask,w,h) {
     if (ink===3) suns++;
     opaque++;
   }
-  if (!opaque || suns/opaque>.01) throw Error('Character sun/coverage outside budget');
+  if (poster && (!opaque || suns/opaque>.01)) throw Error('Character sun/coverage outside budget');
   return out;
 }
 function poster(rgb, mask, w) {
   const h=Math.round(w*height/width), cw=Math.ceil(w/cell), ch=Math.ceil(h/cell);
-  const grid=print(rgb,mask,cw,ch), out=Buffer.alloc(w*h*4);
+  const grid=raster(rgb,mask,cw,ch,true), out=Buffer.alloc(w*h*4);
   for (let y=0;y<h;y++) for (let x=0;x<w;x++)
     out.writeUInt32LE(grid.readUInt32LE(4*(Math.floor(y/cell)*cw+Math.floor(x/cell))),4*(y*w+x));
   encode('poster-'+w+'.webp',out,w,h);
@@ -116,7 +122,7 @@ function sequence(name) {
       minIoU=Math.min(minIoU,intersection/union);
     }
     previous=mask;
-    const cells=print(rgb,mask,frame.width,frame.height);
+    const cells=raster(rgb,mask,frame.width,frame.height,false);
     for (let row=0;row<frame.height;row++) {
       const dest=(Math.floor(i/columns)*frame.height+row)*sheetWidth+(i%columns)*frame.width;
       cells.copy(sheet,4*dest,4*frame.width*row,4*frame.width*(row+1));
@@ -130,7 +136,7 @@ function sequence(name) {
 }
 const count=sequence('idle');
 const turn=existsSync('materials/kling/character-turn.mp4');
-const manifest={frame,cell,columns,frameCount:count,fps,loop:'ping-pong',loopFrames:2*(count-1),
+const manifest={encoding:"luminance-alpha",frame,cell,columns,frameCount:count,fps,loop:'ping-pong',loopFrames:2*(count-1),
   headBox:{x:76,y:60,width:380,height:414,referenceWidth:540},turn};
 if (turn) {
   const length=sequence('turn');

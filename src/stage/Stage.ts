@@ -9,7 +9,7 @@ import { makePrint } from './print';
 import { loadMesh, still } from './sources';
 import type { BustInfo } from './deform';
 import { camera, project, type Placement } from './engine/camera';
-import { box, dockedLayout, heroLayout, imageRect } from './engine/layout';
+import { box, characterRect, dockedLayout, heroLayout, imageRect } from './engine/layout';
 import { measurePins } from './anchors';
 import { progress, beat } from './scenes';
 import { nextFrame, cancelFrame } from './clock';
@@ -252,7 +252,8 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const tile = showCharacter && character ? {asset:character,index:character.frameAt(time-characterStart,renderedYaw,mesh.yaw)} : undefined;
     const activeModel = tile ? 'character' : 'specimen';
     if (root.dataset.print!==activeModel) root.dataset.print=activeModel;
-    print.render({character:tile,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect:imageRect(tile ? {...pose,clip:null} : pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light, rings:rings.frame(time), dissolve:Math.max(dissolve,modelDissolve), cellCss:tile ? tile.asset.info.cell : cell, seal},time);
+    const rect = tile && docked ? characterRect(pose,mesh,tile.asset.info.headBox) : imageRect(pose,mesh);
+    print.render({character:tile,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect, keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light, rings:rings.frame(time), dissolve:Math.max(dissolve,modelDissolve), cellCss:tile ? tile.asset.info.cell : cell, seal},time);
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
     nodIndicator.style.transform = 'translateY('+(-Math.sign(nod)*Math.round(Math.abs(nod)*8/.16))+'px)';

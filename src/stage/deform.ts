@@ -7,6 +7,7 @@ export interface BustInfo {
   bounds: { min: Vec3; max: Vec3 };
   anchors: Record<typeof landmarks[number], Anchor>;
   framing: { centerY: number; height: number };
+  headHalfWidth: number;
   crown: number; bottom: number; chin: number;
   yaw: [number, number];
   eye: number; nod: [number, number];

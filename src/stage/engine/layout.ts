@@ -1,4 +1,5 @@
 import { deform, type BustInfo, type Vec3 } from '../deform';
+import type { Character } from '../character';
 import { beat, mix } from '../scenes';
 import type { MeshData } from '../sources';
 import { camera, project, type Placement, type Rect } from './camera';
@@ -133,4 +134,13 @@ export function imageRect(pose: Placement, info: BustInfo): Rect {
   if (pose.clip) return pose.clip;
   const h = info.framing.height*pose.headPx, w = h*540/700;
   return {x:pose.cx-w/2, y:pose.eyeY-info.framing.centerY*pose.headPx-h/2, w,h};
+}
+
+// Register the cartoon's measured crown, chin and temples to the scan's
+// head landmarks. The shared scissor clips this image to the moving plate.
+export function characterRect(pose: Placement, info: BustInfo, head: Character['info']['headBox']): Rect {
+  const sx = 2*info.headHalfWidth*pose.headPx/head.width;
+  const sy = (info.crown-info.chin)*pose.headPx/head.height;
+  return {x:pose.cx-(head.x+head.width/2)*sx, y:pose.eyeY-info.crown*pose.headPx-head.y*sy,
+    w:head.referenceWidth*sx, h:head.referenceWidth*700/540*sy};
 }

@@ -24,7 +24,8 @@ async function checkFiles() {
   for (const f of files) {
     const file=await readFile('dist'+path+f);
     assert.ok(file.includes(Buffer.from('VP8L')),'lossless WebP: '+f);
-    const result=await page.evaluate(async ({url,palette})=>{
+    const toneSheet=!f.startsWith('poster-');
+    const result=await page.evaluate(async ({url,palette,toneSheet})=>{
       const im=new Image(); im.src=url; await im.decode();
       const can=document.createElement('canvas'); can.width=im.width; can.height=im.height;
       const ctx=can.getContext('2d');ctx.drawImage(im,0,0);
@@ -33,11 +34,13 @@ async function checkFiles() {
       for(let p=0;p<data.length;p+=4) {
         if (!data[p+3]) continue;
         const rgb=(data[p]<<16)+(data[p+1]<<8)+data[p+2];
-        opaque++; if (!palette.includes(rgb) || data[p+3]!==255) bad++;
+        opaque++;
+        const valid=toneSheet ? data[p]===data[p+1] && data[p]===data[p+2] : palette.includes(rgb);
+        if (!valid || data[p+3]!==255) bad++;
         if (rgb===palette[3]) sun++;
       }
       return {opaque,bad,sun};
-    },{url:'data:image/webp;base64,'+file.toString('base64'),palette});
+    },{url:'data:image/webp;base64,'+file.toString('base64'),palette,toneSheet});
     assert.ok(result.opaque && !result.bad && result.sun/result.opaque<=.01,f+' decoded palette/alpha/sun '+JSON.stringify(result));
   }
   await page.close(); log('lossless delivery, binary alpha and four inks, '+bytes+' bytes');
@@ -65,6 +68,135 @@ async function walk(page, label) {
   });
   await page.waitForTimeout(500);await record(page,label+'-arrive');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0,label+' overflow');
+}
+
+// Every mark has a resting pose. The short Aside and the shelf-to-ledger
+// hand-off can both share a viewport with the preceding room.
+const printDocks=['arrive','shelf','roles','study','aside','letter'];
+async function settleDock(page,dock) {
+  await page.evaluate(dock=>{
+    let y=0;
+    if (dock==='letter') y=document.documentElement.scrollHeight;
+    else if (dock==='handoff') y=.70*(document.documentElement.scrollHeight-innerHeight);
+    else if (dock==='measure') y=.61*(document.querySelector('.opening').offsetHeight-innerHeight);
+    else if (dock!=='arrive') {
+      const anchor=document.querySelector('[data-dock="'+dock+'"]');
+      y=scrollY+anchor.getBoundingClientRect().top-innerHeight*.22;
+      if (dock==='roles') y=scrollY+document.querySelector('#experience').getBoundingClientRect().top+100;
+    }
+    scrollTo({top:y,behavior:'instant'});
+  },dock);
+  // Wait for the dock spring, model dissolve and fonts before reading a submitted frame.
+  await page.evaluate(()=>document.fonts.ready);
+  let prev;
+  for(let attempt=0;attempt<40;attempt++) {
+    await page.waitForTimeout(120);
+    const rect=await page.evaluate(()=>{
+      const gl=document.querySelector('.print-stage').getContext('webgl2');
+      const p=gl.getParameter(gl.CURRENT_PROGRAM);
+      if (!p || gl.getUniform(p,gl.getUniformLocation(p,'uDissolve'))!==0) return null;
+      return Array.from(gl.getUniform(p,gl.getUniformLocation(p,'uRect')));
+    });
+    if (rect && prev && rect.every((v,i)=>Math.abs(v-prev[i])<.04)) return;
+    prev=rect;
+  }
+  assert.fail('Dock did not settle: '+dock);
+}
+
+async function readReference(page) {
+  // Decode separately from the GPU texture so this works against an older build too.
+  const bytes=await readFile('dist'+animation);
+  await page.evaluate(async ({src,manifest})=>{
+    const image=new Image(); image.src='data:image/webp;base64,'+src; await image.decode();
+    const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+    ctx.canvas.width=image.width; ctx.canvas.height=image.height; ctx.drawImage(image,0,0);
+    window.characterReference={ctx,manifest};
+  },{src:bytes.toString('base64'),manifest});
+}
+
+// This CPU reference integrates rectangles of source luminance by their exact
+// overlap. Apply the screen in display-cell coordinates, independently of GLSL.
+function comparePrint(palette) {
+  const gl=document.querySelector('.print-stage').getContext('webgl2');
+  let clip;
+  const draw=gl.drawArrays;
+  gl.drawArrays=function(...args) {
+    draw.apply(this,args);
+    if (!this.getParameter(this.DRAW_FRAMEBUFFER_BINDING))
+      clip=this.isEnabled(this.SCISSOR_TEST) ? this.getParameter(this.SCISSOR_BOX) : null;
+  };
+  try { window.__stage.probe(); } finally { gl.drawArrays=draw; }
+  const program=gl.getParameter(gl.CURRENT_PROGRAM);
+  const uniform=k=>gl.getUniform(program,gl.getUniformLocation(program,k));
+  if (!uniform('uCharacter')) throw Error('Expected a submitted Character frame');
+  const tile=uniform('uTile'), [left,top,width,height]=uniform('uRect'), seal=uniform('uSeal');
+  const keep=Array.from({length:uniform('uCount')},(_,i)=>uniform('uKeep['+i+']'));
+  const {ctx,manifest:m}=window.characterReference;
+  const fw=m.frame.width, fh=m.frame.height;
+  const src=ctx.getImageData(tile[0]/tile[2]*fw,tile[1]/tile[3]*fh,fw,fh).data;
+  const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+  const bytes=new Uint8Array(w*h*4); gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+  const ranks=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+  const blocks=new Map();
+  let count=0,sun=0,offInk=0,referenceCount=0;
+  for(let y=2;y<h;y+=4) for(let x=2;x<w;x+=4) {
+    const index=4*(y*w+x), actual=bytes[index+3]!==0;
+    const rgb=(bytes[index]<<16)+(bytes[index+1]<<8)+bytes[index+2];
+    if (actual) {
+      count++;
+      if (bytes[index+3]!==255 || !palette.includes(rgb)) offInk++;
+      if (rgb===palette[3]) sun++;
+    }
+    const u=(x-left)/width,v=(h-y-top)/height;
+    const rank=(ranks[((y>>2)%4)*4+(x>>2)%4]+.5)/16;
+    let expected=null;
+    if (u>=0 && v>=0 && u<1 && v<1 &&
+      (!clip || (x>=clip[0] && y>=clip[1] && x<clip[0]+clip[2] && y<clip[1]+clip[3])) &&
+      (!seal || Math.hypot(u-.5,v-.5)<=1-seal*.5) &&
+      !keep.some(([l,t,r,b])=>Math.hypot(Math.max(0,l-x-16,x-r-16),
+        Math.max(0,t-(h-y)-16,(h-y)-b-16))<48*rank) &&
+      rank<Math.min(u/.04,(1-u)/.04,(654-v*700)/24)) {
+      const x0=(u-2/width)*fw,x1=(u+2/width)*fw,y0=(v-2/height)*fh,y1=(v+2/height)*fh;
+      let coverage=0,sum=0;
+      for(let sy=Math.max(0,Math.floor(y0));sy<Math.min(fh,Math.ceil(y1));sy++)
+        for(let sx=Math.max(0,Math.floor(x0));sx<Math.min(fw,Math.ceil(x1));sx++) {
+          const i=4*(sy*fw+sx);
+          if (!src[i+3]) continue;
+          const area=(Math.min(sx+1,x1)-Math.max(sx,x0))*(Math.min(sy+1,y1)-Math.max(sy,y0));
+          coverage+=area;sum+=src[i]*area;
+        }
+      if (coverage>=(x1-x0)*(y1-y0)*.5) {
+        const tone=sum/(255*coverage), level=Math.min(2,Math.pow(tone,.72)*2.45);
+        expected=tone>.68 && rank<.07 ? 1 : (Math.floor(level)+Number(level%1>rank))/2;
+        referenceCount++;
+      }
+    }
+    if (!actual && expected===null) continue;
+    const key=(y>>5)*Math.ceil(w/32)+(x>>5);
+    const block=blocks.get(key) ?? {actual:0,expected:0,actualCount:0,expectedCount:0};
+    block.actualCount+=Number(actual);block.expectedCount+=Number(expected!==null);
+    block.actual+=actual ? (rgb===palette[0] ? 0 : rgb===palette[1] ? .5 : 1) : 0;
+    block.expected+=expected ?? 0;
+    blocks.set(key,block);
+  }
+  // Transparent cells have no ink tone. Average each print's foreground
+  // independently, so empty space around fine marks cannot dilute the error.
+  const errors=Array.from(blocks.values(),b=>
+    Math.abs(b.actual/Math.max(1,b.actualCount)-b.expected/Math.max(1,b.expectedCount)));
+  return {count,referenceCount,sun,offInk,blocks:errors.length,mean:errors.reduce((a,b)=>a+b,0)/errors.length,max:Math.max(...errors)};
+}
+
+async function checkDockPrints(page,width) {
+  await readReference(page);
+  for (const dock of printDocks) {
+    await settleDock(page,dock);
+    const stats=await page.evaluate(comparePrint,palette);
+    const label=width+' '+dock+' '+JSON.stringify(stats);
+    assert.ok(stats.count && stats.referenceCount && !stats.offInk && stats.sun<=stats.count*.01,label+' inks/alpha');
+    assert.ok(stats.mean<=.08 && stats.max<=.2,label+' 8x8-cell tone error');
+    log(label);
+  }
+  await settleDock(page,'arrive');
 }
 
 async function motion(width,height,dpr=1) {
@@ -171,7 +303,7 @@ async function motion(width,height,dpr=1) {
   await record(page,width+'-dpr'+dpr+'-character-measure');
   await page.evaluate(()=>scrollTo(0,0));
   await page.locator('.film[data-print=character]').waitFor();
-  if (dpr===1) await walk(page,width+'-character');
+  if (dpr===1) { await checkDockPrints(page,width); await walk(page,width+'-character'); }
   await specimen.focus();await page.keyboard.press('Enter');
   await page.locator('.film[data-print=specimen]').waitFor();
   await page.waitForTimeout(500);

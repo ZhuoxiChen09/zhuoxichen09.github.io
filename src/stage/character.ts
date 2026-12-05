@@ -1,5 +1,6 @@
 interface Atlas {
   frame: {width:number; height:number};
+  headBox:{x:number; y:number; width:number; height:number; referenceWidth:number};
   columns:number; frameCount:number; fps:number; loopFrames:number; cell:number;
   turn:boolean; turnYaw?:number[];
 }

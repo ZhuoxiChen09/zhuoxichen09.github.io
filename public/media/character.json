@@ -1,7 +1,8 @@
 {
+  "encoding": "luminance-alpha",
   "frame": {
-    "width": 172,
-    "height": 223
+    "width": 192,
+    "height": 249
   },
   "cell": 4,
   "columns": 8,

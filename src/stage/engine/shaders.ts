@@ -149,15 +149,25 @@ vec4 samplePage(vec2 cell) {
   if (uCharacter) {
     vec2 uv = (css(cell)-uRect.xy)/uRect.zw;
     if (any(lessThan(uv,vec2(0.))) || any(greaterThanEqual(uv,vec2(1.)))) return vec4(0.);
-    ivec2 texel = ivec2(uv*vec2(uTile.zw));
-    vec2 dockCells = uRect.zw*uDpr/uCellPx;
-    if (dockCells.x < float(uTile.z)*.9) {
-      // The small docks skip source cells. Sample the nearest texel of the
-      // same Bayer rank so skipping every other row cannot erase half the inks.
-      ivec2 phase = ivec2(uv*dockCells) & 3;
-      texel = 4*ivec2(round(vec2(texel-phase)*.25))+phase;
+    // Integrate the covered area of each source texel, including fractional
+    // edges. Tile-local bounds keep even the smallest marks on their own frame.
+    vec2 size = vec2(uTile.zw);
+    vec2 halfCell = .5*uCellPx/uDpr*size/uRect.zw;
+    vec2 lo = uv*size-halfCell, hi = uv*size+halfCell;
+    ivec2 start = max(ivec2(floor(lo)),ivec2(0));
+    ivec2 end = min(ivec2(ceil(hi)),uTile.zw);
+    float light = 0., weight = 0.;
+    for (int y=start.y;y<end.y;y++) for (int x=start.x;x<end.x;x++) {
+      vec2 p = vec2(x,y);
+      vec2 overlap = min(hi,p+1.)-max(lo,p);
+      vec4 source = texelFetch(uSource,uTile.xy+ivec2(x,y),0);
+      float area = overlap.x*overlap.y*source.a;
+      light += area*source.r;
+      weight += area;
     }
-    return texelFetch(uSource, uTile.xy+clamp(texel,ivec2(0),uTile.zw-1), 0);
+    float fade = min(min(uv.x,1.-uv.x)/.04,(654.-uv.y*700.)/24.);
+    if (weight<2.*halfCell.x*halfCell.y || rank4(ivec2(cell))>=fade) return vec4(0.);
+    return vec4(light/max(weight,.000001),0.,0.,1.);
   }
   if (uImage) {
     vec2 local = css(cell) - (uRect.xy+.5*uRect.zw);
@@ -237,7 +247,11 @@ void main() {
   vec4 sampleInk = samplePage(sampleAt);
   if (uCharacter) {
     if (sampleInk.a>.5) {
-      pixel = sampleInk;
+      float level = min(2.,pow(sampleInk.r,.72)*2.45);
+      float index = floor(level)+float(fract(level)>threshold);
+      vec3 color = index<.5 ? ${ink(INKS.deep)} : index<1.5 ? ${ink(INKS.ink)} : ${ink(INKS.paper)};
+      if (sampleInk.r>.68 && threshold<.07) color=${ink(INKS.sun)};
+      pixel = vec4(color,1.);
       if (amount>.15 && noise(seed+11u)<amount*.55) pixel.rgb=${ink(INKS.deep)};
     }
     return;
