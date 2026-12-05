@@ -13,7 +13,7 @@ Everything here goes into **`materials/`**, which is gitignored, so it stays on 
 **Deployment:** the holding page is live. Only the owner chooses **site** to launch the full portfolio.
 
 **P12: the Character model (your cartoon), new 2 Dec 2026**
-1. Now: add the Kling clip you already made (`kling_20261130_VIDEO_Same_3D_ca_2165_0.mp4`) to the private repo `site-materials` as `kling/character-idle.mp4`. Codex needs it for P12a.
+1. Done (5 Dec 2026): the Kling clip you already made (`kling_20261130_VIDEO_Same_3D_ca_2165_0.mp4`) is in the private repo `site-materials` as `kling/character-idle.mp4`, for P12a.
 2. When you can: make the turning clip in §3c below and add it as `kling/character-turn.mp4`. Until it exists, the cartoon idles (looks around, blinks, smiles); once it exists, it follows the cursor.
 3. Keep recognisable photos of yourself out of the site, its share image, the docs and the public repo. Only the 16×21 grayscale mosaic at `public/media/ghost.png` may come from your photo. The scan print and cartoon are approved (2 Dec 2026).
 
@@ -135,7 +135,7 @@ P8 and P9 must run in Codex on your own PC. Your media never goes into this publ
 
 The site shows you through two "models": the Specimen (the 3D scan, printed as dots) and the Character (your cartoon, printed as pixels). The cartoon comes from your own Kling clips.
 
-- [ ] `kling/character-idle.mp4`: the clip you already made on 30 Nov 2026 (`kling_20261130_VIDEO_Same_3D_ca_2165_0.mp4`), renamed. Used now: the Character's idle loop, its poster and the opening animation. Codex crops off the KlingAI watermark and the sound.
+- [x] `kling/character-idle.mp4` (added 5 Dec 2026): the clip you already made on 30 Nov 2026 (`kling_20261130_VIDEO_Same_3D_ca_2165_0.mp4`), renamed. Used now: the Character's idle loop, its poster and the opening animation. Codex crops off the KlingAI watermark and the sound.
 - [ ] `kling/character-turn.mp4`: one smooth head turn from your left to your right, so the cartoon can follow the cursor. Make it like this:
   1. **Start picture.** Claude sent you `cartoon-front-blue.png`: your cartoon at 2.0 s of the first clip, cut out onto flat blue (#2040FF) with the watermark removed. If you still have the original cartoon image you made, use that instead (on the same blue).
   2. **Two turned stills.** In Kling's image tool (image-to-image, with the start picture as the reference and the face/character reference set high), make:
