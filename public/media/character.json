@@ -1,0 +1,20 @@
+{
+  "frame": {
+    "width": 172,
+    "height": 223
+  },
+  "cell": 4,
+  "columns": 8,
+  "frameCount": 61,
+  "fps": 12,
+  "loop": "ping-pong",
+  "loopFrames": 120,
+  "headBox": {
+    "x": 76,
+    "y": 60,
+    "width": 380,
+    "height": 414,
+    "referenceWidth": 540
+  },
+  "turn": false
+}
