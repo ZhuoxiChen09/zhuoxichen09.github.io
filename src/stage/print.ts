@@ -8,7 +8,10 @@ import { printStats } from './engine/probe';
 import { screenVS, compFS } from './engine/shaders';
 import { cursorTrail } from './engine/trail';
 
+import type { Character } from './character';
+
 interface Frame {
+  character?: {asset:Character; index:number};
   view: Camera; pose: Placement; rect: Rect; keep: Rect[];
   intro?: number;
   band?: {active:boolean; row:number; serial:number; reason:string; duration:number};
@@ -28,6 +31,7 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
   gl.disable(gl.DITHER);
   gl.clearColor(0,0,0,0);
   let mesh: ReturnType<typeof meshPasses> | undefined, trail: ReturnType<typeof cursorTrail> | undefined;
+  let atlas: WebGLTexture | undefined;
   let current = source, videoTime = -1, ready = false;
   let lastFrame: Frame | undefined, frameTime = 0;
   let scene = image, wake = image;
@@ -59,9 +63,17 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     cellWidth = Math.ceil(w/cellPx);
     cellHeight = Math.ceil(h/cellPx);
     gl.disable(gl.SCISSOR_TEST);
-    const live = mesh && current === source;
+    const tile = frame.character;
+    const live = mesh && current === source && !tile;
     scene = image;
-    if (live && mesh && trail) {
+    if (tile) {
+      if (!atlas) {
+        atlas = texture(gl);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,tile.asset.image);
+      }
+      scene = atlas;
+      if (!inspect && trail) wake = trail.draw(width,height,now);
+    } else if (live && mesh && trail) {
       scene = mesh.render(cellWidth,cellHeight,yaw,frame.pitch,frame.roll,frame.chestYaw,frame.light,view);
       if (!inspect) wake = trail.draw(width,height,now);
     }
@@ -83,6 +95,11 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     gl.uniform1i(u.uSource,0);
     gl.uniform1i(u.uTrail,1);
     gl.uniform1i(u.uImage,live ? 0 : 1);
+    gl.uniform1i(u.uCharacter,tile ? 1 : 0);
+    if (tile) {
+      const {columns,frame:size} = tile.asset.info;
+      gl.uniform4i(u.uTile,(tile.index%columns)*size.width,Math.floor(tile.index/columns)*size.height,size.width,size.height);
+    }
     gl.uniform2f(u.uViewport,width,height);
     gl.uniform4f(u.uRect,rect.x,rect.y,rect.w,rect.h);
     gl.uniform1f(u.uAngle,pose.angle);
@@ -167,6 +184,7 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     dispose() {
       mesh?.dispose(); trail?.dispose(); comparison?.dispose();
       if (clearTrail) gl.deleteTexture(clearTrail);
+      if (atlas) gl.deleteTexture(atlas);
       gl.deleteTexture(image);
       gl.deleteProgram(composite.program);
     },

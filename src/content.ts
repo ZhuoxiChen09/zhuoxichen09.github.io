@@ -81,6 +81,12 @@ export const ui = {
   cvTitle: 'Zhuoxi Chen — CV',
   missingTitle: 'Zhuoxi Chen — Not found',
 };
+export const models = {
+  label: 'Portrait model', specimen: 'Specimen', character: 'Character',
+  idle: 'Character · idle', follow: 'Character · tracking',
+  alt: 'Pixel-printed cartoon portrait of Zhuoxi Chen',
+} as const;
+
 export const arrival = {
   first: 'Zhuoxi', last: 'Chen', field: 'Machine learning', measurement: 'and measurement.',
   word: 'meas·ure·ment', part: 'N.',

@@ -1,7 +1,9 @@
 import { LIGHT, REST, NECK, lightDirection } from './engine/look';
 import { clickRings, scanBand } from './engine/effects';
 import { spring, unit } from './engine/motion';
-import { arrival } from '../content';
+import { arrival, models } from '../content';
+import { selectedModel, modelEvent } from './model';
+import type { Character } from './character';
 import { letterPlayback } from './letter';
 import { makePrint } from './print';
 import { loadMesh, still } from './sources';
@@ -69,6 +71,22 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   let part = 0,
     partVelocity = 0;
 
+  let character:Character | undefined;
+  let waitingForCharacter = false;
+  let characterFailed = false;
+  let characterStart = 0;
+  function prepareCharacter() {
+    if (selectedModel()!=='character' || character || waitingForCharacter || !motion.matches) return;
+    waitingForCharacter = true;
+    void import('./character').then(module => module.loadCharacter()).then(asset => {
+      if (events.signal.aborted) return;
+      character = asset;
+      schedule();
+    }).catch(() => {
+      if (!events.signal.aborted && selectedModel()==='character') { characterFailed=true; stop(); }
+    }).finally(() => { waitingForCharacter=false; });
+  }
+
   function draw(time: number) {
     frame = 0;
     if (!print || !mesh || !measureLayout || document.hidden || !root.getClientRects().length) {
@@ -76,7 +94,9 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       return;
     }
     if (!print.poll()) { schedule(); return; }
+    if (selectedModel()==='character' && !character && root.dataset.stage!=='on') return;
     if (root.dataset.source !== 'mesh') {
+      characterStart = time;
       if (fixedPose) {
         restYaw = spring(4.6); restPitch = spring(4.6); followRoll = spring(4.6);
       }
@@ -134,7 +154,8 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       remaining -= step;
     }
     letter.style.setProperty('--part', String(part));
-    print.setSource(ending.source(letterBeat > 0.65));
+    const showCharacter = selectedModel()==='character' && !!character;
+    print.setSource(ending.source(!showCharacter && letterBeat > 0.65));
     const seam = beat(p, 0.7, 1);
     const docked = bounds[2].top <= 0;
     const dissolve = docked
@@ -209,11 +230,13 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       lastScan = time;
     }
     const band = scanner.frame(time,project([0,mesh.crown,0],view).y,project([0,mesh.bottom,0],view).y);
-    print.render({intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light, rings:rings.frame(time), dissolve, cellCss:cell, seal},time);
+    const tile = showCharacter && character ? {asset:character,index:character.frameAt(time-characterStart,renderedYaw,mesh.yaw)} : undefined;
+    root.dataset.print = tile ? 'character' : 'specimen';
+    print.render({character:tile,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light, rings:rings.frame(time), dissolve, cellCss:tile ? tile.asset.info.cell : cell, seal},time);
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
     nodIndicator.style.transform = 'translateY('+(-Math.sign(nod)*Math.round(Math.abs(nod)*8/.16))+'px)';
-    const heading = arrival.heading(degrees, idle);
+    const heading = tile ? (tile.asset.yaw ? models.follow : models.idle) : arrival.heading(degrees, idle);
     if (readout.textContent !== heading) readout.textContent = heading;
     frame = nextFrame(renderFrame);
   }
@@ -240,6 +263,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     root.dataset.stage = 'still';
     root.dataset.source = 'still';
     delete root.dataset.meshProgress;
+    delete root.dataset.print;
     root
       .querySelectorAll<HTMLElement>('.proof-pins li')
       .forEach((li) => li.style.removeProperty('pointer-events'));
@@ -263,13 +287,14 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     if (!canvas.isConnected) root.insertBefore(canvas,opening);
     const token = ++generation;
     try {
+      prepareCharacter();
       const source = await still.load();
       if (generation !== token) return;
       print = makePrint(canvas, source);
       if (!print) { stop(); return; }
       const loading = (fraction: number) => {
         root.dataset.meshProgress = String(fraction);
-        readout.textContent = arrival.loading(Math.round(100*Number(root.dataset.meshProgress)));
+        readout.textContent = selectedModel()==='character' ? models.idle : arrival.loading(Math.round(100*Number(root.dataset.meshProgress)));
       };
       loading(0);
       request = new AbortController();
@@ -285,6 +310,11 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       if (generation === token) stop();
     }
   }
+  window.addEventListener(modelEvent, () => {
+    if (characterFailed) { characterFailed=false; void configure(); }
+    prepareCharacter();
+    schedule();
+  },opts);
   replay.addEventListener('click',() => {
     if (root.dataset.stage !== 'on') return;
     followYaw = spring(4.6); restYaw = spring(4.6,fixedPose ? 0 : REST.yaw);

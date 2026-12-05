@@ -116,7 +116,8 @@ export const compFS = `#version 300 es
 precision highp float;
 precision highp int;
 uniform sampler2D uSource, uTrail;
-uniform bool uImage;
+uniform bool uImage, uCharacter;
+uniform ivec4 uTile;
 uniform vec4 uRect, uKeep[4];
 uniform int uCount, uRingCount;
 uniform vec3 uRings[3];
@@ -145,6 +146,19 @@ vec2 css(vec2 cell) {
 vec4 samplePage(vec2 cell) {
   ivec2 size = textureSize(uSource,0);
   ivec2 sampleCell = ivec2(floor(cell));
+  if (uCharacter) {
+    vec2 uv = (css(cell)-uRect.xy)/uRect.zw;
+    if (any(lessThan(uv,vec2(0.))) || any(greaterThanEqual(uv,vec2(1.)))) return vec4(0.);
+    ivec2 texel = ivec2(uv*vec2(uTile.zw));
+    vec2 dockCells = uRect.zw*uDpr/uCellPx;
+    if (dockCells.x < float(uTile.z)*.9) {
+      // The small docks skip source cells. Sample the nearest texel of the
+      // same Bayer rank so skipping every other row cannot erase half the inks.
+      ivec2 phase = ivec2(uv*dockCells) & 3;
+      texel = 4*ivec2(round(vec2(texel-phase)*.25))+phase;
+    }
+    return texelFetch(uSource, uTile.xy+clamp(texel,ivec2(0),uTile.zw-1), 0);
+  }
   if (uImage) {
     vec2 local = css(cell) - (uRect.xy+.5*uRect.zw);
     float c = cos(uAngle), s = sin(uAngle);
@@ -171,7 +185,7 @@ void main() {
   if (uSeal>0. && length((point-uRect.xy)/uRect.zw-.5) > mix(1.,.5,uSeal)) return;
   vec2 sampleAt = vec2(cell);
   vec2 uv = (sampleAt+.5)*uCellPx/(uViewport*uDpr);
-  vec3 trail = uImage ? vec3(0.) : texture(uTrail,uv).rgb;
+  vec3 trail = (uImage && !uCharacter) ? vec3(0.) : texture(uTrail,uv).rgb;
   float amount = smoothstep(${f(WAKE.onset)},${f(WAKE.full)},trail.r);
   float threshold = ordered;
   bool spark = false;
@@ -221,6 +235,13 @@ void main() {
     threshold = noise(uint(block.x)*0x9e3779b9u+uint(block.y)*0x85ebca6bu);
   }
   vec4 sampleInk = samplePage(sampleAt);
+  if (uCharacter) {
+    if (sampleInk.a>.5) {
+      pixel = sampleInk;
+      if (amount>.15 && noise(seed+11u)<amount*.55) pixel.rgb=${ink(INKS.deep)};
+    }
+    return;
+  }
   if (scanning && sampleInk.a<.5) sampleInk = samplePage(vec2(cell));
   if (sampleInk.a<.5) return;
   // A reversed one-pixel screen has much the same average grey on a moving face.
