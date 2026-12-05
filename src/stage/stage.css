@@ -1,3 +1,23 @@
+@property --model-mix { syntax:"<number>"; inherits:true; initial-value:0; }
+.header-tools { display:flex; justify-self:end; align-items:center; gap:clamp(8px,1.4vw,24px); }
+.model-switch {
+  display:none; align-items:center; padding:2px; gap:1px; border-radius:16px;
+  background:var(--color-ink-deep); color:var(--color-paper); touch-action:pan-y;
+  font:500 11px/1 var(--font-mono); --model-mix:0;
+}
+html[data-model] .model-switch { display:inline-flex; }
+.model-switch[data-selected=character] { --model-mix:1; }
+.model-switch button { cursor:pointer; padding:0 7px; min-height:26px; border-radius:13px; }
+.model-switch button[aria-pressed=true] { background:var(--color-sun); color:var(--color-ink-deep); }
+.model-switch button:focus-visible { outline:2px solid var(--color-paper); outline-offset:2px; }
+.model-icon { display:block; position:relative; width:14px; height:12px; margin:0 4px; }
+.model-icon i { position:absolute; width:2px; height:2px; background:currentColor;
+  transform:translate(calc((var(--x) + var(--dx)*var(--model-mix) + var(--burst)*sin(var(--model-mix)*180deg))*2px),
+    calc((var(--y) + var(--dy)*var(--model-mix) - var(--burst)*sin(var(--model-mix)*180deg))*2px)); }
+@media (prefers-reduced-motion:no-preference) {
+  .model-switch:not([style*='--model-mix']) { transition:--model-mix 450ms cubic-bezier(.2,.7,.25,1); }
+}
+@media (max-width:739px) { .header-tools { display:none; } .mobile-nav .model-switch { margin:6px 0; } }
 .print-stage { display:none; }
 /* Native scroll anchoring can move a restored frame when a font swaps.
    The live film already positions every scene from its saved scroll offset. */

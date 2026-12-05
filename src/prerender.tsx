@@ -2,11 +2,14 @@ import { renderToReadableStream, renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router';
 import App from './App';
 import { specimens, origin, metadata, ui } from './content';
+import { modelKey } from './stage/model';
 import { motionQuery } from './stage/query';
 import { restoreLandingShell } from './lib/landing-reload';
 // Run as soon as the film opens, even when the rest of the HTML is still streaming.
 const filmStart = '<div class="film">';
 const firstPaint = `<script>
+  try { document.documentElement.dataset.model = localStorage.getItem(${JSON.stringify(modelKey)}) === 'character' ? 'character' : 'specimen'; }
+  catch { document.documentElement.dataset.model = 'specimen'; }
   if (typeof WebGL2RenderingContext !== 'undefined' && matchMedia(${JSON.stringify(motionQuery)}).matches)
     document.currentScript.parentElement.dataset.stage = 'loading';
   document.currentScript.remove();

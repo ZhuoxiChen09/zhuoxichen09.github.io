@@ -75,6 +75,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   let waitingForCharacter = false;
   let characterFailed = false;
   let characterStart = 0;
+  let modelMix:number | undefined;
   function prepareCharacter() {
     if (selectedModel()!=='character' || character || waitingForCharacter || !motion.matches) return;
     waitingForCharacter = true;
@@ -154,7 +155,11 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       remaining -= step;
     }
     letter.style.setProperty('--part', String(part));
-    const showCharacter = selectedModel()==='character' && !!character;
+    const target = selectedModel()==='character' && character ? 1 : 0;
+    modelMix ??= target;
+    modelMix += Math.sign(target-modelMix)*Math.min(Math.abs(target-modelMix),elapsed/.45);
+    const showCharacter = modelMix>=.5;
+    const modelDissolve = 1-Math.abs(2*modelMix-1);
     print.setSource(ending.source(!showCharacter && letterBeat > 0.65));
     const seam = beat(p, 0.7, 1);
     const docked = bounds[2].top <= 0;
@@ -232,7 +237,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const band = scanner.frame(time,project([0,mesh.crown,0],view).y,project([0,mesh.bottom,0],view).y);
     const tile = showCharacter && character ? {asset:character,index:character.frameAt(time-characterStart,renderedYaw,mesh.yaw)} : undefined;
     root.dataset.print = tile ? 'character' : 'specimen';
-    print.render({character:tile,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light, rings:rings.frame(time), dissolve, cellCss:tile ? tile.asset.info.cell : cell, seal},time);
+    print.render({character:tile,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light, rings:rings.frame(time), dissolve:Math.max(dissolve,modelDissolve), cellCss:tile ? tile.asset.info.cell : cell, seal},time);
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
     nodIndicator.style.transform = 'translateY('+(-Math.sign(nod)*Math.round(Math.abs(nod)*8/.16))+'px)';
@@ -264,6 +269,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     root.dataset.source = 'still';
     delete root.dataset.meshProgress;
     delete root.dataset.print;
+    modelMix=undefined;
     root
       .querySelectorAll<HTMLElement>('.proof-pins li')
       .forEach((li) => li.style.removeProperty('pointer-events'));
