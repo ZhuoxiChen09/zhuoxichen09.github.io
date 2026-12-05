@@ -272,6 +272,11 @@ async function bustChecks(browser) {
       'px, label opacity error ' + result.opacity.toFixed(5));
     check(result.markers && result.leaders<.001,'six lime ring-and-dot pairs, leader opacity error '+result.leaders.toFixed(5));
   }
+  // Reuse the independent GPU corner projection with Character preferred on Measure.
+  await page.getByRole('button',{name:'Character',exact:true}).click();
+  await page.waitForFunction(()=>document.documentElement.dataset.model==='character' && document.querySelector('.film').dataset.print==='specimen');
+  await rolledCorners(page,indices);
+  await page.getByRole('button',{name:'Specimen',exact:true}).click();
   await page.evaluate(() => document.querySelector('.print-stage').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
   await page.locator('.film[data-stage="still"][data-source="still"]').waitFor();
   await page.waitForFunction(() => document.querySelector('#portrait-mount img').currentSrc.endsWith('bust-still-324.webp'));

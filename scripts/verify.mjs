@@ -8,6 +8,7 @@ const steps = [
   ['lint', [...npm, 'run', 'lint']],
   ['build', [...npm, 'run', 'build']],
   ['verify-landing', [process.execPath, 'scripts/verify-landing.mjs']],
+  ['verify-character', [process.execPath, 'scripts/verify-character.mjs']],
   ['verify-case', [process.execPath, 'scripts/verify-case.mjs']],
   ['verify-rooms', [process.execPath, 'scripts/verify-rooms.mjs']],
   ['verify-archive-bundle', [process.execPath, 'scripts/verify-archive-bundle.mjs']],
