@@ -41,11 +41,18 @@ function unreadableText() {
   return failures;
 }
 
-function recordTitleFrames() {
+function recordTitleFrames(fromShelf = false) {
   const frames = window.caseFrames = [];
+  let destinationTitle;
   function record(time) {
-    const clip = document.querySelector('article.case h1');
+    let clip = document.querySelector('article.case h1');
+    // The shelf first renders an inert preview. The destination has its own title and transition.
+    if (fromShelf && (!location.pathname.startsWith('/work/') || clip?.closest('[inert]'))) clip = null;
     const span = clip?.querySelector('span');
+    if (fromShelf && span && span !== destinationTitle) {
+      destinationTitle = span;
+      frames.length = 0;
+    }
     if (span || frames.length) {
       const rect = span?.getBoundingClientRect(), box = clip?.getBoundingClientRect();
       const readout = [...document.querySelectorAll('.signal-readout > div')];
@@ -54,7 +61,10 @@ function recordTitleFrames() {
         rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1 &&
         rect.left >= box.left - 1 && rect.right <= box.right + 1,
         transform: span ? getComputedStyle(span).transform : 'missing'});
-      if (time - frames[0].time >= 1500) { window.caseFramesDone = true; return; }
+      if (time - frames[0].time >= 1500 && (!fromShelf || (span && !span.getAnimations().length))) {
+        window.caseFramesDone = true;
+        return;
+      }
     }
     requestAnimationFrame(record);
   }
@@ -111,14 +121,14 @@ async function shelfRise(page) {
   await page.locator('#specimens[data-shelf="live"] .archive-canvas').waitFor();
   const control = page.locator('.archive-control');
   await control.focus();
-  await page.evaluate(recordTitleFrames);
+  await page.evaluate(recordTitleFrames, true);
   await control.press('Enter');
   await page.waitForURL('**/work/*');
   await page.waitForFunction(() => window.caseFramesDone);
   const frames = await page.evaluate(() => window.caseFrames);
   const moving = new Set(frames.map(f => f.transform).filter(t => t !== 'none' && t !== 'missing'));
   assert.ok(moving.size >= 3 && frames.at(-1).transform === 'none' && frames.at(-1).inside,
-    'Shelf title needs at least three distinct transformed frames and a visible resting frame');
+    'Shelf title had ' + moving.size + ' distinct transforms and ended at ' + JSON.stringify(frames.at(-1)));
   console.log('PASS shelf case rise, ' + moving.size + ' distinct transforms ending at none');
 }
 
