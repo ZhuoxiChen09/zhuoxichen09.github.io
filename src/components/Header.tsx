@@ -43,7 +43,7 @@ function ModelSwitch() {
     <span className="model-icon" aria-hidden="true">{dots.map(([x,y,u,v],i)=>
       <i key={i} style={{'--x':x,'--y':y,'--dx':u-x+1,'--dy':v-y,
         '--burst':i%2 ? 2 : -2} as CSSProperties}/>)}</span>
-    {(['specimen','character'] as const).map(key=><button type="button" key={key}
+    {(['specimen','character'] as const).map(key=><button type="button" key={key} value={key}
       aria-pressed={model===key} onClick={e=>{if (!e.detail) suppressClick.current=false; select(key);}}>{models[key]}</button>)}
   </div>;
 }

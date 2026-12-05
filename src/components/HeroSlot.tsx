@@ -1,19 +1,21 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { arrival, person, ui } from '../content';
+import { arrival, models, person, ui } from '../content';
 import { motionQuery } from '../stage/query';
+import { useModel } from '../stage/model';
 import { portrait } from '../stage/sources';
 
 function hideMissingPoster(image: HTMLImageElement) {
   const film = image.closest<HTMLElement>('.film');
-  if (film) film.dataset.posterMissing = '';
+  if (film) film.dataset.posterMissing = image.dataset.portrait;
 }
 
 const motion = `(${motionQuery} and (scripting: enabled))`;
 const medium = '((min-width:1380px) and (min-height:914px))';
 const large = '((min-width:1760px) and (min-height:1160px))';
 const stillWidths = [216,270,324];
-function posterPath(width: number) {
+function posterPath(width: number, character=false) {
+  if (character) return `/media/character/poster-${Math.min(540,width)}.webp`;
   if (width === 540) return portrait;
   return `/media/bust-${width < 540 ? 'still' : 'motion'}-${width}.webp`;
 }
@@ -32,6 +34,7 @@ export const heroPosters = posterQueries.map(([width,media]) => ({width,media,
   height:Math.round(width*700/540),src:posterPath(width)}));
 
 function Portrait({hero = false}: {hero?: boolean}) {
+  const character = useModel()==='character';
   const ref = useRef<HTMLImageElement>(null);
   const [width, setWidth] = useState<number>();
   useLayoutEffect(() => {
@@ -54,14 +57,14 @@ function Portrait({hero = false}: {hero?: boolean}) {
     return () => { resize.disconnect(); mode.disconnect(); };
   }, []);
   const size = width ?? 540;
-  const image = <img ref={ref} src={posterPath(size)} width={size} height={Math.round(size*700/540)}
-    alt={person.portraitAlt} className={hero ? undefined : 'film-still'}
+  const image = <img ref={ref} data-portrait={character ? 'character' : 'specimen'} src={posterPath(size,character)} width={size} height={Math.round(size*700/540)}
+    alt={character ? models.alt : person.portraitAlt} className={hero ? undefined : 'film-still'}
     loading={hero ? 'eager' : 'lazy'} fetchPriority={hero ? 'high' : undefined}
     onError={event => hideMissingPoster(event.currentTarget)} />;
   if (!hero) return image;
   return <picture>
-    {width && <source srcSet={posterPath(width)} width={width} height={Math.round(width*700/540)} />}
-    {heroPosters.map(p => <source key={p.media} media={p.media} srcSet={p.src} width={p.width} height={p.height} />)}
+    {width && <source srcSet={posterPath(width,character)} width={width} height={Math.round(width*700/540)} />}
+    {heroPosters.map(p => <source key={p.media} media={p.media} srcSet={character ? posterPath(p.width,true) : p.src} width={character ? Math.min(540,p.width) : p.width} height={character ? Math.round(Math.min(540,p.width)*700/540) : p.height} />)}
     {image}
   </picture>;
 }

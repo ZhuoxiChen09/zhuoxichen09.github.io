@@ -6,9 +6,10 @@
   font:500 11px/1 var(--font-mono); --model-mix:0;
 }
 html[data-model] .model-switch { display:inline-flex; }
-.model-switch[data-selected=character] { --model-mix:1; }
+html[data-model=character] .model-switch { --model-mix:1; }
 .model-switch button { cursor:pointer; padding:0 7px; min-height:26px; border-radius:13px; }
-.model-switch button[aria-pressed=true] { background:var(--color-sun); color:var(--color-ink-deep); }
+html[data-model=specimen] .model-switch button[value=specimen],
+html[data-model=character] .model-switch button[value=character] { background:var(--active-model-ink,var(--color-sun)); color:var(--color-ink-deep); }
 .model-switch button:focus-visible { outline:2px solid var(--color-paper); outline-offset:2px; }
 .model-icon { display:block; position:relative; width:14px; height:12px; margin:0 4px; }
 .model-icon i { position:absolute; width:2px; height:2px; background:currentColor;
@@ -18,6 +19,19 @@ html[data-model] .model-switch { display:inline-flex; }
   .model-switch:not([style*='--model-mix']) { transition:--model-mix 450ms cubic-bezier(.2,.7,.25,1); }
 }
 @media (max-width:739px) { .header-tools { display:none; } .mobile-nav .model-switch { margin:6px 0; } }
+/* Reserve Measure's lime for the six pins while the header is over the print. */
+.topbar[data-scrolled=true] { --active-model-ink:var(--color-paper); }
+html[data-model=character] .film img[data-portrait=specimen] { content:var(--character-poster,url('/media/character/poster-540.webp')); }
+html[data-model=character] .film img[data-portrait] { image-rendering:pixelated; }
+html[data-model=character] .film:not([data-stage=on],[data-stage=loading]) :is(#portrait-mount,.letter .dock) { --character-poster:url('/media/character/poster-324.webp'); }
+@media (310px <= width < 420px) {
+  html[data-model=character] .film:not([data-stage=on],[data-stage=loading]) :is(#portrait-mount,.letter .dock) { --character-poster:url('/media/character/poster-270.webp'); }
+}
+@media (256px <= width < 310px) {
+  html[data-model=character] .film:not([data-stage=on],[data-stage=loading]) :is(#portrait-mount,.letter .dock) { --character-poster:url('/media/character/poster-216.webp'); }
+}
+html[data-resume-measure] .film[data-resuming] #portrait-mount img { content:url('/media/bust-fallback.webp'); }
+html[data-model=character] .film[data-resuming] :is(.proof-pins,.pin-leaders) { visibility:hidden; }
 .print-stage { display:none; }
 /* Native scroll anchoring can move a restored frame when a font swaps.
    The live film already positions every scene from its saved scroll offset. */
@@ -25,7 +39,8 @@ html[data-model] .model-switch { display:inline-flex; }
 .film[data-stage=on] .print-stage { display:block; position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:2; }
 .film[data-stage=on] :is(.dock > img, #portrait-mount img) { opacity:0; }
 .film[data-stage=on][data-resuming] :is(.dock > img, #portrait-mount img) { opacity:1; }
-.film[data-poster-missing] :is(#portrait-mount img, img.film-still) { opacity:0; }
+.film[data-poster-missing=specimen] img[data-portrait=specimen],
+.film[data-poster-missing=character] img[data-portrait=character] { opacity:0; }
 .print-controls { display:flex; align-items:baseline; justify-content:flex-end; gap:10px; }
 .print-controls button { display:none; }
 .film[data-stage=on] .print-controls button {
@@ -81,6 +96,7 @@ main:not([data-archive-mode=shelf]) .print-stage { visibility:hidden; }
 .film:is([data-stage=on],[data-stage=loading]) .arrival-lede { left:var(--gutter); bottom:6svh; max-width:min(32ch,25vw); }
 .film:is([data-stage=on],[data-stage=loading]) .figure-caption { right:var(--gutter); bottom:6svh; text-align:right; }
 .film:is([data-stage=on],[data-stage=loading]) .heading-dial { display:block; width:58px; height:58px; margin:10px 0 0 auto; position:relative; border:1px solid var(--color-hair); border-radius:50%; }
+.film[data-print=character] .print-stage { image-rendering:pixelated; }
 .film[data-print=character] .heading-dial { visibility:hidden; }
 .dial-tick { position:absolute; top:0; left:50%; height:50%; width:1px; transform-origin:50% 100%; }
 .dial-tick::before { content:''; display:block; width:1px; height:5px; background:var(--color-paper); }

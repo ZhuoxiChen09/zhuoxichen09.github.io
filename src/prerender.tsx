@@ -14,7 +14,13 @@ const firstPaint = `<script>
     document.currentScript.parentElement.dataset.stage = 'loading';
   document.currentScript.remove();
 </script>`;
-export const reloadScript = '<script>(' + restoreLandingShell.toString() + ')("prerender")</script>';
+export const reloadScript = `<script>
+  if ((${restoreLandingShell.toString()})("prerender") && document.documentElement.dataset.model === "character") {
+    const opening = document.querySelector(".opening").getBoundingClientRect();
+    if (-opening.top >= .16 * (opening.height - innerHeight) && opening.bottom > 0)
+      document.documentElement.dataset.resumeMeasure = "";
+  }
+</script>`;
 export const pages = [
   '/',
   '/work',

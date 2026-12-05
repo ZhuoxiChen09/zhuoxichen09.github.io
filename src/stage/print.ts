@@ -55,7 +55,9 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     lastFrame = frame;
     const { view, pose, rect, keep, yaw, dissolve, seal } = frame;
     const { width, height } = view;
-    dpr = Math.min(PRINT.maxDpr,devicePixelRatio);
+    // The Character already has one color per four CSS pixels. A native
+    // CSS-pixel buffer expands by an integer at DPR 1, 2 and 3.
+    dpr = frame.character ? 1 : Math.min(PRINT.maxDpr,devicePixelRatio);
     const w = Math.round(width*dpr), h = Math.round(height*dpr);
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;

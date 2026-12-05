@@ -95,7 +95,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       return;
     }
     if (!print.poll()) { schedule(); return; }
-    if (selectedModel()==='character' && !character && root.dataset.stage!=='on') return;
+    if (selectedModel()==='character' && !character && root.dataset.source!=='mesh') return;
     if (root.dataset.source !== 'mesh') {
       characterStart = time;
       if (fixedPose) {
@@ -155,7 +155,8 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       remaining -= step;
     }
     letter.style.setProperty('--part', String(part));
-    const target = selectedModel()==='character' && character ? 1 : 0;
+    const inMeasure = p>=.16 && bounds[2].top>0;
+    const target = selectedModel()==='character' && character && !inMeasure ? 1 : 0;
     modelMix ??= target;
     modelMix += Math.sign(target-modelMix)*Math.min(Math.abs(target-modelMix),elapsed/.45);
     const showCharacter = modelMix>=.5;
@@ -220,7 +221,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const renderedPitch = Math.round(nod*1000)/1000;
     const renderedRoll = Math.round(roll*arrive*1000)/1000;
     const chestYaw = NECK.chest*(pointerTurn+roleYaw);
-    syncPins(p,renderedYaw,renderedPitch,renderedRoll,chestYaw,mesh,view);
+    syncPins(modelMix===0 ? p : 0,renderedYaw,renderedPitch,renderedRoll,chestYaw,mesh,view);
     const keep = [];
     if (!docked && (exit<1 || readoutOpacity>0)) {
       const region = box(openingPin);
@@ -236,8 +237,9 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     }
     const band = scanner.frame(time,project([0,mesh.crown,0],view).y,project([0,mesh.bottom,0],view).y);
     const tile = showCharacter && character ? {asset:character,index:character.frameAt(time-characterStart,renderedYaw,mesh.yaw)} : undefined;
-    root.dataset.print = tile ? 'character' : 'specimen';
-    print.render({character:tile,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect:imageRect(pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light, rings:rings.frame(time), dissolve:Math.max(dissolve,modelDissolve), cellCss:tile ? tile.asset.info.cell : cell, seal},time);
+    const activeModel = tile ? 'character' : 'specimen';
+    if (root.dataset.print!==activeModel) root.dataset.print=activeModel;
+    print.render({character:tile,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect:imageRect(tile ? {...pose,clip:null} : pose,mesh), keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light, rings:rings.frame(time), dissolve:Math.max(dissolve,modelDissolve), cellCss:tile ? tile.asset.info.cell : cell, seal},time);
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
     nodIndicator.style.transform = 'translateY('+(-Math.sign(nod)*Math.round(Math.abs(nod)*8/.16))+'px)';
