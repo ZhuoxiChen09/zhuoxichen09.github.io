@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { arrival, models, person, ui } from '../content';
 import { motionQuery } from '../stage/query';
+import { REST } from '../stage/engine/look';
 import { useModel } from '../stage/model';
 import { portrait } from '../stage/sources';
 
@@ -117,7 +118,8 @@ export function ArrivalNotes() {
           <i className="heading-needle" /><i className="nod-indicator" />
         </div>
         <div className="print-controls">
-          <small data-heading="">{arrival.heading(0,true)}</small>
+          <small data-heading="">{arrival.heading(Math.round(REST.yaw*180/Math.PI),true)}</small>
+          <small className="character-loading">{models.idle}</small>
           <button data-replay="" type="button" aria-label={arrival.replayLabel}>{arrival.replay}</button>
         </div>
       </div>

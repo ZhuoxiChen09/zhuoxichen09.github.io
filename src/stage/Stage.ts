@@ -207,6 +207,19 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const pose = docked
       ? dockedLayout(mesh,layout.hero,viewport,bounds,docks,{x:mark.x,y:mark.y,w:mark.width,h:mark.height},asideWeight,lastDock,dt)
       : {...layout.hero};
+    // The poster was printed with a camera framed by its own native box.
+    // Begin the reveal there and ease to the full-height stage camera.
+    let cameraHeight = height;
+    if (!docked && p<.08 && intro<1) {
+      const posterBox=heroDock.getBoundingClientRect();
+      const startScale=posterBox.height/mesh.framing.height;
+      const startEye=posterBox.y+posterBox.height/2+mesh.framing.centerY*startScale;
+      // Settle the crop before the last cells fill at the viewport edge.
+      const t=beat(intro,0,.55);
+      pose.headPx=startScale+(pose.headPx-startScale)*t;
+      pose.eyeY=startEye+(pose.eyeY-startEye)*t;
+      cameraHeight=posterBox.height+(height-posterBox.height)*t;
+    }
     lastDock = docked ? pose : undefined;
     pose.headPx *= 1-.06*dissolve;
     const cell = print.cellCss * (1 + 3*dissolve);
@@ -217,7 +230,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const angle = Math.max(mesh.yaw[0], Math.min(mesh.yaw[1], turn + roleYaw));
     // Keep the existing milliradian turn steps for the dial, mesh and pins.
     const renderedYaw = Math.round(angle * 1000) / 1000;
-    const view = camera(width,height,pose);
+    const view = camera(width,height,pose,cameraHeight);
     const renderedPitch = Math.round(nod*1000)/1000;
     const renderedRoll = Math.round(roll*arrive*1000)/1000;
     const chestYaw = NECK.chest*(pointerTurn+roleYaw);

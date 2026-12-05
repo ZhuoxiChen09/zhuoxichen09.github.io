@@ -42,6 +42,10 @@ html[data-model=character] .film[data-resuming] :is(.proof-pins,.pin-leaders) { 
 .film[data-poster-missing=specimen] img[data-portrait=specimen],
 .film[data-poster-missing=character] img[data-portrait=character] { opacity:0; }
 .print-controls { display:flex; align-items:baseline; justify-content:flex-end; gap:10px; }
+.print-controls .character-loading { display:none; }
+html[data-model=character] .film[data-stage=loading] .figure-caption [data-heading],
+html[data-model=character] .film[data-stage=loading] .heading-dial { display:none; }
+html[data-model=character] .film[data-stage=loading] .print-controls .character-loading { display:block; }
 .print-controls button { display:none; }
 .film[data-stage=on] .print-controls button {
   display:block; pointer-events:var(--intro-hit,auto); border-bottom:1px solid currentColor;

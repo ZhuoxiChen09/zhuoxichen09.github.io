@@ -7,17 +7,18 @@ export interface Placement {
   clip: Rect | null;
 }
 
-export function camera(width: number, height: number, pose: Placement) {
+export function camera(width: number, height: number, pose: Placement, framingHeight = height) {
   const focal = 1 / Math.tan(CAMERA.verticalFov * Math.PI / 360);
-  const distance = height * focal / (2 * pose.headPx);
+  const distance = framingHeight * focal / (2 * pose.headPx);
   const near = Math.max(.1, distance - 3), far = distance + 3;
   const dx = 2 * pose.cx / width - 1, dy = 1 - 2 * pose.eyeY / height;
   const z = -(far + near) / (far - near);
-  const ax = focal * height / width, c = Math.cos(pose.angle), s = Math.sin(pose.angle);
+  const fy = focal * framingHeight / height;
+  const ax = fy * height / width, c = Math.cos(pose.angle), s = Math.sin(pose.angle);
   // Clip W is distance - world Z. Multiplying the shift by W keeps the
   // optical axis parallel while moving the portrait around the page.
   const matrix = new Float32Array([
-    ax*c, -focal*s, 0, 0, ax*s, focal*c, 0, 0, -dx, -dy, z, -1,
+    ax*c, -fy*s, 0, 0, ax*s, fy*c, 0, 0, -dx, -dy, z, -1,
     dx*distance, dy*distance, -z*distance - 2*near*far/(far-near), distance,
   ]);
   return { matrix, distance, width, height };
