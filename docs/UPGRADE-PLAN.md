@@ -37,8 +37,9 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **C2** | QA re-run after the bust: Lighthouse, keyboard, contrast beside the live print, budgets, and the stage engine out of the phone bundle | Codex; prompt below; needs no media | **done with carry-over** (4 Dec 2026, reviewed on `b5c9ef6`: items 1–7 accepted; the case pages hide their text until the script runs, which predates C2). Carry-over in C2-fix |
 | **C2-fix** | Case pages readable before the script runs | Codex; prompt below; needs no media | **done** (5 Dec 2026, reviewed on `e61168d`: items 1–2 accepted, gate green, the new check fails on `b5c9ef6`'s CSS) |
 | **P12-0-fix** | Holding print reaches the viewport bottom without a box or moiré; no broken image; share image regenerated from `content.ts` | Codex; prompt below | **done** (3 Dec 2026, reviewed on `6ebec8f`: all six items accepted, each new check fails when its fix is undone, gate green). The owner redeploys `holding`. One note carried into P7-fix-c |
-| **P12a** | Two models: the Character (cartoon as a palette pixel print), the Specimen/Character switch, the cartoon assets | Codex on the owner's PC; needs `kling/character-idle.mp4` in site-materials | **next** (unblocked 5 Dec 2026: C2-fix is done, and `kling/character-idle.mp4` is in site-materials at `b24e3ac`); brief below (public: it quotes no licensed numbers) |
-| **P12b** | The instrument hero: dot-matrix name, model card, live readout with "let the model pick", cursor lens, ghost layer | Codex | after P12a is marked done |
+| **P12a** | Two models: the Character (cartoon as a palette pixel print), the Specimen/Character switch, the cartoon assets | Codex on the owner's PC; needs `kling/character-idle.mp4` in site-materials | **done with carry-over** (5 Dec 2026, reviewed on `3e627e0`: the prints, switch, pre-paint, Measure hand-off and still posters accepted; the gate is flaky, the Character is decimated at every dock but 1440, and it covers copy in the Aside room). Carry-over in P12a-fix |
+| **P12a-fix** | A stable gate (each Character file once), the Character printed at every dock's grid, copy clear of the Character | Codex on the owner's PC; prompt below | **next** |
+| **P12b** | The instrument hero: dot-matrix name, model card, live readout with "let the model pick", cursor lens, ghost layer | Codex | after P12a-fix is marked done |
 | **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex | after P12b is marked done |
 | P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
 | P9 | Identity clips: paint-back and Letter handoff | D1-approved still + Kling A and E; runs on the owner's PC | waiting for D1 and clips |
@@ -64,6 +65,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 - C2-fix: the reveal rules for `.rise` and `.mask-rise` in `src/index.css`, the reveal in `src/components/CasePage.tsx`, the case checks in `scripts/verify-landing.mjs` (or a new `scripts/verify-case.mjs` that `scripts/verify.mjs` runs)
 - C2: whatever it fixes, listed in its report; the stage engine split touches `src/router.tsx`, a new `src/stage/query.ts` and the imports of `motionQuery`; it must not change the print, the motion or any locked constant
 - P12a: `scripts/character.mjs`, `public/media/character/**`, `public/media/character.json`, `src/stage/**`, the switch in `src/components/Header.tsx`, the `Portrait` component and poster markup in `src/components/HeroSlot.tsx` and the room components, the `models` block and new readout strings in `src/content.ts`, the pre-paint script, `vendor/scrolltide/manifest.json`, new checks in `scripts/verify-landing.mjs` (or a new `scripts/verify-character.mjs` that `scripts/verify.mjs` runs)
+- P12a-fix: the P12a files, plus a new text-clearance check in `scripts/verify-character.mjs` or `scripts/verify-rooms.mjs`
 - P12b: `src/components/DotWord.tsx`, `src/lib/dotfont.ts`, `src/components/HeroSlot.tsx`, `src/stage/**`, the `arrival`, `modelCard` and `readout` blocks of `src/content.ts`, stage checks
 - P12c: `src/stage/engine/forward.ts`, its hook-up in `src/stage/`, the Skip button and captions in `src/components/HeroSlot.tsx`, the `intro` block of `src/content.ts`, stage checks
 - P7: `scripts/scan/`, `scripts/pack-bust.mjs`, `public/media/bust.*`, `src/stage/sources.ts`, `src/stage/deform.ts`, `src/stage/anchors.ts`, `src/stage/Stage.ts`, `src/stage/print.ts`, and the bust checks it adds to `scripts/verify-landing.mjs`
@@ -366,7 +368,7 @@ ACCEPTANCE
 
 **Review of P12-H (old `ac78d13` → new `5ba842f`, same tree `5de0db7`): done.** Checked on a fresh full clone: 103 commits, all with noreply author and committer addresses; no retired photo paths in any commit; none of the 401 blobs matches the nine denied SHA-256 hashes in `scripts/verify-public.mjs`; the owner's personal address is in no blob or commit message; the remote has only `main`, no tags and no forks. CI went green again on `7828005` after the wake check was changed to count frames (GitHub's software WebGL runs at 75–150 ms a frame). Still open: GitHub Support must dereference `refs/pull/1..9/head`, which still serve the old commits, and purge cached views. When Support replies, Claude checks `git ls-remote origin 'refs/pull/*'`, fetches `refs/pull/1/head` into a throwaway repo (then deletes it), and checks that `/commit/ac78d13` and `/commit/dd88e82` return 404. Only after that does the owner delete the two backups on their PC. Until then, no new pull requests.
 
-**Order:** P12-0 → P12-H → P7-fix-b (with P12-0-fix beside it) → P7-fix-c → P7-fix-d → P7-fix-e → C2 → C2-fix → P12a → P12b → P12c. (Updated 4 Dec 2026: the P12a brief is now public in this file, because it quotes no licensed numbers; the builder reads the Scrolltide prompts through its own MCP, as for P11a. P12b and P12c follow the same rule.) Claude reviews each in a browser before the next. The P7-fix-b and P12a – P12c prompts quote licensed numbers, and the P12-H prompt maps where the old photos live, so those are not in this repo; the owner pastes them from Claude's private copy. P12-0-fix quotes neither, so its prompt is below.
+**Order:** P12-0 → P12-H → P7-fix-b (with P12-0-fix beside it) → P7-fix-c → P7-fix-d → P7-fix-e → C2 → C2-fix → P12a → P12a-fix → P12b → P12c. (Updated 4 Dec 2026: the P12a brief is now public in this file, because it quotes no licensed numbers; the builder reads the Scrolltide prompts through its own MCP, as for P11a. P12b and P12c follow the same rule.) Claude reviews each in a browser before the next. The P7-fix-b and P12a – P12c prompts quote licensed numbers, and the P12-H prompt maps where the old photos live, so those are not in this repo; the owner pastes them from Claude's private copy. P12-0-fix quotes neither, so its prompt is below.
 
 **Review of P7-fix-b (`74093a8` – `f2485e4`): done with carry-over.** Fresh clone: `npm ci` and `npm run verify` pass (186 checks, 200 s). GitHub checks are green on `f2485e4`. All twelve commits carry the noreply author. The `valente` line is the only vendor change; no prompt text or template code is in the tree. Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion: no page errors, and the only images requested are `bust-fallback.webp` and the six schematic covers.
 - Accepted: (1) with the poster blocked, all five portrait imgs keep their box, opacity 0 and the alt text, in the still layout at 1440 reduced and 390; (2) the full turn reaches a clean profile at −72° with no neck tear; the corner checks hold pins within 1.5 px; (3) the shadow and scene share the key; (4) the lime rim is back as a thin line on the right contour; the face box stays within budget; (7) – (9) the scan band, the "Loading scan · NN%" readout, the 1.1 s reveal, Replay as a real button (hidden in the still layout), and the 450 ms role band; (10) the dissolve; (11) dial ticks at 0° and ±72° and a nod indicator.
@@ -446,6 +448,16 @@ ACCEPTANCE
 - (1) Visible until the script can animate it: accepted. The hidden starting state now lives only in `@starting-style` under `.page.is-in`. `CasePage` adds `.is-in` only when a case mounts on the client, so a direct visit hydrates the prerendered article and never runs the entrance. Two files outside the owned list changed, and both were needed. `src/main.tsx` used `createRoot` on case pages, which threw away the prerendered article and remounted it: that was a visible → hidden step of its own. `src/components/SignalReadout.tsx` faded its three readings in on every mount; it now does so only on a client mount. Measured by Claude: with `/assets/*.js` delayed 5 s at 390×844, `/work/midi-composer` and `/work/th-intensity` show the title, question and stack at 1.5 s, with transform `none` and opacity 1. Opening the next case by client-side navigation still plays the rise at 1440, 1024 and 390 (mid-flight `translateY` 54–96 px, ending at `none`), and with reduced motion it does not play. No console errors and no hydration warnings.
 - (2) Checks: accepted. `scripts/verify-case.mjs` covers every case at 390 and 1440 before JavaScript, samples the direct-visit title every frame, and checks the shelf rise. Mutation test by Claude: with `src/index.css` put back to `2f24fe7`, it fails at `390 /work/midi-composer before JavaScript`.
 - Seen in passing, not a defect of this phase: the Syllabus cover at 1440 shows "bus parser" cut at the left edge of its pill. It looks the same on a direct visit, so it belongs to the cover art from P11a. Note it for C or P8.
+
+**Review of P12a (`f7fba04` – `3e627e0`, 5 Dec 2026): done with carry-over.** All seven commits carry the noreply author and have message bodies that say what and why. They touch only the files the phase owns: `src/prerender.tsx` holds the pre-paint script, and the one change to `verify-landing.mjs` adds a Character step to the Measure pin check without changing its assertions. The manifest gains `either` and `ember-tide`. No prompt text or template code is in the tree. GitHub is green on `3e627e0`. **The gate is not stable:** on a clean install `npm run verify` failed (292 passes, then `verify-character`), and `verify-character` alone then passed, passed, failed. Both failures were "Character file requested twice: poster-540.webp" at 1024×768 DPR 2.
+- (0) The clip: as Claude measured it (808×1108, 24 fps, 5.04 s, AAC, watermark lower right, dark red backdrop). The chroma matte's lowest consecutive head-and-shoulder IoU is reported as 99.37% at the sampled rate. Accepted.
+- (1) `scripts/character.mjs`: accepted. Measured by Claude: all five files are lossless with binary alpha, and 0 opaque pixels are off-ink. Sun is 0.10–0.16% of figure pixels. 65,645 bytes in all. The idle is 61 frames at 12 fps ping-ponged into a 10 s loop with no seam. The idle frames read well, and the posters are printed from frame 0 (head turned, like the Specimen at rest).
+- (2) One print engine: accepted in structure: the same context, rAF loop and composite pass, a lazy atlas, wake and ring on both, lamp and band on the Specimen only, and the readout "Character · idle". **Not accepted in print quality:** the atlas is printed for the 1440×900 dock, and every smaller dock decimates it. At 1024×768 the Arrive face breaks into hard paper stripes, and in the Experience plate and the Aside dock the face cannot be read. Carried into P12a-fix item 2.
+- (3) The switch: accepted. Two buttons with `aria-pressed`, keyboard operable, focus outline visible, 26 px tall targets, lime only on the active state (paper while the header is over Measure), in the phone menu, hidden without scripting. A reload with Character saved shows the Character poster at 900 ms with the module delayed 2 s, with no Specimen flash. **But every switch re-requests the poster** (33 fetches in 41 switches at 1024 DPR 2 under `vite preview`), which is what makes the gate flaky. Carried into P12a-fix item 1.
+- (4) Where each model shows: Measure is always the Specimen, and the print returns to the Character above it, at 1440 and 1024. Accepted. The still layout shows the chosen poster 1:1 and pixelated at 390, 375 and 1440 reduced, with the new alt "Pixel-printed cartoon portrait of Zhuoxi Chen" after hydration. Accepted, except that it also fetches `poster-540.webp` (P12a-fix item 1). **At 1440×900 the Character covers copy in the Aside dock** (the end of "Holdout and validation scores answer different" and the "mini-rag" link), which the Specimen leaves clear. Carried into P12a-fix item 3.
+- (5) The P7-fix-e notes: accepted. The prerendered readout is "Heading 036° · at rest", and the reveal starts in the poster's box and eases to the live framing.
+- (6) Checks: accepted except for the flaky request check. They cover purity, 4 px runs, the first painted dock, the Measure hand-off, lazy requests and native still posters.
+- For the owner: with the Character showing, the caption still says "Fig. 1 — Zhuoxi Chen, head study · HALFTONE PRINT · FINAL BUST", because you decided that copy never changes between the two models. If you want a Character caption, say so and it goes into P12b.
 
 ## C2-fix — Case pages readable before the script runs
 
@@ -541,6 +553,60 @@ ACCEPTANCE
 - Commit messages say what changed and why (AGENTS.md §4), including any check you change.
 - Do not deploy. Claude reviews.
 - Report per AGENTS.md §5.
+```
+
+## P12a-fix — A stable gate, a Character printed at every dock, copy clear of the Character
+
+```text
+You are the builder. Phase: P12a-fix — A stable gate, a Character printed at every dock, copy clear of the Character.
+
+SETUP (do this first)
+- Work in the fresh clone made after P12-H, on main, on the owner's PC (item 2 re-runs scripts/character.mjs, so it needs the private materials and ffmpeg).
+- Run: git pull --rebase   (main must include 3e627e0)
+- Run: git fetch origin claude/vibrant-franklin-ipe35i
+- Run: git merge --ff-only FETCH_HEAD
+  This brings Claude's P12a review and this brief (docs only) onto main. If it is not a fast-forward, stop and ask.
+- Run: npm ci
+- Run: npm run materials:sync
+- Read AGENTS.md first; it wins over this prompt. Then the P12a review in docs/UPGRADE-PLAN.md.
+- git pull --rebase again before every push. Never force-push, never --no-verify.
+
+Files you own: the same files as P12a (scripts/character.mjs, public/media/character/** and public/media/character.json, src/stage/**, the switch in src/components/Header.tsx, the Portrait component and poster markup in src/components/HeroSlot.tsx and the room components, the models block in src/content.ts, the pre-paint script, scripts/verify-character.mjs), plus a new text-clearance check in scripts/verify-character.mjs or scripts/verify-rooms.mjs. Touch nothing else. If something else must change, stop and ask.
+
+CONTEXT (measured by Claude on 3e627e0, 5 Dec 2026)
+- The gate is flaky. On a clean install, npm run verify failed 1 time in 1, and verify-character alone failed 1 time in 3, always at "Character file requested twice: /media/character/poster-540.webp" in the 1024×768 DPR 2 run. GitHub passed by luck.
+- The cause is real waste, not only a test race. Every model change swaps the hero <picture>'s src and srcset. Over 41 switches back to Character at 1024×768 DPR 2 under vite preview (which sends Cache-Control: no-cache), poster-540.webp was fetched 33 times (Chrome DevTools initiator "other"). In the still layout the Character also fetches poster-540.webp next to the poster it shows: at 390×844 it fetches 270 and 540, and at 1440 reduced 324, 540 and 216.
+- The atlas is printed once, at one texel per cell for the 1440×900 dock (172×223). Every smaller dock decimates it in the shader ("skip source cells ... nearest texel of the same Bayer rank"). Taking every n-th cell of a dither is not a dither at the new grid. At 1024×768 the Arrive face breaks into hard paper stripes: a solid column down the cheek and rows across the face. In the Experience plate and the Aside dock the face cannot be read. The Character also ignores the plate's framing (rect with clip: null), so the plate shows the whole bust small, where the Specimen fills the plate with the head.
+- At 1440×900, in the Aside dock at about 70% of the page, the Character's hair covers the end of "Holdout and validation scores answer different" and the "mini-rag" link. The Specimen in the same dock leaves both clear. The cartoon's hair and hoodie are wider than the bust's in the same head box. AGENTS.md: no copy may sit behind the figure.
+
+DO (one commit per item, in this order)
+
+1. Each Character file once, and a stable check.
+   - Changing the model must not re-request any poster (Character or Specimen). For example, keep the poster element's sources fixed while the stage is on, or keep one poster element per model and switch which one shows with the html[data-model] attribute. Your choice; say which.
+   - The still layout fetches only the poster it shows (no extra poster-540.webp).
+   - Keep the check's rule ("each Character file is requested once"); do not relax it. Add a stress case to verify-character: at 1024×768 DPR 2, 20 Specimen ↔ Character switches with 60–260 ms between them. Each Character file and each Specimen poster is requested at most once.
+   - Run verify-character 10 times in a row on a clean install and report the pass count (it must be 10/10) and the times.
+
+2. Print the Character at the grid it is shown at.
+   - Quantise on the screen's cell grid at every dock, not by decimating a print made for one dock. You may change P12a's "pre-quantised frames" to this: ship the frames as lossless tone + binary alpha (for example luminance in one channel and alpha in another, prepared by scripts/character.mjs with the same matte, crop, edge fades and tone curve), and run the existing 4×4 ordered threshold and sun rule in the composite pass, per screen cell, after area-sampling the tone over the cell's footprint. Any other method that prints at the shown grid is fine; say which you chose.
+   - Every displayed figure pixel is still one of the four inks, cells are still 4 CSS px, sun ≤ 1% of figure cells, and alpha is binary. The posters stay printed per still width, as now.
+   - In the docks smaller than Arrive (the plate, the Aside dock, the Letter), frame the Character by the same head box and clip as the Specimen, so the face is as large as the Specimen's face there.
+   - Budget: the Character files together still ≤ 1.5 MB.
+   - Check: at 1440×900 and 1024×768, in Arrive and in every room dock where the Character shows, compare the displayed print to a reference made by quantising the same source frame at that dock's cell grid. Over 8×8-cell blocks, the mean tone (deep = 0, ink = 0.5, paper = 1) differs from the reference by at most 0.08, and no block differs by more than 0.2. Show that the check fails on 3e627e0's decimation at 1024×768.
+
+3. Copy clear of the Character.
+   - In every dock and at 1440×900, 1024×768 and 1920×1080, no opaque Character cell lies over any visible text or link box in the landing, measured on the composited frame against the text's client rects (Range.getClientRects() on text nodes, plus link boxes), with the dock at rest. Fix it in the Character's framing (head box, clip or scale), not by moving copy.
+   - Add the same check for the Specimen. If the Specimen fails it anywhere, stop and report where, with a screenshot, before you change the Specimen.
+   - Show that the Character check fails on 3e627e0 at 1440×900 in the Aside dock.
+
+4. All existing checks stay green, unchanged. Show that each new check fails when its fix is undone (say how).
+
+ACCEPTANCE
+- npm run verify passes on a clean install, and verify-character passes 10/10 in a row. GitHub checks are green on your last push.
+- Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion, in both models, scrolling the whole page forward and back. Include close-ups of the 1024 Arrive face, the Experience plate and the Aside dock in both models. Screenshots outside the repo, paths listed.
+- Commit messages say what changed and why (AGENTS.md §4).
+- Do not deploy. Claude reviews.
+- Report per AGENTS.md §5, plus: the method chosen in items 1 and 2, the 10-run results, and the Character file sizes.
 ```
 
 ## P12a — Two models: the Character and the switch
