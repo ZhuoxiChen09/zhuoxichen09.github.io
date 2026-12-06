@@ -38,7 +38,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **C2-fix** | Case pages readable before the script runs | Codex; prompt below; needs no media | **done** (5 Dec 2026, reviewed on `e61168d`: items 1–2 accepted, gate green, the new check fails on `b5c9ef6`'s CSS) |
 | **P12-0-fix** | Holding print reaches the viewport bottom without a box or moiré; no broken image; share image regenerated from `content.ts` | Codex; prompt below | **done** (3 Dec 2026, reviewed on `6ebec8f`: all six items accepted, each new check fails when its fix is undone, gate green). The owner redeploys `holding`. One note carried into P7-fix-c |
 | **P12a** | Two models: the Character (cartoon as a palette pixel print), the Specimen/Character switch, the cartoon assets | Codex on the owner's PC; needs `kling/character-idle.mp4` in site-materials | **done with carry-over** (5 Dec 2026, reviewed on `3e627e0`: the prints, switch, pre-paint, Measure hand-off and still posters accepted; the gate is flaky, the Character is decimated at every dock but 1440, and it covers copy in the Aside room). Carry-over in P12a-fix |
-| **P12a-fix** | A stable gate (each Character file once), the Character printed at every dock's grid, copy clear of the Character | Codex on the owner's PC; prompt below | **next** |
+| **P12a-fix** | A stable gate (each Character file once), the Character printed at every dock's grid, copy clear of the figure | Codex on the owner's PC; resume prompt below | **in progress** (6 Dec 2026: items 1–2 committed locally as `a0940a7` and `8dd61d7`, not pushed; `verify-character` 10/10 on item 1. Codex stopped at item 3, as briefed, because the Specimen also covers copy, between rooms. Item 3 is rewritten as 3R in "P12a-fix (resume)") |
 | **P12b** | The instrument hero: dot-matrix name, model card, live readout with "let the model pick", cursor lens, ghost layer | Codex | after P12a-fix is marked done |
 | **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex | after P12b is marked done |
 | P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
@@ -457,6 +457,7 @@ ACCEPTANCE
 - (4) Where each model shows: Measure is always the Specimen, and the print returns to the Character above it, at 1440 and 1024. Accepted. The still layout shows the chosen poster 1:1 and pixelated at 390, 375 and 1440 reduced, with the new alt "Pixel-printed cartoon portrait of Zhuoxi Chen" after hydration. Accepted, except that it also fetches `poster-540.webp` (P12a-fix item 1). **At 1440×900 the Character covers copy in the Aside dock** (the end of "Holdout and validation scores answer different" and the "mini-rag" link), which the Specimen leaves clear. Carried into P12a-fix item 3.
 - (5) The P7-fix-e notes: accepted. The prerendered readout is "Heading 036° · at rest", and the reveal starts in the poster's box and eases to the live framing.
 - (6) Checks: accepted except for the flaky request check. They cover purity, 4 px runs, the first painted dock, the Measure hand-off, lazy requests and native still posters.
+- **Correction (6 Dec 2026).** The text overlap at about 70% of the page is not in the Aside dock and not the Character's alone. It is the travel from the shelf's sheet stamp to the Experience plate, and the Specimen covers the same copy. This review checked docks at rest only. A sweep by Claude on `3e627e0` at 1% scroll steps found three places where the Specimen covers painted copy, all between rooms: shelf stamp → Experience plate (69–70% at 1440×900, 67–68% at 1024×768: the last sheet's metric, the "Also" row with `mini-rag ↗`, and "Reading the evidence"); Experience plate → Education seal (83–85% and 83–84%: the plate caption "PLATE 07 / 07 — UC San Diego Mentor Collective"); and Education → Aside (91% at 1024×768: "IBM · Deep Learning & Neural Networks with Keras"). This predates P12a. It is fixed in P12a-fix item 3R.
 - For the owner: with the Character showing, the caption still says "Fig. 1 — Zhuoxi Chen, head study · HALFTONE PRINT · FINAL BUST", because you decided that copy never changes between the two models. If you want a Character caption, say so and it goes into P12b.
 
 ## C2-fix — Case pages readable before the script runs
@@ -555,7 +556,66 @@ ACCEPTANCE
 - Report per AGENTS.md §5.
 ```
 
+## P12a-fix (resume) — item 3 rewritten: copy clear of the figure at every scroll position
+
+Codex built items 1 and 2, then stopped at item 3 (as the brief asked) because the Specimen failed the new text check at 1440×900. Claude reproduced it on `3e627e0`: the fault is the figure's travel between rooms, in both models. AGENTS.md §3 ("no copy may sit behind the figure") outranks PRD-v3 §3.5–3.6 ("travels to the rail", "shrinks into the Education seal"), so Claude's decision below replaces those lines, and PRD-v3 is amended to match.
+
+```text
+You are the builder. Phase: P12a-fix (resume): finish items 3 and 4. Items 1 and 2 are already committed on your local main.
+
+SETUP (do this first, in the same clone as before, on main)
+- Run: git status
+  You should have local commits a0940a7 (item 1) and 8dd61d7 (item 2) on top of e3ea725, and an uncommitted text-clearance check. If not, stop and ask.
+- Run: git stash push -m p12a-fix-clearance
+- Run: git fetch origin claude/festive-galileo-vpv4rh
+- Run: git rebase FETCH_HEAD
+  This puts Claude's docs-only commit (this resume brief, the review correction, PRD-v3 §3.5–3.6) under your two commits. If there is a conflict, run git rebase --abort and stop and ask.
+- Run: git stash pop
+- Run: npm ci
+- Read AGENTS.md first; it wins over this prompt. Then "P12a-fix (resume)" and the correction in the P12a review in docs/UPGRADE-PLAN.md, and PRD-v3 §3.5–3.6.
+- git pull --rebase again before every push. Never force-push, never --no-verify.
+
+Files you own: the P12a-fix files (src/stage/**, the room components' dock and poster markup, scripts/verify-character.mjs or scripts/verify-rooms.mjs for the new check, and the rest listed in P12a-fix). Do not move, restyle or hide any copy. Touch nothing else. If something else must change, stop and ask.
+
+WHAT CLAUDE FOUND (3e627e0, 6 Dec 2026; a sweep at 1% scroll steps, Specimen)
+- Shelf stamp → Experience plate: 69–70% of the page at 1440×900, 67–68% at 1024×768. The figure flies across the last sheet's metric ("Invalid text, rejected uploads and successful extraction"), the "Also" row (mini-rag ↗, "Local embeddings and a small language model.") and "Reading the evidence". The Character covers the same copy.
+- Experience plate → Education seal: 83–85% at 1440×900, 83–84% at 1024×768. The figure lags out of the bottom of the plate as the plate releases and covers the caption "PLATE 07 / 07 — UC San Diego Mentor Collective".
+- Education → Aside: 91% at 1024×768. The shrinking figure crosses "IBM · Deep Learning & Neural Networks with Keras".
+- Arrive, Measure and every dock at rest are clear. Do not change Arrive or Measure.
+- Not a hit: at 29–31% at 1440×900 the hero's lines sit at opacity 0 under the specimen sheet. Text that is not painted must not count.
+
+DO (one commit per item, in this order)
+
+3R. Copy clear of the figure, both models, at every scroll position.
+   Claude's decision (6 Dec 2026):
+   - The figure no longer flies across the page between rooms. Between two docks it dissolves out inside the box it leaves and dissolves in inside the box it enters, with the existing print dissolve, scrubbed by scroll rather than timed. If the visitor stops mid-scroll, the figure is half-dissolved inside a box, never over copy.
+     - Shelf → Experience: it fades out inside the sheet stamp over the last part of the runway, then fades in inside the Experience plate as the plate comes on screen. Inside the plate it may settle from 92% to 100% scale with the Vesper damping (λ 14 for position and scale, λ 9 for rotation), so the weight stays.
+     - Experience → Education: it fades out inside the plate and fades in inside the seal.
+     - Education → Aside → Letter: the same rule.
+   - In every room dock the print is clipped to the dock's box and moves with the box on the same frame. When a sticky plate releases and scrolls away, the print leaves with it. The springs act inside the box only; they never leave the print behind its box.
+   - A flight may stay only where its whole path is clear at 1440×900, 1024×768 and 1920×1080 in both models, as the check below proves. Say which flights, if any, you kept.
+   - Also frame the Character so its hair and hoodie stay inside each dock box (the original item 3).
+   - Reduced motion and the still layout are unchanged (no travel there already).
+
+   Check (replaces the "dock at rest" check of the original item 3; keep it in your new clearance check):
+   - Sweep the landing at 1440×900, 1024×768 and 1920×1080, in both models, top to bottom and back to top, in steps of at most 1% of the scroll height, plus steps of 0.25% across each handoff range. At each step wait at least 1.2 s for the springs to settle, then measure on the composited frame.
+   - Text counts if it is painted: the product of opacity up its ancestor chain is above 0.05 and its visibility is visible. Use Range.getClientRects() on text nodes, plus link boxes. Header text is out of scope. Decorative text that is aria-hidden and has a DOM equivalent (the Letter wordmark) is exempt.
+   - A step fails if 6 or more pixels inside a counted box change when the stage canvas is hidden (or an equivalent measurement of opaque figure cells against the boxes).
+   - Show that the check fails on 3e627e0 at each place Claude found, for both models, and passes after your fix.
+
+4. All existing checks stay green, unchanged (the item 2 checks included). Show that each new check fails when its fix is undone (say how). verify-character still passes 10/10 in a row on a clean install with all items in place; report the times.
+
+ACCEPTANCE
+- npm run verify passes on a clean install, and verify-character passes 10/10 in a row. GitHub checks are green on your last push.
+- Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion, in both models, scrolling the whole page forward and back. Include frames at the three handoffs, stopped mid-scroll, in both models, and the close-ups from the original acceptance (1024 Arrive face, Experience plate, Aside dock). Screenshots outside the repo, paths listed.
+- Commit messages say what changed and why (AGENTS.md §4).
+- Do not deploy. Claude reviews.
+- Report per AGENTS.md §5, plus: the methods chosen in items 1 and 2, which flights (if any) you kept and why, the 10-run results, and the Character file sizes.
+```
+
 ## P12a-fix — A stable gate, a Character printed at every dock, copy clear of the Character
+
+Item 3 below is replaced by item 3R in "P12a-fix (resume)" above.
 
 ```text
 You are the builder. Phase: P12a-fix — A stable gate, a Character printed at every dock, copy clear of the Character.

@@ -110,8 +110,8 @@ The owner prefers Sable's way of choosing a project: a physical shelf you turn a
 
 ### 3.5 Specimens → Roles (Vesper dock)
 
-- As the runway ends, the sheet's figure stamp grows and travels to the Experience rail. The shelf stays where it is and scrolls away with the page.
-- Damping: position and scale use λ 14; rotation uses λ 9, because the rotation lag reads as weight. When the regime changes, it snaps rather than eases.
+- As the runway ends, the figure dissolves out inside the sheet's stamp and dissolves in inside the Experience plate, scrubbed by scroll. It does not fly across the page, because no copy may sit behind the figure (AGENTS.md §3; changed 6 Dec 2026, P12a-fix item 3R). The shelf stays where it is and scrolls away with the page.
+- Damping, inside the plate: position and scale use λ 14; rotation uses λ 9, because the rotation lag reads as weight. When the regime changes, it snaps rather than eases. In every room dock the print is clipped to the dock's box and moves with it.
 
 ### 3.6 Experience, Education and Aside
 
@@ -129,7 +129,7 @@ Three different rooms, each built from Scrolltide components that are plain DOM 
   - the figure turns about 5° on its spring, and the print briefly coarsens (`uCell` +40% for 0.25 s) and settles.
 - **Entrance:** rows rise 12 px with a 0.035 s stagger, but only after hydration and only with motion allowed. Without JS or with reduced motion, rows are simply there.
 - **390 px:** the figure becomes an 88 px sticky stamp in the top-right of the section header, clear of the text. Index and dates go on one mono line above the org. No column is dropped.
-- **In:** the figure leaves the archive's sheet stamp and travels to the rail (Vesper dock: λ 14 for position and scale, λ 9 for rotation). **Out:** it shrinks into the Education seal.
+- **In:** the figure dissolves out in the archive's sheet stamp and dissolves in on the rail plate, where it settles with the Vesper damping (λ 14 for position and scale, λ 9 for rotation). **Out:** it dissolves out in the plate and in inside the Education seal. Between rooms it never crosses copy (changed 6 Dec 2026, P12a-fix item 3R).
 
 **Education: a diploma plate (a pause)**
 - One static plate. The figure appears as a small frontal seal, about 96 px, that does not turn. This is the one quiet beat between two busy sections.
