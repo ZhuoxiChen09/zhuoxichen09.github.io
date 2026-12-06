@@ -1,5 +1,6 @@
 // Browser-only fixture. These records are never imported into the site or prerender.
 import assert from 'node:assert/strict';
+import { availableParallelism } from 'node:os';
 import { chromium } from 'playwright';
 import { createServer, preview } from 'vite';
 
@@ -97,7 +98,11 @@ function captureCandidates() {
     const draw = gl.drawArrays;
     const timer = setTimeout(() => {
       gl.drawArrays = draw;
-      reject(Error('The stage did not submit a frame'));
+      const film = gl.canvas.closest('.film');
+      reject(Error('No submitted print at scrollY=' + scrollY + ' / ' + innerWidth + '×' + innerHeight +
+        ', model=' + document.documentElement.dataset.model + ', stage=' + film?.dataset.stage +
+        ', shelf=' + document.querySelector('#specimens')?.dataset.shelf +
+        ', contextLost=' + gl.isContextLost() + ', hidden=' + document.hidden));
     }, 10000);
     gl.drawArrays = function(...args) {
       draw.apply(this, args);
@@ -193,6 +198,7 @@ async function sweepPrint(browser, url, width, height, model) {
     await page.locator('.film[data-print=' + model + ']').waitFor();
     await page.evaluate(() => document.fonts.ready);
     const stops = await page.evaluate(scrollStops);
+    console.log('Checking text clearance', width, height, model, stops.length, 'stops per direction');
     for (const path of [stops, [...stops].reverse()]) {
       for (const y of path) {
         await page.evaluate(y => scrollTo({top:y, behavior:'instant'}), y);
@@ -201,8 +207,8 @@ async function sweepPrint(browser, url, width, height, model) {
         assert.deepEqual(hits, [], width + '×' + height + ' ' + model + ' at scrollY=' + y +
           ' (' + (100*y/stops.at(-1)).toFixed(2) + '%): ' + JSON.stringify(hits));
       }
+      console.log('PASS text clearance', width, height, model, path === stops ? 'down' : 'up', stops.length, 'stops');
     }
-    console.log('PASS text clearance', width, height, model, stops.length, 'stops in each direction');
   } finally {
     await page.close();
   }
@@ -212,8 +218,12 @@ async function checkLandingPrint(browser) {
   const built = await preview({preview:{host:'127.0.0.1',port:0}});
   try {
     const url = built.resolvedUrls.local[0];
-    for (const model of ['specimen', 'character']) {
-      await Promise.all([[1440,900],[1024,768],[1920,1080]].map(([w,h]) => sweepPrint(browser,url,w,h,model)));
+    const profiles = ['specimen', 'character'].flatMap(model =>
+      [[1440,900],[1024,768],[1920,1080]].map(([w,h]) => ({w,h,model})));
+    // Each page owns two GPU contexts and a full-size drawing buffer.
+    const slots = Math.min(3, Math.max(1, availableParallelism() - 1));
+    for (let i=0; i<profiles.length; i+=slots) {
+      await Promise.all(profiles.slice(i,i+slots).map(({w,h,model}) => sweepPrint(browser,url,w,h,model)));
     }
   } finally {
     await new Promise(resolve => built.httpServer.close(resolve));

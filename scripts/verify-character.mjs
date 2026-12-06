@@ -61,6 +61,13 @@ async function walk(page, label) {
     await page.waitForTimeout(500);
     await record(page,label+'-'+id);
   }
+  if (await page.locator('.film[data-stage=still]').count()) {
+    for (const id of ['experience','education','aside']) {
+      await page.locator('#'+id).evaluate(el=>scrollTo(0,scrollY+el.getBoundingClientRect().top-innerHeight/2));
+      await page.waitForTimeout(1200);
+      await record(page,label+'-before-'+id);
+    }
+  }
   await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
   await page.evaluate(async()=>{
     for (let y=scrollY;y>0;y-=innerHeight*.75) {scrollTo(0,y); await new Promise(r=>setTimeout(r,100));}
@@ -101,6 +108,85 @@ async function settleDock(page,dock) {
     prev=rect;
   }
   assert.fail('Dock did not settle: '+dock);
+}
+
+// Sample the first submitted frame after a scroll jump and the same stop
+// again after settling. A timed fade or a spring on the clip would diverge.
+async function roomStops(page, width, model) {
+  const stops = await page.evaluate(() => {
+    const at = (selector, edge, fraction) =>
+      scrollY + document.querySelector(selector).getBoundingClientRect()[edge] - fraction * innerHeight;
+    const mark = document.querySelector('[data-dock=aside]').getBoundingClientRect();
+    const bar = document.querySelector('.topbar').getBoundingClientRect().bottom;
+    const markExit = scrollY + mark.top - bar;
+    const letterHeight = document.querySelector('[data-dock=letter]').offsetHeight;
+    return [
+      ['shelf', 'stamp-out', at('.work-runway', 'bottom', 1.125)],
+      ['roles', 'plate-in', at('[data-scene=roles]', 'top', .70)],
+      ['roles', 'plate-out', at('[data-scene=study]', 'top', .76)],
+      ['study', 'seal-in', at('[data-scene=study]', 'top', .515)],
+      ['study', 'seal-out', at('[data-dock=study]', 'top', .12)],
+      ['aside', 'mark-in', Math.max(at('[data-dock=study]', 'top', .038), at('[data-dock=aside]', 'top', .75))],
+      ['aside', 'mark-out', markExit + mark.height * .42],
+      ['letter', 'letter-in', at('#contact', 'bottom', 1) - letterHeight * .4],
+    ];
+  });
+  function frame({name, y}) {
+    const canvas = document.querySelector('canvas.print-stage');
+    const gl = canvas.getContext('webgl2');
+    const draw = gl.drawArrays;
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => { gl.drawArrays = draw; reject(Error('No room frame')); }, 10000);
+      gl.drawArrays = function(...args) {
+        draw.apply(this, args);
+        if (this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) return;
+        gl.drawArrays = draw;
+        clearTimeout(timeout);
+        try {
+          const dock = document.querySelector('[data-dock=' + name + ']');
+          const box = dock.getBoundingClientRect();
+          const [x, y, w, h] = gl.getParameter(gl.SCISSOR_BOX);
+          const bottom = gl.drawingBufferHeight - y;
+          const error = Math.max(Math.abs(x-box.left), Math.abs(bottom-h-box.top),
+            Math.abs(x+w-box.right), Math.abs(bottom-box.bottom));
+          const pixels = new Uint8Array(w*h*4);
+          gl.readPixels(x,y,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+          let opaque = 0;
+          for (let i=3; i<pixels.length; i+=4) if (pixels[i]) opaque++;
+          const p = gl.getParameter(gl.CURRENT_PROGRAM);
+          resolve({clipped:gl.isEnabled(gl.SCISSOR_TEST) && canvas.parentElement === dock, error, opaque,
+            dissolve:gl.getUniform(p,gl.getUniformLocation(p,'uDissolve'))});
+        } catch (error) { reject(error); }
+      };
+      scrollTo({top:y, behavior:'instant'});
+    });
+  }
+  for (const [name, label, y] of stops) {
+    const first = await page.evaluate(frame, {name,y});
+    await page.waitForTimeout(1200);
+    const held = await page.evaluate(frame, {name,y});
+    const detail = width + ' ' + model + ' ' + label + ' ' + JSON.stringify({first,held});
+    assert.ok(first.clipped && held.clipped && Math.max(first.error,held.error) <= 1, detail);
+    assert.ok(held.opaque > 0 && held.dissolve > .05 && held.dissolve < .95, detail);
+    assert.ok(Math.abs(first.dissolve-held.dissolve) < .01, detail);
+    await record(page, width + '-' + model + '-' + label);
+  }
+  await settleDock(page,'arrive');
+  if (captures && width === 1024) {
+    const face = await page.evaluate(() => {
+      const {eyeY,headPx} = window.__stage.probe();
+      return {x:Math.floor(innerWidth/2-headPx*.45), y:Math.max(0,Math.floor(eyeY-headPx*.42)),
+        width:Math.ceil(headPx*.9),height:Math.ceil(headPx)};
+    });
+    await page.screenshot({clip:face, path:join(captures,width+'-'+model+'-face-detail.png')});
+    for (const name of ['roles','aside']) {
+      await settleDock(page,name);
+      const dock = page.locator('[data-dock='+name+']');
+      await dock.screenshot({path:join(captures,width+'-'+model+'-'+name+'-detail.png')});
+    }
+    await settleDock(page,'arrive');
+  }
+  log(width + ' ' + model + ' room clips follow the first frame and hold a partial print at rest');
 }
 
 async function readReference(page) {
@@ -222,7 +308,10 @@ async function motion(width,height,dpr=1) {
   await page.goto(base+'/?debug',{waitUntil:'networkidle'});
   await checkReveal(page,'Specimen');
   await page.locator('.film[data-print=specimen]').waitFor();
-  if (dpr===1) await walk(page,width+'-specimen');
+  if (dpr===1) {
+    await walk(page,width+'-specimen');
+    await roomStops(page,width,'specimen');
+  }
   assert.deepEqual(requests,[],'Character requested under the default Specimen');
   const character=page.getByRole('button',{name:'Character',exact:true});
   const specimen=page.getByRole('button',{name:'Specimen',exact:true});
@@ -303,7 +392,7 @@ async function motion(width,height,dpr=1) {
   await record(page,width+'-dpr'+dpr+'-character-measure');
   await page.evaluate(()=>scrollTo(0,0));
   await page.locator('.film[data-print=character]').waitFor();
-  if (dpr===1) { await checkDockPrints(page,width); await walk(page,width+'-character'); }
+  if (dpr===1) { await checkDockPrints(page,width); await walk(page,width+'-character'); await roomStops(page,width,'character'); }
   await specimen.focus();await page.keyboard.press('Enter');
   await page.locator('.film[data-print=specimen]').waitFor();
   await page.waitForTimeout(500);
