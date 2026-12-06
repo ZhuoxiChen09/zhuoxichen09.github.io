@@ -1,7 +1,224 @@
 // Browser-only fixture. These records are never imported into the site or prerender.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { createServer } from 'vite';
+import { createServer, preview } from 'vite';
+
+// Read text and ink on the same submission, while its GPU scissor is still active.
+function captureCandidates() {
+  function paintedBoxes() {
+    const boxes = [];
+    function add(element, rects, label) {
+      if (element.closest('.topbar, .letter-word[aria-hidden="true"], script, style, template')) return;
+      if (getComputedStyle(element).visibility !== 'visible') return;
+      let opacity = 1, left = 0, top = 0, right = innerWidth, bottom = innerHeight;
+      for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+        const style = getComputedStyle(ancestor);
+        opacity *= Number(style.opacity);
+        if (opacity <= .05 || style.display === 'none' || style.clipPath === 'inset(50%)' ||
+            style.clip === 'rect(0px, 0px, 0px, 0px)') return;
+        if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+        const rect = ancestor.getBoundingClientRect();
+        const margin = parseFloat(style.overflowClipMargin) || 0;
+        if (style.overflowX !== 'visible') {
+          left = Math.max(left, rect.left - margin);
+          right = Math.min(right, rect.right + margin);
+        }
+        if (style.overflowY !== 'visible') {
+          top = Math.max(top, rect.top - margin);
+          bottom = Math.min(bottom, rect.bottom + margin);
+        }
+      }
+      // Include pixels whose centers lie inside the fragment.
+      for (const rect of rects) {
+        const x = Math.ceil(Math.max(left, rect.left) - .5);
+        const y = Math.ceil(Math.max(top, rect.top) - .5);
+        const endX = Math.ceil(Math.min(right, rect.right) - .5);
+        const endY = Math.ceil(Math.min(bottom, rect.bottom) - .5);
+        if (endX > x && endY > y) boxes.push({label, x, y, endX, endY});
+      }
+    }
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (!node.textContent.trim() || !node.parentElement) continue;
+      range.selectNodeContents(node);
+      add(node.parentElement, range.getClientRects(), node.textContent.trim());
+    }
+    for (const link of document.querySelectorAll('a[href]'))
+      add(link, link.getClientRects(), 'link ' + (link.textContent.trim() || link.getAttribute('aria-label')));
+    return boxes;
+  }
+
+  function measure(gl) {
+    const canvas = gl.canvas;
+    const rect = canvas.getBoundingClientRect();
+    let boxes = paintedBoxes();
+    if (gl.isEnabled(gl.SCISSOR_TEST)) {
+      const [x,y,w,h] = gl.getParameter(gl.SCISSOR_BOX);
+      const left = rect.left + x * rect.width / canvas.width;
+      const top = rect.bottom - (y+h) * rect.height / canvas.height;
+      const right = left + w * rect.width / canvas.width;
+      const bottom = top + h * rect.height / canvas.height;
+      boxes = boxes.filter(b => b.x < right && b.endX > left && b.y < bottom && b.endY > top);
+    }
+    if (!boxes.length) return [];
+    const frozen = document.createElement('canvas');
+    frozen.width = canvas.width;
+    frozen.height = canvas.height;
+    const ctx = frozen.getContext('2d', {willReadFrequently:true});
+    ctx.drawImage(canvas, 0, 0);
+    const ink = ctx.getImageData(0, 0, frozen.width, frozen.height).data;
+    const candidates = [];
+    for (const box of boxes) {
+      let pixels = 0;
+      for (let y = box.y; y < box.endY && pixels < 6; y++) {
+        const row = Math.floor((y + .5 - rect.top) * frozen.height / rect.height);
+        if (row < 0 || row >= frozen.height) continue;
+        for (let x = box.x; x < box.endX && pixels < 6; x++) {
+          const col = Math.floor((x + .5 - rect.left) * frozen.width / rect.width);
+          if (col >= 0 && col < frozen.width && ink[4 * (row * frozen.width + col) + 3]) pixels++;
+        }
+      }
+      if (pixels >= 6) candidates.push(box);
+    }
+    if (candidates.length) {
+      frozen.className = canvas.className;
+      frozen.style.cssText = canvas.style.cssText;
+      frozen.dataset.frozenPrint = '';
+      canvas.after(frozen);
+      canvas.style.visibility = 'hidden';
+    }
+    return candidates;
+  }
+
+  const gl = document.querySelector('canvas.print-stage').getContext('webgl2');
+  return new Promise((resolve, reject) => {
+    const draw = gl.drawArrays;
+    const timer = setTimeout(() => {
+      gl.drawArrays = draw;
+      reject(Error('The stage did not submit a frame'));
+    }, 10000);
+    gl.drawArrays = function(...args) {
+      draw.apply(this, args);
+      if (this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) return;
+      clearTimeout(timer);
+      gl.drawArrays = draw;
+      try { resolve(measure(this)); } catch (error) { reject(error); }
+    };
+  });
+}
+
+async function compareLayers({visible, hidden, boxes}) {
+  async function decode(data) {
+    const img = new Image();
+    img.src = 'data:image/png;base64,' + data;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    return new Uint32Array(ctx.getImageData(0, 0, img.width, img.height).data.buffer);
+  }
+  const [before, after] = await Promise.all([decode(visible), decode(hidden)]);
+  const frozen = document.querySelector('[data-frozen-print]');
+  const rect = frozen.getBoundingClientRect();
+  const ink = frozen.getContext('2d').getImageData(0, 0, frozen.width, frozen.height).data;
+  const hits = [];
+  for (const box of boxes) {
+    let pixels = 0;
+    for (let y = box.y; y < box.endY; y++) {
+      const row = Math.floor((y + .5 - rect.top) * frozen.height / rect.height);
+      if (row < 0 || row >= frozen.height) continue;
+      for (let x = box.x; x < box.endX; x++) {
+        const col = Math.floor((x + .5 - rect.left) * frozen.width / rect.width);
+        if (col < 0 || col >= frozen.width || !ink[4 * (row * frozen.width + col) + 3]) continue;
+        if (before[y * innerWidth + x] !== after[y * innerWidth + x]) pixels++;
+      }
+    }
+    if (pixels >= 6) hits.push({label:box.label, pixels});
+  }
+  return hits;
+}
+
+async function textClearance(page) {
+  const candidates = await page.evaluate(captureCandidates);
+  if (!candidates.length) return [];
+  try {
+    const visible = await page.screenshot({scale:'css'});
+    await page.locator('[data-frozen-print]').evaluate(el => { el.style.visibility = 'hidden'; });
+    const hidden = await page.screenshot({scale:'css'});
+    return await page.evaluate(compareLayers, {
+      visible:visible.toString('base64'), hidden:hidden.toString('base64'), boxes:candidates,
+    });
+  } finally {
+    await page.evaluate(() => {
+      document.querySelector('[data-frozen-print]').remove();
+      document.querySelector('canvas.print-stage').style.removeProperty('visibility');
+    });
+  }
+}
+
+function scrollStops() {
+  const end = document.documentElement.scrollHeight - innerHeight;
+  const rect = selector => document.querySelector(selector).getBoundingClientRect();
+  const ranges = [[0, rect('.opening').bottom + scrollY + innerHeight * .1]];
+  for (const selector of ['.work-runway', '#experience', '#education', '#aside', '#contact']) {
+    const box = rect(selector);
+    const boundary = scrollY + (selector === '.work-runway' ? box.bottom : box.top);
+    ranges.push([boundary - innerHeight * 1.3, boundary + innerHeight * .35]);
+  }
+  const stops = new Set([0, end]);
+  for (let tick = 0; tick <= 400; tick++) {
+    const y = Math.round(end * tick / 400);
+    if (tick % 4 === 0 || ranges.some(([start, finish]) => y >= start && y <= finish))
+      stops.add(y);
+  }
+  // Explicit resting poses stay covered even when they fall between grid samples.
+  stops.add(Math.round(.61 * (rect('.opening').height - innerHeight)));
+  for (const dock of ['shelf', 'roles', 'study', 'aside']) {
+    const anchor = rect('[data-dock="' + dock + '"]');
+    const y = dock === 'roles' ? rect('#experience').top + 100 : anchor.top - innerHeight * .22;
+    stops.add(Math.max(0, Math.min(end, Math.round(scrollY + y))));
+  }
+  return [...stops].sort((a, b) => a - b);
+}
+
+async function sweepPrint(browser, url, width, height, model) {
+  const page = await browser.newPage({viewport:{width,height}});
+  try {
+    await page.goto(url + '?debug', {waitUntil:'networkidle'});
+    await page.locator('.header-tools button[value=' + model + ']').evaluate(el => el.click());
+    await page.locator('.film[data-print=' + model + ']').waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const stops = await page.evaluate(scrollStops);
+    for (const path of [stops, [...stops].reverse()]) {
+      for (const y of path) {
+        await page.evaluate(y => scrollTo({top:y, behavior:'instant'}), y);
+        await page.waitForTimeout(1200);
+        const hits = await textClearance(page);
+        assert.deepEqual(hits, [], width + '×' + height + ' ' + model + ' at scrollY=' + y +
+          ' (' + (100*y/stops.at(-1)).toFixed(2) + '%): ' + JSON.stringify(hits));
+      }
+    }
+    console.log('PASS text clearance', width, height, model, stops.length, 'stops in each direction');
+  } finally {
+    await page.close();
+  }
+}
+
+async function checkLandingPrint(browser) {
+  const built = await preview({preview:{host:'127.0.0.1',port:0}});
+  try {
+    const url = built.resolvedUrls.local[0];
+    for (const model of ['specimen', 'character']) {
+      await Promise.all([[1440,900],[1024,768],[1920,1080]].map(([w,h]) => sweepPrint(browser,url,w,h,model)));
+    }
+  } finally {
+    await new Promise(resolve => built.httpServer.close(resolve));
+  }
+}
 
 const fixtures = [
   {
@@ -102,6 +319,8 @@ try {
     '#fixture-source'
   );
   console.log('Pictures, Notes and Lines populated fixture passed.');
+  await page.close();
+  await checkLandingPrint(browser);
 } finally {
   await browser.close();
   await server.close();

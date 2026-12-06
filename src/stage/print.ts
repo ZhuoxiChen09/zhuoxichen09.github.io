@@ -85,9 +85,9 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     if (!rect.w || !rect.h) return;
     if (pose.clip) {
       const box = pose.clip;
-      const x = Math.floor(box.x*dpr), y = Math.floor((height-box.y-box.h)*dpr);
+      const x = Math.ceil(box.x*dpr-.5), y = Math.ceil((height-box.y-box.h)*dpr-.5);
       gl.enable(gl.SCISSOR_TEST);
-      gl.scissor(x,y,Math.ceil((box.x+box.w)*dpr)-x,Math.ceil((height-box.y)*dpr)-y);
+      gl.scissor(x,y,Math.ceil((box.x+box.w)*dpr-.5)-x,Math.ceil((height-box.y)*dpr-.5)-y);
     }
 
     gl.useProgram(composite.program);
@@ -107,6 +107,8 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     gl.uniform1f(u.uAngle,pose.angle);
     gl.uniform1f(u.uSeal,seal);
     gl.uniform1f(u.uDissolve,dissolve);
+    // Scale the falling grain to its dock so small marks still print halfway through a dissolve.
+    gl.uniform1f(u.uTravelScale,pose.clip ? Math.min(1,pose.clip.h / height) : 1);
     gl.uniform1f(u.uTime,now/1000);
     gl.uniform1f(u.uIntro,frame.intro ?? 1);
     gl.uniform1f(u.uScan,dissolve===0 && frame.band?.active ? frame.band.row : -10000);

@@ -8,8 +8,8 @@ import { letterPlayback } from './letter';
 import { makePrint } from './print';
 import { loadMesh, still } from './sources';
 import type { BustInfo } from './deform';
-import { camera, project, type Placement } from './engine/camera';
-import { box, characterRect, dockedLayout, heroLayout, imageRect } from './engine/layout';
+import { camera, project } from './engine/camera';
+import { box, characterRect, dockedLayout, heroLayout, imageRect, roomDock, type RoomPose } from './engine/layout';
 import { measurePins } from './anchors';
 import { progress, beat } from './scenes';
 import { nextFrame, cancelFrame } from './clock';
@@ -33,9 +33,10 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   const opening = root.querySelector<HTMLElement>('.opening')!;
   const openingPin = opening.querySelector<HTMLElement>('.opening-pin')!;
   const heroDock = opening.querySelector<HTMLElement>('[data-dock=arrive]')!;
-  const docks = sections.map(
-    (s) => s.querySelector<HTMLElement>('[data-dock]') ?? heroDock
-  );
+  const header = document.querySelector<HTMLElement>('.topbar')!;
+  const runway = root.querySelector<HTMLElement>('.work-runway')!;
+  const docks = Object.fromEntries(Array.from(root.querySelectorAll<HTMLElement>('[data-dock]'),
+    element => [element.dataset.dock, element])) as Record<RoomPose['name'], HTMLElement>;
   const syncPins = measurePins(root);
   const readout = root.querySelector<HTMLElement>('[data-heading]')!;
   const needle = root.querySelector<HTMLElement>('.heading-needle')!;
@@ -58,10 +59,8 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   const lampX = spring(6), lampY = spring(6);
   const pointer = [openingPointer?.clientX ?? -1000, openingPointer?.clientY ?? -1000];
   const ledger = root.querySelector<HTMLElement>('#experience')!;
-  const aside = root.querySelector<HTMLElement>('#aside')!;
-  const asideMark = aside.querySelector<HTMLElement>('[data-dock=aside]')!;
   let previousRole = -1;
-  let lastDock: Placement | undefined;
+  let lastDock: {name:RoomPose['name']; scale:number; angle:number} | undefined;
   let measureLayout: ReturnType<typeof heroLayout> | undefined;
   let layout: ReturnType<NonNullable<typeof measureLayout>> | undefined;
   let layoutWidth = 0, layoutHeight = 0;
@@ -161,16 +160,13 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     modelMix += Math.sign(target-modelMix)*Math.min(Math.abs(target-modelMix),elapsed/.45);
     const showCharacter = modelMix>=.5;
     const modelDissolve = 1-Math.abs(2*modelMix-1);
-    print.setSource(ending.source(!showCharacter && letterBeat > 0.65));
     const seam = beat(p, 0.7, 1);
     const docked = bounds[2].top <= 0;
     const dissolve = docked
       ? 1 - beat(-bounds[2].top, 0, innerHeight * 0.06)
       : seam;
-    // Within the sticky opening, the canvas belongs between the name and
-    // the SVG annotations. Return it to the fixed film layer for the docks.
+    // Within the sticky opening the canvas belongs between the name and the SVG annotations.
     if (!docked && canvas.parentElement !== openingPin) openingPin.append(canvas);
-    if (docked && canvas.parentElement !== root) root.insertBefore(canvas, opening);
     root.dataset.docked = String(docked);
     opening.style.setProperty('--sheet-shade', String(0.35 * seam));
     const exit = beat(p, 0.08, 0.28);
@@ -196,17 +192,28 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     } else if (!inLedger) previousRole = -1;
     const roleTarget = inLedger ? (index - 3) * Math.PI / 36 : 0;
     const roleYaw = followRole(roleTarget, elapsed);
-    const asideRect = aside.getBoundingClientRect();
-    const mark = asideMark.getBoundingClientRect();
-    // The short Aside can share a viewport with Letter. Hold the print on its
-    // mark until that mark scrolls away, even when Letter is already visible.
-    const asideWeight =
-      beat(innerHeight * 0.68 - asideRect.top, 0, innerHeight * 0.25) *
-      (1 - beat(-mark.bottom, 0, innerHeight * 0.4));
-    const viewport = {x:0,y:0,w:width,h:height};
-    const pose = docked
-      ? dockedLayout(mesh,layout.hero,viewport,bounds,docks,{x:mark.x,y:mark.y,w:mark.width,h:mark.height},asideWeight,lastDock,dt)
-      : {...layout.hero};
+    let pose = {...layout.hero};
+    let roomDissolve = 0;
+    let seal = 0;
+    if (docked) {
+      const mark = box(docks.aside);
+      const room = roomDock(bounds, runway.getBoundingClientRect().bottom, docks.study.getBoundingClientRect().top, mark,
+        header.getBoundingClientRect().bottom, docks.letter.offsetHeight, height);
+      const container = docks[room.name];
+      const rect = room.name === 'aside' ? mark : box(container);
+      // The browser scrolls the last submitted pixels with their physical dock
+      // even between animation frames. Keep the renderer's viewport coordinate system.
+      if (canvas.parentElement !== container) container.append(canvas);
+      canvas.style.setProperty('--dock-left', -(rect.x + container.clientLeft) + 'px');
+      canvas.style.setProperty('--dock-top', -(rect.y + container.clientTop) + 'px');
+      canvas.style.setProperty('--dock-viewport', document.documentElement.clientWidth + 'px');
+      const local = dockedLayout(mesh, rect, room, elapsed, lastDock?.name === room.name ? lastDock : undefined);
+      pose = local.pose;
+      lastDock = {name:room.name, scale:local.scale, angle:local.angle};
+      roomDissolve = 1 - room.ink;
+      seal = Number(room.name === 'study');
+    } else lastDock = undefined;
+    print.setSource(ending.source(!showCharacter && lastDock?.name === 'letter' && letterBeat > .65));
     // The poster was printed with a camera framed by its own native box.
     // Begin the reveal there and ease to the full-height stage camera.
     let cameraHeight = height;
@@ -220,13 +227,8 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       pose.eyeY=startEye+(pose.eyeY-startEye)*t;
       cameraHeight=posterBox.height+(height-posterBox.height)*t;
     }
-    lastDock = docked ? pose : undefined;
     pose.headPx *= 1-.06*dissolve;
     const cell = print.cellCss * (1 + 3*dissolve);
-    const seal =
-      beat(innerHeight * 0.8 - bounds[4].top, 0, innerHeight * 0.6) *
-      (1 - asideWeight) *
-      (1 - beat(innerHeight * 0.8 - bounds[5].top, 0, innerHeight * 0.6));
     const angle = Math.max(mesh.yaw[0], Math.min(mesh.yaw[1], turn + roleYaw));
     // Keep the existing milliradian turn steps for the dial, mesh and pins.
     const renderedYaw = Math.round(angle * 1000) / 1000;
@@ -253,7 +255,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const activeModel = tile ? 'character' : 'specimen';
     if (root.dataset.print!==activeModel) root.dataset.print=activeModel;
     const rect = tile && docked ? characterRect(pose,mesh,tile.asset.info.headBox) : imageRect(pose,mesh);
-    print.render({character:tile,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect, keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light, rings:rings.frame(time), dissolve:Math.max(dissolve,modelDissolve), cellCss:tile ? tile.asset.info.cell : cell, seal},time);
+    print.render({character:tile,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect, keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light, rings:rings.frame(time), dissolve:Math.max(dissolve,roomDissolve,modelDissolve), cellCss:tile ? tile.asset.info.cell : cell, seal},time);
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
     nodIndicator.style.transform = 'translateY('+(-Math.sign(nod)*Math.round(Math.abs(nod)*8/.16))+'px)';
@@ -276,7 +278,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     rings.reset(); scanner.reset(); lastScan = performance.now();
     mesh = undefined;
     measureLayout = undefined; layout = undefined; lastDock = undefined;
-    if (canvas.parentElement === openingPin) root.insertBefore(canvas,opening);
+    if (canvas.parentElement && canvas.parentElement !== root) root.insertBefore(canvas,opening);
     ending.source(false);
     cancelFrame(frame);
     frame = 0;

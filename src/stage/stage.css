@@ -37,6 +37,11 @@ html[data-model=character] .film[data-resuming] :is(.proof-pins,.pin-leaders) { 
    The live film already positions every scene from its saved scroll offset. */
 .film[data-stage=on] { overflow-anchor:none; }
 .film[data-stage=on] .print-stage { display:block; position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:2; }
+.film[data-stage=on] [data-dock]:has(> .print-stage) { overflow:clip; }
+.film[data-stage=on] [data-dock] > .print-stage {
+  position:absolute; inset:auto; left:var(--dock-left); top:var(--dock-top);
+  width:var(--dock-viewport); height:100dvh;
+}
 .film[data-stage=on] :is(.dock > img, #portrait-mount img) { opacity:0; }
 .film[data-stage=on][data-resuming] :is(.dock > img, #portrait-mount img) { opacity:1; }
 .film[data-poster-missing=specimen] img[data-portrait=specimen],

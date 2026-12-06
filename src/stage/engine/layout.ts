@@ -100,34 +100,42 @@ function dock(info: BustInfo, r: Rect): Placement {
   return {cx:r.x+r.w/2, eyeY:r.y+.04*r.h+info.crown*headPx, headPx, angle:0, clip:r};
 }
 
-function blend(a: Placement, b: Placement, t: number, viewport: Rect): Placement {
-  if (t >= 1) return b;
-  if (t <= 0) return a;
-  const ac = a.clip ?? viewport, bc = b.clip ?? viewport;
-  const clip = a.clip || b.clip ? {
-    x:mix(ac.x,bc.x,t), y:mix(ac.y,bc.y,t), w:mix(ac.w,bc.w,t), h:mix(ac.h,bc.h,t),
-  } : null;
-  return {cx:mix(a.cx,b.cx,t), eyeY:mix(a.eyeY,b.eyeY,t), headPx:mix(a.headPx,b.headPx,t),
-    angle:mix(a.angle,b.angle,t), clip};
+// Scroll chooses which physical box contains the print. Switching boxes at
+// zero ink makes the handoff reversible, including a jump across several rooms.
+export function roomDock(rooms: DOMRect[], runwayBottom: number, sealTop: number, mark: Rect, headerBottom: number, letterHeight: number, h: number) {
+  const rolesIn = beat(h - rooms[3].top, 0, h * .6);
+  const study = beat(h - rooms[4].top, 0, h * .72);
+  // The short rooms can share a viewport. Release the outgoing mark as it
+  // approaches the header, even if the next section is already visible.
+  const aside = beat(h * .20 - sealTop, 0, h * .24);
+  const letter = beat(headerBottom + mark.h * .1 - mark.y, 0, mark.h * 1.6);
+  if (letter >= .5) {
+    // The Letter dock can initially sit 32% below its final position. Use
+    // that entrance bound so the dissolve follows scroll, independently of its spring.
+    const entryTop = rooms[5].bottom - .68 * letterHeight;
+    const enter = Math.min(2 * letter - 1, beat(h - entryTop, 0, letterHeight * .5));
+    return {name:'letter', ink:enter} as const;
+  }
+  if (aside >= .5) return {name:'aside', ink:Math.min(2 * aside - 1, beat(h - mark.y, 0, h * .5), 1 - 2 * letter)} as const;
+  if (study >= .5) return {name:'study', ink:Math.min(2 * study - 1, 1 - 2 * aside)} as const;
+  if (rolesIn > 0) return {name:'roles', ink:Math.min(rolesIn, 1 - 2 * study)} as const;
+  return {name:'shelf', ink:beat(runwayBottom, h, h * 1.25)} as const;
 }
 
-export function dockedLayout(info: BustInfo, hero: Placement, viewport: Rect, bounds: DOMRect[],
-  docks: HTMLElement[], mark: Rect, aside: number, last: Placement | undefined, dt: number) {
-  let pose = hero;
-  for (let i=2;i<docks.length;i++) {
-    const t = beat(viewport.h*.8-bounds[i].top,0,viewport.h*.6);
-    if (!t) break;
-    const next = i===5 ? {...hero,eyeY:hero.eyeY+Math.max(0,bounds[i].top)} : dock(info,box(docks[i]));
-    pose = blend(pose,next,t,viewport);
-    const arc = Math.sin(Math.PI*t);
-    pose = {...pose,eyeY:pose.eyeY-30*arc,angle:pose.angle+arc*.045*(i%2 ? -1 : 1)};
-  }
-  pose = blend(pose,dock(info,mark),aside,viewport);
-  if (!last || Math.abs(last.eyeY-pose.eyeY)>viewport.h*.6) return pose;
-  const result = blend(last,pose,1-Math.exp(-14*dt),viewport);
-  result.angle = mix(last.angle,pose.angle,1-Math.exp(-9*dt));
-  if (!pose.clip && Math.abs(result.headPx-pose.headPx)<.1 && Math.abs(result.eyeY-pose.eyeY)<.1) result.clip = null;
-  return result;
+export type RoomPose = ReturnType<typeof roomDock>;
+export function dockedLayout(info: BustInfo, rect: Rect, room: RoomPose, dt: number,
+  previous?: {scale:number; angle:number}) {
+  // Only damp local scale and tilt. The scissor and the center follow the
+  // DOM rect immediately, including the frame where a sticky rail releases.
+  const target = room.name === 'roles' ? .92 + .08 * room.ink : 1;
+  const tilt = room.name === 'roles' ? (1 - room.ink) * .045 : 0;
+  const scale = previous ? mix(previous.scale, target, 1 - Math.exp(-14 * dt)) : target;
+  const angle = previous ? mix(previous.angle, tilt, 1 - Math.exp(-9 * dt)) : tilt;
+  const pose = dock(info, rect);
+  pose.headPx *= scale;
+  pose.eyeY = rect.y + rect.h / 2 + (pose.eyeY - rect.y - rect.h / 2) * scale;
+  pose.angle = angle;
+  return {pose, scale, angle};
 }
 
 export function imageRect(pose: Placement, info: BustInfo): Rect {
@@ -141,6 +149,16 @@ export function imageRect(pose: Placement, info: BustInfo): Rect {
 export function characterRect(pose: Placement, info: BustInfo, head: Character['info']['headBox']): Rect {
   const sx = 2*info.headHalfWidth*pose.headPx/head.width;
   const sy = (info.crown-info.chin)*pose.headPx/head.height;
-  return {x:pose.cx-(head.x+head.width/2)*sx, y:pose.eyeY-info.crown*pose.headPx-head.y*sy,
-    w:head.referenceWidth*sx, h:head.referenceWidth*700/540*sy};
+  const w = head.referenceWidth*sx, h = head.referenceWidth*700/540*sy;
+  const clip = pose.clip;
+  // The matte starts at the crown (allow one source texel above it).
+  // The print pass feathers the hem out completely at reference row 654.
+  const crown = Math.max(0, head.y - 4)*sy, hem = h*654/700;
+  const fit = clip ? Math.min(1, clip.w/w, clip.h/(hem-crown)) : 1;
+  const width = w*fit, height = h*fit;
+  const x = pose.cx-(head.x+head.width/2)*sx*fit;
+  const y = pose.eyeY-(info.crown*pose.headPx+head.y*sy)*fit;
+  // Register the head first, then constrain the printable hair and hoodie.
+  return {x:clip ? Math.max(clip.x, Math.min(x,clip.x+clip.w-width)) : x,
+    y:clip ? Math.max(clip.y-crown*fit, Math.min(y,clip.y+clip.h-hem*fit)) : y, w:width, h:height};
 }

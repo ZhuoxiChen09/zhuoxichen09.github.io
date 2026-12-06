@@ -122,7 +122,7 @@ uniform vec4 uRect, uKeep[4];
 uniform int uCount, uRingCount;
 uniform vec3 uRings[3];
 uniform vec2 uViewport;
-uniform float uIntro, uScan, uCellPx, uDpr, uTime, uDissolve, uSeal, uAngle;
+uniform float uIntro, uScan, uCellPx, uDpr, uTime, uDissolve, uTravelScale, uSeal, uAngle;
 out vec4 pixel;
 
 float rank4(ivec2 p) {
@@ -205,10 +205,11 @@ void main() {
     // Invert a cell-aligned translation: each source column falls at its
     // own speed. Cull and screen the source cell, so its dot travels intact.
     if (uDissolve>=1.) return;
-    float drift = round(uDissolve*cellsPerPx*${f(PRINT.dissolveDrift)}*.25);
+    float travel = uDissolve * cellsPerPx * uTravelScale;
+    float drift = round(travel*${f(PRINT.dissolveDrift)}*.25);
     sampleAt.x -= drift;
     float column = noise(uint(int(sampleAt.x))*0x9e3779b9u);
-    sampleAt.y += round(uDissolve*cellsPerPx*(${f(PRINT.fallStart)}+${f(PRINT.fallRange)}*column));
+    sampleAt.y += round(travel*(${f(PRINT.fallStart)}+${f(PRINT.fallRange)}*column));
     ivec2 source = ivec2(sampleAt);
     seed = uint(source.x)*0x9e3779b9u+uint(source.y)*0x85ebca6bu;
     if (noise(seed)<uDissolve) return;
