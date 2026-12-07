@@ -60,6 +60,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   const pointer = [openingPointer?.clientX ?? -1000, openingPointer?.clientY ?? -1000];
   const ledger = root.querySelector<HTMLElement>('#experience')!;
   let previousRole = -1;
+  let failedFrame = false;
   let lastDock: {name:RoomPose['name']; scale:number; angle:number} | undefined;
   let measureLayout: ReturnType<typeof heroLayout> | undefined;
   let layout: ReturnType<NonNullable<typeof measureLayout>> | undefined;
@@ -106,7 +107,10 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       root.dataset.stage = 'on';
       delete root.dataset.resuming;
     }
-    const width = canvas.clientWidth, height = canvas.clientHeight;
+    // The shelf stamp is display:none until the shelf observes data-stage=on.
+    // Its canvas is a viewport-sized surface, even while the dock has no CSS box.
+    const width = document.documentElement.clientWidth, height = document.documentElement.clientHeight;
+    if (!width || !height) { schedule(); return; }
     if (!layout || width !== layoutWidth || height !== layoutHeight) {
       layout = measureLayout(width,height);
       layoutWidth = width; layoutHeight = height;
@@ -201,6 +205,11 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
         header.getBoundingClientRect().bottom, docks.letter.offsetHeight, height);
       const container = docks[room.name];
       const rect = room.name === 'aside' ? mark : box(container);
+      if (!rect.w || !rect.h) {
+        canvas.style.opacity = '0';
+        schedule();
+        return;
+      }
       // The browser scrolls the last submitted pixels with their physical dock
       // even between animation frames. Keep the renderer's viewport coordinate system.
       if (canvas.parentElement !== container) container.append(canvas);
@@ -213,6 +222,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       roomDissolve = 1 - room.ink;
       seal = Number(room.name === 'study');
     } else lastDock = undefined;
+    if (canvas.style.opacity) canvas.style.removeProperty('opacity');
     print.setSource(ending.source(!showCharacter && lastDock?.name === 'letter' && letterBeat > .65));
     // The poster was printed with a camera framed by its own native box.
     // Begin the reveal there and ease to the full-height stage camera.
@@ -264,13 +274,23 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     frame = nextFrame(renderFrame);
   }
   function renderFrame(time: number) {
-    try { draw(time); } catch { stop(); }
+    try {
+      draw(time);
+      failedFrame = false;
+    } catch {
+      // Retry a transient draw on the next real frame. Repeated render failures
+      // use the posters. Context loss and load errors have their own fallbacks.
+      if (failedFrame) stop();
+      else { failedFrame = true; schedule(); }
+    }
   }
   function schedule() {
     if (print && mesh && !frame && !document.hidden) frame = nextFrame(renderFrame);
   }
   function stop() {
     generation++;
+    failedFrame = false;
+    canvas.style.removeProperty('opacity');
     request?.abort();
     introStart = undefined;
     wasHolding = false;

@@ -214,6 +214,69 @@ async function sweepPrint(browser, url, width, height, model) {
   }
 }
 
+async function checkDrawRecovery(browser, url) {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  try {
+    await page.goto(url);
+    await page.locator('.film[data-stage=on]').waitFor();
+    const recovery = await page.evaluate(async () => {
+      const gl = document.querySelector('.print-stage').getContext('webgl2');
+      const film = document.querySelector('.film');
+      const draw = gl.drawArrays;
+      let fail = 1, errors = 0, recovered = false;
+      gl.drawArrays = function(...args) {
+        if (this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) return draw.apply(this,args);
+        if (fail > 0) { fail--; errors++; throw Error('Injected draw failure'); }
+        const result = draw.apply(this,args);
+        if (errors) recovered = true;
+        return result;
+      };
+      const next = () => new Promise(requestAnimationFrame);
+      const end = performance.now() + 15000;
+      while (!recovered && film.dataset.stage === 'on' && performance.now() < end) await next();
+      const transient = [recovered,film.dataset.stage];
+      fail = Infinity;
+      while (film.dataset.stage === 'on' && performance.now() < end) await next();
+      gl.drawArrays = draw;
+      return {transient, persistent:film.dataset.stage};
+    });
+    assert.deepEqual(recovery, {transient:[true,'on'], persistent:'still'});
+    console.log('PASS transient draw recovery and persistent failure fallback');
+  } finally { await page.close(); }
+}
+
+async function deepEntries(browser, url, width, height, model, visits = 10) {
+  const page = await browser.newPage({viewport:{width,height}});
+  await page.addInitScript(model => localStorage.setItem('portrait-model', model), model);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  try {
+    for (const entry of ['#proof', '#specimens', '#experience', '#education', '#aside', '#contact', 'runway']) {
+      for (let visit = 1; visit <= visits; visit++) {
+        await page.goto('about:blank');
+        errors.length = 0;
+        await page.goto(url + (entry === 'runway' ? '' : entry));
+        if (entry === 'runway') await page.locator('.work-runway').evaluate(el => scrollTo(0, scrollY + el.getBoundingClientRect().top));
+        const state = await page.evaluate(async () => {
+          const film = document.querySelector('.film'), shelf = document.querySelector('#specimens');
+          const deadline = performance.now() + 15000;
+          const next = () => new Promise(requestAnimationFrame);
+          while (!(film.dataset.stage === 'on' && shelf.dataset.shelf === 'live') && performance.now() < deadline) await next();
+          // The shelf reacts to the stage's first draw. Include subsequent frames in its new dock.
+          for (let i = 0; i < 3; i++) await next();
+          return [film.dataset.stage, shelf.dataset.shelf, document.documentElement.dataset.model];
+        });
+        assert.deepEqual({state, errors}, {state:['on','live',model], errors:[]},
+          width+'×'+height+' '+model+' '+entry+' visit '+visit+': '+JSON.stringify({state,errors}));
+      }
+      console.log('PASS deep entry', width, height, model, entry, visits, 'visits');
+    }
+  } finally {
+    await page.close();
+  }
+}
+
 async function checkLandingPrint(browser) {
   const built = await preview({preview:{host:'127.0.0.1',port:0}});
   try {
@@ -222,6 +285,11 @@ async function checkLandingPrint(browser) {
       [[1440,900],[1024,768],[1920,1080]].map(([w,h]) => ({w,h,model})));
     // Each page owns two GPU contexts and a full-size drawing buffer.
     const slots = Math.min(3, Math.max(1, availableParallelism() - 1));
+    await checkDrawRecovery(browser,url);
+    const entries = profiles.filter(({w}) => w !== 1920);
+    for (let i=0; i<entries.length; i+=slots) {
+      await Promise.all(entries.slice(i,i+slots).map(({w,h,model}) => deepEntries(browser,url,w,h,model)));
+    }
     for (let i=0; i<profiles.length; i+=slots) {
       await Promise.all(profiles.slice(i,i+slots).map(({w,h,model}) => sweepPrint(browser,url,w,h,model)));
     }
