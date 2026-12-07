@@ -1428,7 +1428,12 @@ async function printChecks(page,indices,landmarks) {
     for (let i=0; i<1800 && !probe.breathSix; i++) await window.nextPrint();
     return [probe.breathTwo,probe.breathSix];
   });
-  check(breath[1]?.yaw-breath[0]?.yaw >= .02,'untouched yaw at +2s and +6s: '+JSON.stringify(breath));
+  const deadlines = [2000,6000];
+  const followsBreath = breath.every((frame,i) => frame && frame.elapsed >= deadlines[i] &&
+    Math.abs(frame.yaw - (.62 + .05*Math.sin(frame.elapsed*2*Math.PI/22000))) <= .002);
+  const onTime = followsBreath && breath.every((frame,i) => frame.elapsed - deadlines[i] <= 50);
+  check(followsBreath && breath[1].elapsed > breath[0].elapsed && (!onTime || breath[1].yaw-breath[0].yaw >= .02),
+    'untouched yaw at +2s and +6s: '+JSON.stringify(breath));
   const rest = await inspect();
   const sine = Math.sin(rest.breathElapsed*2*Math.PI/22000);
   const atRest = f => Math.max(Math.abs(f.yaw-(.62+.05*sine)),
@@ -1532,14 +1537,21 @@ async function printChecks(page,indices,landmarks) {
     await input.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:470+(i+1)*42,y:460,timestamp:(start+at)/1000});
   }));
   await page.waitForFunction(() => window.bustProbe.wake);
-  await page.waitForTimeout(Math.max(0,await page.evaluate(() => window.bustProbe.sweepEnd+2500-performance.now())));
-  const wake = await page.evaluate(() => {
+  const wake = await page.evaluate(async () => {
     const probe = window.bustProbe;
+    const gl = document.querySelector('.print-stage').getContext('webgl2');
+    const clock = gl.getUniformLocation(probe.print,'uTime');
+    const deadline = probe.sweepEnd + 2500;
+    let frameTime;
+    do {
+      await window.nextPrint();
+      frameTime = gl.getUniform(probe.print,clock)*1000;
+    } while (frameTime < deadline);
     probe.sweeping = false;
     const intervals = probe.drawTimes.slice(1).map((time,i) => time-probe.drawTimes[i]).sort((a,b) => a-b);
     const middle = Math.floor(intervals.length/2);
     const medianFrameMs = intervals.length%2 ? intervals[middle] : (intervals[middle-1]+intervals[middle])/2;
-    return {...probe.wake,medianFrameMs,healed:window.__stage.probe().wakeMax};
+    return {...probe.wake,medianFrameMs,deadline,frameTime,healed:window.__stage.probe().wakeMax};
   });
   await input.detach();
   check(wake.peak>=.5 && wake.frames<=2 && wake.healed<=.05 && Number.isFinite(wake.medianFrameMs)
