@@ -531,7 +531,11 @@ async function still(width,height,dpr,reduce,noWebGL=false) {
   if(width<740) await page.locator('.menu-toggle').click();
   const button=page.getByRole('button',{name:'Character',exact:true});
   await button.focus();await page.keyboard.press('Enter');
-  if(width<740) await page.keyboard.press('Escape');
+  if(width<740) {
+    await page.keyboard.press('Escape');
+    // The menu stays painted over the face during its closing transition.
+    await page.locator('#mobile-nav').waitFor({state:'hidden'});
+  }
   await page.locator('#portrait-mount img[data-portrait=character]').waitFor();
   const displayed=new Set();
   for (const el of await page.locator('#portrait-mount img:visible,.film-still:visible').all()) {
