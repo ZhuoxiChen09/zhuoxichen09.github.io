@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 import { createServer, preview } from 'vite';
 
 // Read text and ink on the same submission, while its GPU scissor is still active.
-function captureCandidates() {
+function captureCandidates(mode) {
   function paintedBoxes() {
     const boxes = [];
     function add(element, rects, label) {
@@ -49,6 +49,16 @@ function captureCandidates() {
     for (const link of document.querySelectorAll('a[href]'))
       add(link, link.getClientRects(), 'link ' + (link.textContent.trim() || link.getAttribute('aria-label')));
     return boxes;
+  }
+
+  if (mode === 'still') {
+    const portraits = [...document.querySelectorAll('img[data-portrait]')].filter(img => img.checkVisibility());
+    const boxes = paintedBoxes();
+    return portraits.flatMap(image => {
+      const r = image.getBoundingClientRect();
+      return boxes.filter(b => b.x < r.right && b.endX > r.left && b.y < r.bottom && b.endY > r.top)
+        .map(b => ({dock:image.closest('.dock').dataset.dock, text:b.label}));
+    });
   }
 
   function measure(gl) {
@@ -214,6 +224,68 @@ async function sweepPrint(browser, url, width, height, model) {
   }
 }
 
+async function sweepStill(page, label) {
+  await page.evaluate(() => scrollTo(0,0));
+  const stops = await page.evaluate(scrollStops);
+  for (const y of stops) {
+    await page.evaluate(async y => {
+      scrollTo({top:y,behavior:'instant'});
+      await new Promise(requestAnimationFrame);
+    },y);
+    const hits = await page.evaluate(captureCandidates,'still');
+    assert.deepEqual(hits,[],label+' still at '+y+': '+JSON.stringify(hits));
+  }
+  console.log('PASS still text clearance',label,stops.length,'stops down');
+}
+
+async function stillDocks(browser, url, width, height, dpr, model) {
+  const reducedMotion = width >= 900 ? 'reduce' : 'no-preference';
+  const page = await browser.newPage({viewport:{width,height}, deviceScaleFactor:dpr, reducedMotion});
+  const label = width+'×'+height+' DPR '+dpr+' '+model;
+  const requested = [], displayed = new Set();
+  page.on('request', request => {
+    const file = new URL(request.url()).pathname;
+    if (/^\/media\/(?:character\/poster-|bust-).*\.webp$/.test(file)) requested.push(file);
+  });
+  try {
+    await page.addInitScript(model => localStorage.setItem('portrait-model',model),model);
+    await page.goto(url);
+    await page.locator('.film[data-stage=still]').waitFor();
+    await page.locator('#portrait-mount img[data-portrait='+model+']').waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    // These are the in-flow poster docks. Measure has proof links and the live
+    // shelf stamp is replaced by the in-flow specimen sheets in the still layout.
+    for (const name of ['arrive','roles','study','aside','letter']) {
+      const dock = page.locator('[data-dock='+name+']');
+      await dock.evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}));
+      const result = await dock.evaluate(async (el,model) => {
+        const shown = el.querySelector('img[data-portrait='+model+']');
+        await shown.decode();
+        const r = el.getBoundingClientRect(), image = shown.getBoundingClientRect();
+        const hidden = [...el.querySelectorAll('[data-portrait]')].filter(node => node.dataset.portrait !== model);
+        return {file:new URL(shown.currentSrc).pathname, width:image.width, error:Math.max(...['top','right','bottom','left'].map(key => Math.abs(r[key]-image[key]))),
+          hiddenHeight:Math.max(0,...hidden.map(node => node.getBoundingClientRect().height))};
+      },model);
+      displayed.add(result.file);
+      assert.ok(result.width > 0 && result.error <= 1 && result.hiddenHeight === 0,label+' '+name+' '+JSON.stringify(result));
+      assert.deepEqual(await page.evaluate(captureCandidates,'still'),[],label+' '+name+' text clearance');
+    }
+    if (dpr === 1 && (width === 390 || width === 1440)) await sweepStill(page,label);
+    assert.deepEqual(requested.slice().sort(),[...displayed].sort(),label+' cold selected posters');
+    const other = model === 'specimen' ? 'character' : 'specimen';
+    for (const selected of [other,model,other]) {
+      await page.locator('.header-tools button[value='+selected+']').evaluate(button => button.click());
+      await page.locator('#portrait-mount img[data-portrait='+selected+']').waitFor();
+      for (const image of await page.locator('img[data-portrait='+selected+']:visible').all()) {
+        await image.evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}));
+        displayed.add(await image.evaluate(async el => { await el.decode(); return new URL(el.currentSrc).pathname; }));
+      }
+    }
+    assert.deepEqual(requested.slice().sort(),[...displayed].sort(),label+' switched poster requests');
+    console.log('PASS still dock boxes and poster requests',label);
+  } finally { await page.close(); }
+}
+
 async function checkDrawRecovery(browser, url) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
   try {
@@ -286,6 +358,10 @@ async function checkLandingPrint(browser) {
     // Each page owns two GPU contexts and a full-size drawing buffer.
     const slots = Math.min(3, Math.max(1, availableParallelism() - 1));
     await checkDrawRecovery(browser,url);
+    for (const [w,h] of [[390,844],[375,812],[1440,900]]) {
+      for (const model of ['specimen','character'])
+        await Promise.all([1,2,3].map(dpr => stillDocks(browser,url,w,h,dpr,model)));
+    }
     const entries = profiles.filter(({w}) => w !== 1920);
     for (let i=0; i<entries.length; i+=slots) {
       await Promise.all(entries.slice(i,i+slots).map(({w,h,model}) => deepEntries(browser,url,w,h,model)));

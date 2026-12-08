@@ -23,6 +23,7 @@ html[data-model=character] .model-switch button[value=character] { background:va
 .topbar[data-scrolled=true] { --active-model-ink:var(--color-paper); }
 /* A lazy, hidden Specimen has no image request on a saved Character visit.
    Before hydration the selected print occupies the very same hero dock. */
+html[data-model=character] .film:not([data-stage=on]) #portrait-mount > picture[data-portrait=specimen],
 html[data-model=character] .film:not([data-stage=on]) [data-portrait=specimen],
 html:not([data-model=character]) [data-portrait=character] { display:none; }
 html[data-model=character] .film:not([data-stage=on]) #portrait-mount:not(:has([data-portrait=character]))::before,
