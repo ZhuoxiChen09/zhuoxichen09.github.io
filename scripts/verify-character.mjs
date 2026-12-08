@@ -192,6 +192,15 @@ async function roomStops(page, width, model) {
     }
     await settleDock(page,'arrive');
   }
+  if (captures) {
+    for (const name of ['shelf','study']) {
+      await settleDock(page,name);
+      const label = width+'-'+model+'-'+name;
+      await record(page,label+'-room');
+      await page.locator('[data-dock='+name+']').screenshot({path:join(captures,label+'-detail.png')});
+    }
+    await settleDock(page,'arrive');
+  }
   log(width + ' ' + model + ' room clips follow the first frame and hold a partial print at rest');
 }
 
@@ -579,8 +588,23 @@ async function still(width,height,dpr,reduce,noWebGL=false) {
   }
   await page.close();log(label+' still posters are native, pixelated, zero off-ink face pixels');
 }
+async function captureShelfEntry(model) {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  try {
+    await page.addInitScript(model=>localStorage.setItem('portrait-model',model),model);
+    await page.goto(base+'/#specimens');
+    await page.locator('.film[data-stage=on][data-print='+model+'] #specimens[data-shelf=live] .archive-canvas').waitFor();
+    await page.evaluate(()=>document.fonts.ready);
+    await page.waitForTimeout(1200);
+    await record(page,'1440-'+model+'-direct-specimens');
+  } finally { await page.close(); }
+}
+
 try {
-  if (captures) await mkdir(captures,{recursive:true});
+  if (captures) {
+    await mkdir(captures,{recursive:true});
+    for (const model of ['specimen','character']) await captureShelfEntry(model);
+  }
   await checkFiles();
   const staticPage=await browser.newPage({javaScriptEnabled:false});
   await staticPage.goto(base);
