@@ -427,9 +427,9 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   document.fonts.addEventListener('loadingdone', invalidate, opts);
   const resize = new ResizeObserver(invalidate);
   resize.observe(root);
-  const debugWindow = window as Window & { __stage?: { probe(): unknown; difference(): unknown } };
+  const debugWindow = window as Window & { __stage?: { probe(): unknown; placement(): unknown; difference(): unknown } };
   if (query.has('debug'))
-    debugWindow.__stage = { difference: () => print?.difference(), probe: () => ({...(print?.probe() ?? {ready:false}),
+    debugWindow.__stage = { placement: () => print?.placement(), difference: () => print?.difference(), probe: () => ({...(print?.probe() ?? {ready:false}),
       ringSerial:rings.serial, silhouetteHalf:layout?.half, nameGap:layout?.gap}) };
   void configure();
   return () => {

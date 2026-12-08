@@ -24,6 +24,9 @@ export function meshPasses(gl: WebGL2RenderingContext, data: MeshData) {
   const { min, max } = data.info.bounds;
   const extent = max.map((v,i) => v-min[i]);
   const count = data.elements.length;
+  // A fixed pose and light share their shadow map. The lit target also
+  // depends on the camera and its pixel grid. Both textures stay resident.
+  let cached: {pose:Float32Array; camera:Camera; width:number; height:number} | undefined;
   return {
     programs: [depthPass, litPass],
     initialize() {
@@ -34,24 +37,33 @@ export function meshPasses(gl: WebGL2RenderingContext, data: MeshData) {
         gl.uniform2fv(pass.uniforms.uNod,data.info.nod);
       }
     },
-    render(w: number, h: number, yaw: number, pitch: number, roll: number, chestYaw: number, light: Float32Array, camera: Camera) {
+    render(w: number, h: number, yaw: number, pitch: number, roll: number, chestYaw: number, light: Float32Array, camera: Camera, inspect: boolean) {
+      const pose = new Float32Array([yaw,pitch,roll,chestYaw,...light]);
+      const previous = cached;
+      const shadowChanged = inspect || !previous || !pose.every((v,i)=>v===previous.pose[i]);
+      if (!shadowChanged && previous.width===w && previous.height===h && previous.camera.distance===camera.distance &&
+          camera.matrix.every((v,i)=>v===previous.camera.matrix[i])) return scene.color;
+      // If either pass throws, the retry must rebuild both targets.
+      cached = undefined;
       scene.size(w,h);
       gl.enable(gl.DEPTH_TEST);
       gl.enable(gl.CULL_FACE);
       gl.bindVertexArray(vao);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, shadow.buffer);
-      gl.viewport(0,0,LIGHT.shadowSize,LIGHT.shadowSize);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.useProgram(depthPass.program);
-      gl.uniform1f(depthPass.uniforms.uTurn, yaw);
-      gl.uniform1f(depthPass.uniforms.uPitch, pitch);
-      gl.uniform1f(depthPass.uniforms.uRoll,roll);
-      gl.uniform1f(depthPass.uniforms.uChestTurn,chestYaw);
-      gl.uniform3fv(depthPass.uniforms.uKey, light);
-      gl.enable(gl.POLYGON_OFFSET_FILL);
-      gl.polygonOffset(...LIGHT.offset);
-      gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0);
-      gl.disable(gl.POLYGON_OFFSET_FILL);
+      if (shadowChanged) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, shadow.buffer);
+        gl.viewport(0,0,LIGHT.shadowSize,LIGHT.shadowSize);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        gl.useProgram(depthPass.program);
+        gl.uniform1f(depthPass.uniforms.uTurn, yaw);
+        gl.uniform1f(depthPass.uniforms.uPitch, pitch);
+        gl.uniform1f(depthPass.uniforms.uRoll,roll);
+        gl.uniform1f(depthPass.uniforms.uChestTurn,chestYaw);
+        gl.uniform3fv(depthPass.uniforms.uKey, light);
+        gl.enable(gl.POLYGON_OFFSET_FILL);
+        gl.polygonOffset(...LIGHT.offset);
+        gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0);
+        gl.disable(gl.POLYGON_OFFSET_FILL);
+      }
 
       gl.bindFramebuffer(gl.FRAMEBUFFER,scene.buffer);
       gl.viewport(0,0,w,h);
@@ -70,6 +82,7 @@ export function meshPasses(gl: WebGL2RenderingContext, data: MeshData) {
       gl.bindVertexArray(null);
       gl.disable(gl.CULL_FACE);
       gl.disable(gl.DEPTH_TEST);
+      cached = {pose,camera,width:w,height:h};
       return scene.color;
     },
     dispose() {

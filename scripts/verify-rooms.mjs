@@ -5,11 +5,16 @@ import { chromium } from 'playwright';
 import { createServer, preview } from 'vite';
 
 // Read text and ink on the same submission, while its GPU scissor is still active.
-function captureCandidates(mode) {
-  function paintedBoxes() {
+function captureCandidates(options) {
+  function paintedBoxes(clip) {
+    const bounds = clip ?? {left:0,top:0,right:innerWidth,bottom:innerHeight};
     const boxes = [];
     function add(element, rects, label) {
       if (element.closest('.topbar, .letter-word[aria-hidden="true"], script, style, template')) return;
+      // Ancestor clipping only shrinks a rectangle. The extra pixel includes
+      // both sides of the pixel-center rounding used below.
+      if (!Array.from(rects).some(r => r.width && r.height && r.left < bounds.right+1 &&
+          r.right > bounds.left-1 && r.top < bounds.bottom+1 && r.bottom > bounds.top-1)) return;
       if (getComputedStyle(element).visibility !== 'visible') return;
       let opacity = 1, left = 0, top = 0, right = innerWidth, bottom = innerHeight;
       for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
@@ -51,7 +56,7 @@ function captureCandidates(mode) {
     return boxes;
   }
 
-  if (mode === 'still') {
+  if (options === 'still') {
     const portraits = [...document.querySelectorAll('img[data-portrait]')].filter(img => img.checkVisibility());
     const boxes = paintedBoxes();
     return portraits.flatMap(image => {
@@ -64,15 +69,17 @@ function captureCandidates(mode) {
   function measure(gl) {
     const canvas = gl.canvas;
     const rect = canvas.getBoundingClientRect();
-    let boxes = paintedBoxes();
+    let clip;
     if (gl.isEnabled(gl.SCISSOR_TEST)) {
       const [x,y,w,h] = gl.getParameter(gl.SCISSOR_BOX);
       const left = rect.left + x * rect.width / canvas.width;
       const top = rect.bottom - (y+h) * rect.height / canvas.height;
       const right = left + w * rect.width / canvas.width;
       const bottom = top + h * rect.height / canvas.height;
-      boxes = boxes.filter(b => b.x < right && b.endX > left && b.y < bottom && b.endY > top);
+      clip = {left,top,right,bottom};
     }
+    const boxes = paintedBoxes(clip).filter(b => !clip ||
+      (b.x < clip.right && b.endX > clip.left && b.y < clip.bottom && b.endY > clip.top));
     if (!boxes.length) return [];
     const frozen = document.createElement('canvas');
     frozen.width = canvas.width;
@@ -80,15 +87,16 @@ function captureCandidates(mode) {
     const ctx = frozen.getContext('2d', {willReadFrequently:true});
     ctx.drawImage(canvas, 0, 0);
     const ink = ctx.getImageData(0, 0, frozen.width, frozen.height).data;
+    const {left,top,width:cssW,height:cssH} = rect, {width:w,height:h} = frozen;
     const candidates = [];
     for (const box of boxes) {
       let pixels = 0;
       for (let y = box.y; y < box.endY && pixels < 6; y++) {
-        const row = Math.floor((y + .5 - rect.top) * frozen.height / rect.height);
-        if (row < 0 || row >= frozen.height) continue;
+        const row = Math.floor((y + .5 - top) * h / cssH);
+        if (row < 0 || row >= h) continue;
         for (let x = box.x; x < box.endX && pixels < 6; x++) {
-          const col = Math.floor((x + .5 - rect.left) * frozen.width / rect.width);
-          if (col >= 0 && col < frozen.width && ink[4 * (row * frozen.width + col) + 3]) pixels++;
+          const col = Math.floor((x + .5 - left) * w / cssW);
+          if (col >= 0 && col < w && ink[4 * (row * w + col) + 3]) pixels++;
         }
       }
       if (pixels >= 6) candidates.push(box);
@@ -106,6 +114,8 @@ function captureCandidates(mode) {
   const gl = document.querySelector('canvas.print-stage').getContext('webgl2');
   return new Promise((resolve, reject) => {
     const draw = gl.drawArrays;
+    const started = performance.now();
+    let previous;
     const timer = setTimeout(() => {
       gl.drawArrays = draw;
       const film = gl.canvas.closest('.film');
@@ -117,10 +127,23 @@ function captureCandidates(mode) {
     gl.drawArrays = function(...args) {
       draw.apply(this, args);
       if (this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) return;
-      clearTimeout(timer);
-      gl.drawArrays = draw;
-      try { resolve(measure(this)); } catch (error) { reject(error); }
+      try {
+        const current = window.__stage.placement();
+        if (!current || current.time === previous?.time) return;
+        const settled = previous && current.css.every((v,i) => Math.abs(v-previous.css[i]) < .1);
+        previous = current;
+        const capped = performance.now() - started >= 1200;
+        if (!settled && !capped) return;
+        clearTimeout(timer);
+        gl.drawArrays = draw;
+        resolve({boxes:measure(this), capped});
+      } catch (error) {
+        clearTimeout(timer);
+        gl.drawArrays = draw;
+        reject(error);
+      }
     };
+    scrollTo({top:options.y,behavior:'instant'});
   });
 }
 
@@ -140,16 +163,18 @@ async function compareLayers({visible, hidden, boxes}) {
   const frozen = document.querySelector('[data-frozen-print]');
   const rect = frozen.getBoundingClientRect();
   const ink = frozen.getContext('2d').getImageData(0, 0, frozen.width, frozen.height).data;
+  const {left,top,width:cssW,height:cssH} = rect, {width:w,height:h} = frozen;
+  const stride = innerWidth;
   const hits = [];
   for (const box of boxes) {
     let pixels = 0;
     for (let y = box.y; y < box.endY; y++) {
-      const row = Math.floor((y + .5 - rect.top) * frozen.height / rect.height);
-      if (row < 0 || row >= frozen.height) continue;
+      const row = Math.floor((y + .5 - top) * h / cssH);
+      if (row < 0 || row >= h) continue;
       for (let x = box.x; x < box.endX; x++) {
-        const col = Math.floor((x + .5 - rect.left) * frozen.width / rect.width);
-        if (col < 0 || col >= frozen.width || !ink[4 * (row * frozen.width + col) + 3]) continue;
-        if (before[y * innerWidth + x] !== after[y * innerWidth + x]) pixels++;
+        const col = Math.floor((x + .5 - left) * w / cssW);
+        if (col < 0 || col >= w || !ink[4 * (row * w + col) + 3]) continue;
+        if (before[y * stride + x] !== after[y * stride + x]) pixels++;
       }
     }
     if (pixels >= 6) hits.push({label:box.label, pixels});
@@ -157,16 +182,17 @@ async function compareLayers({visible, hidden, boxes}) {
   return hits;
 }
 
-async function textClearance(page) {
-  const candidates = await page.evaluate(captureCandidates);
-  if (!candidates.length) return [];
+async function textClearance(page, y) {
+  const {boxes,capped} = await page.evaluate(captureCandidates,{y});
+  if (!boxes.length) return {hits:[],capped};
   try {
     const visible = await page.screenshot({scale:'css'});
     await page.locator('[data-frozen-print]').evaluate(el => { el.style.visibility = 'hidden'; });
     const hidden = await page.screenshot({scale:'css'});
-    return await page.evaluate(compareLayers, {
-      visible:visible.toString('base64'), hidden:hidden.toString('base64'), boxes:candidates,
+    const hits = await page.evaluate(compareLayers, {
+      visible:visible.toString('base64'), hidden:hidden.toString('base64'), boxes,
     });
+    return {hits,capped};
   } finally {
     await page.evaluate(() => {
       document.querySelector('[data-frozen-print]').remove();
@@ -210,14 +236,14 @@ async function sweepPrint(browser, url, width, height, model) {
     const stops = await page.evaluate(scrollStops);
     console.log('Checking text clearance', width, height, model, stops.length, 'stops per direction');
     for (const path of [stops, [...stops].reverse()]) {
+      let atCap = 0;
       for (const y of path) {
-        await page.evaluate(y => scrollTo({top:y, behavior:'instant'}), y);
-        await page.waitForTimeout(1200);
-        const hits = await textClearance(page);
+        const {hits,capped} = await textClearance(page,y);
+        atCap += Number(capped);
         assert.deepEqual(hits, [], width + '×' + height + ' ' + model + ' at scrollY=' + y +
           ' (' + (100*y/stops.at(-1)).toFixed(2) + '%): ' + JSON.stringify(hits));
       }
-      console.log('PASS text clearance', width, height, model, path === stops ? 'down' : 'up', stops.length, 'stops');
+      console.log('PASS text clearance', width, height, model, path === stops ? 'down' : 'up', stops.length, 'stops,', atCap, 'at the 1.2 s cap');
     }
   } finally {
     await page.close();
@@ -374,6 +400,7 @@ async function checkLandingPrint(browser) {
   }
 }
 
+const started = performance.now();
 const fixtures = [
   {
     id: 'pictures',
@@ -478,4 +505,5 @@ try {
 } finally {
   await browser.close();
   await server.close();
+  console.log('verify-rooms elapsed:',((performance.now()-started)/1000).toFixed(1),'s');
 }

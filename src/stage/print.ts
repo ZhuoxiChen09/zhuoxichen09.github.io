@@ -76,7 +76,7 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
       scene = atlas;
       if (!inspect && trail) wake = trail.draw(width,height,now);
     } else if (live && mesh && trail) {
-      scene = mesh.render(cellWidth,cellHeight,yaw,frame.pitch,frame.roll,frame.chestYaw,frame.light,view);
+      scene = mesh.render(cellWidth,cellHeight,yaw,frame.pitch,frame.roll,frame.chestYaw,frame.light,view,inspect);
       if (!inspect) wake = trail.draw(width,height,now);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
@@ -175,6 +175,12 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
       bindTexture(gl,0,image);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,input);
       current = input; videoTime = time;
+    },
+    placement() {
+      if (!ready || !lastFrame || gl.isContextLost()) return;
+      const {pose, rect} = lastFrame;
+      const box = pose.clip ?? rect;
+      return {time:frameTime, css:[pose.cx,pose.eyeY,pose.headPx,rect.x,rect.y,rect.w,rect.h,box.x,box.y,box.w,box.h]};
     },
     probe() {
       if (!ready || !lastFrame || gl.isContextLost()) return {ready:false};
