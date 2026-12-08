@@ -66,12 +66,13 @@ function Portrait({hero = false}: {hero?: boolean}) {
     alt={person.portraitAlt} className={hero ? undefined : 'film-still'}
     loading="lazy" fetchPriority={hero ? 'high' : undefined}
     onError={event => hideMissingPoster(event.currentTarget)} />;
-  // Retain each element and its sources across switches. The small marks can
-  // reuse the hero print. Only a still dock needs a second bitmap.
-  const characterSize = native ?? (typeof window !== 'undefined' && window.innerWidth<420
+  // Keep loaded sources across switches. Each small still mark has a native
+  // head crop so scaling the hero poster cannot erase its two-pixel cells.
+  const smallWidth = [24,72,88,96].includes(stillWidth ?? 0) ? stillWidth : undefined;
+  const characterSize = smallWidth ?? native ?? (typeof window !== 'undefined' && window.innerWidth<420
     ? (window.innerWidth<310 ? 216 : 270) : 324);
   const character = loadedCharacter && stillWidth ? <img data-portrait="character" src={posterPath(characterSize,true)}
-    width={characterSize} height={Math.round(characterSize*700/540)} alt={models.alt}
+    width={characterSize} height={smallWidth===72 || smallWidth===96 ? smallWidth : Math.round(characterSize*700/540)} alt={models.alt}
     className={hero ? undefined : 'film-still'} loading="lazy" onError={event => hideMissingPoster(event.currentTarget)} /> : null;
   return <>{hero ? <picture data-portrait="specimen">
     {native && <source srcSet={posterPath(native)} width={native} height={Math.round(native*700/540)} />}

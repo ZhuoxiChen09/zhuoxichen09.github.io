@@ -118,7 +118,7 @@ precision highp int;
 uniform sampler2D uSource, uTrail;
 uniform bool uImage, uCharacter;
 uniform ivec4 uTile;
-uniform vec4 uRect, uKeep[4];
+uniform vec4 uRect, uSealRect, uKeep[4];
 uniform int uCount, uRingCount;
 uniform vec3 uRings[3];
 uniform vec2 uViewport;
@@ -192,7 +192,7 @@ void main() {
     vec2 outside = max(uKeep[i].xy-point,point-uKeep[i].zw) - ${f(PRINT.padding)};
     if (length(max(outside,0.)) < ordered*${f(PRINT.feather)}) return;
   }
-  if (uSeal>0. && length((point-uRect.xy)/uRect.zw-.5) > mix(1.,.5,uSeal)) return;
+  if (uSeal>0. && length((point-uSealRect.xy)/uSealRect.zw-.5) > mix(1.,.5,uSeal)) return;
   vec2 sampleAt = vec2(cell);
   vec2 uv = (sampleAt+.5)*uCellPx/(uViewport*uDpr);
   vec3 trail = (uImage && !uCharacter) ? vec3(0.) : texture(uTrail,uv).rgb;

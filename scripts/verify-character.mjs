@@ -30,8 +30,13 @@ async function checkFiles() {
       const can=document.createElement('canvas'); can.width=im.width; can.height=im.height;
       const ctx=can.getContext('2d');ctx.drawImage(im,0,0);
       const data=ctx.getImageData(0,0,im.width,im.height).data;
-      let opaque=0,bad=0,sun=0;
+      let opaque=0,bad=0,sun=0,offGrid=0;
+      const step=im.width<160 ? 2 : 4, colors=new Uint32Array(data.buffer);
       for(let p=0;p<data.length;p+=4) {
+        if (!toneSheet) {
+          const i=p/4, x=i%im.width, y=Math.floor(i/im.width);
+          if ((x%step && colors[i]!==colors[i-1]) || (y%step && colors[i]!==colors[i-im.width])) offGrid++;
+        }
         if (!data[p+3]) continue;
         const rgb=(data[p]<<16)+(data[p+1]<<8)+data[p+2];
         opaque++;
@@ -39,8 +44,9 @@ async function checkFiles() {
         if (!valid || data[p+3]!==255) bad++;
         if (rgb===palette[3]) sun++;
       }
-      return {opaque,bad,sun};
+      return {opaque,bad,sun,offGrid};
     },{url:'data:image/webp;base64,'+file.toString('base64'),palette,toneSheet});
+    assert.equal(result.offGrid,0,f+' stored print cell boundaries');
     assert.ok(result.opaque && !result.bad && result.sun/result.opaque<=.01,f+' decoded palette/alpha/sun '+JSON.stringify(result));
   }
   await page.close(); log('lossless delivery, binary alpha and four inks, '+bytes+' bytes');
@@ -225,7 +231,31 @@ function comparePrint(palette) {
   const ranks=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
   const blocks=new Map();
   let count=0,sun=0,offInk=0,referenceCount=0;
-  for(let y=2;y<h;y+=4) for(let x=2;x<w;x+=4) {
+  const dock=gl.canvas.parentElement;
+  const dockBox=dock.getBoundingClientRect();
+  const cell=dock.hasAttribute('data-dock') && dockBox.width<160 ? 2 : 4;
+  const sealRect=seal ? [dockBox.left,dockBox.top,dockBox.width,dockBox.height] : null;
+  const half=cell/2;
+  const ink32=new Uint32Array(bytes.buffer);
+  const [clipX,clipY,clipW,clipH]=clip ?? [0,0,w,h];
+  let offGrid=0, shortest=Infinity;
+  const xStart=Math.max(0,clipX), xEnd=Math.min(w,clipX+clipW);
+  for (let y=Math.max(0,clipY); y<Math.min(h,clipY+clipH); y++) {
+    let start=xStart;
+    for (let x=xStart;x<xEnd;x++) {
+      const i=y*w+x;
+      if (x>xStart && ink32[i]!==ink32[i-1]) {
+        if (x%cell) offGrid++;
+        // A scissor can cut a cell at either edge of the dock.
+        if (start>xStart && ink32[i-1]) shortest=Math.min(shortest,x-start);
+        start=x;
+      }
+      if (y>Math.max(0,clipY) && y%cell && ink32[i]!==ink32[i-w]) offGrid++;
+    }
+  }
+  const head=m.headBox;
+  const headFraction=head.height*height/(head.referenceWidth*700/540)/dockBox.height;
+  for(let y=half;y<h;y+=cell) for(let x=half;x<w;x+=cell) {
     const index=4*(y*w+x), actual=bytes[index+3]!==0;
     const rgb=(bytes[index]<<16)+(bytes[index+1]<<8)+bytes[index+2];
     if (actual) {
@@ -234,15 +264,15 @@ function comparePrint(palette) {
       if (rgb===palette[3]) sun++;
     }
     const u=(x-left)/width,v=(h-y-top)/height;
-    const rank=(ranks[((y>>2)%4)*4+(x>>2)%4]+.5)/16;
+    const rank=(ranks[(Math.floor(y/cell)%4)*4+Math.floor(x/cell)%4]+.5)/16;
     let expected=null;
     if (u>=0 && v>=0 && u<1 && v<1 &&
       (!clip || (x>=clip[0] && y>=clip[1] && x<clip[0]+clip[2] && y<clip[1]+clip[3])) &&
-      (!seal || Math.hypot(u-.5,v-.5)<=1-seal*.5) &&
+      (!sealRect || Math.hypot((x-sealRect[0])/sealRect[2]-.5,(h-y-sealRect[1])/sealRect[3]-.5)<=1-seal*.5) &&
       !keep.some(([l,t,r,b])=>Math.hypot(Math.max(0,l-x-16,x-r-16),
         Math.max(0,t-(h-y)-16,(h-y)-b-16))<48*rank) &&
       rank<Math.min(u/.04,(1-u)/.04,(654-v*700)/24)) {
-      const x0=(u-2/width)*fw,x1=(u+2/width)*fw,y0=(v-2/height)*fh,y1=(v+2/height)*fh;
+      const x0=(u-half/width)*fw,x1=(u+half/width)*fw,y0=(v-half/height)*fh,y1=(v+half/height)*fh;
       let coverage=0,sum=0;
       for(let sy=Math.max(0,Math.floor(y0));sy<Math.min(fh,Math.ceil(y1));sy++)
         for(let sx=Math.max(0,Math.floor(x0));sx<Math.min(fw,Math.ceil(x1));sx++) {
@@ -258,7 +288,8 @@ function comparePrint(palette) {
       }
     }
     if (!actual && expected===null) continue;
-    const key=(y>>5)*Math.ceil(w/32)+(x>>5);
+    const blockSize=8*cell;
+    const key=Math.floor(y/blockSize)*Math.ceil(w/blockSize)+Math.floor(x/blockSize);
     const block=blocks.get(key) ?? {actual:0,expected:0,actualCount:0,expectedCount:0};
     block.actualCount+=Number(actual);block.expectedCount+=Number(expected!==null);
     block.actual+=actual ? (rgb===palette[0] ? 0 : rgb===palette[1] ? .5 : 1) : 0;
@@ -269,7 +300,7 @@ function comparePrint(palette) {
   // independently, so empty space around fine marks cannot dilute the error.
   const errors=Array.from(blocks.values(),b=>
     Math.abs(b.actual/Math.max(1,b.actualCount)-b.expected/Math.max(1,b.expectedCount)));
-  return {count,referenceCount,sun,offInk,blocks:errors.length,mean:errors.reduce((a,b)=>a+b,0)/errors.length,max:Math.max(...errors)};
+  return {cell,submittedCell:uniform('uCellPx'),shortest,offGrid,headFraction,count,referenceCount,sun,offInk,blocks:errors.length,mean:errors.reduce((a,b)=>a+b,0)/errors.length,max:Math.max(...errors)};
 }
 
 async function checkDockPrints(page,width) {
@@ -278,6 +309,8 @@ async function checkDockPrints(page,width) {
     await settleDock(page,dock);
     const stats=await page.evaluate(comparePrint,palette);
     const label=width+' '+dock+' '+JSON.stringify(stats);
+    assert.ok(stats.submittedCell===stats.cell && !stats.offGrid && stats.shortest===stats.cell,label+' displayed cell runs');
+    if (stats.cell===2) assert.ok(stats.headFraction>=.7 && stats.headFraction<1,label+' head and shoulders');
     assert.ok(stats.count && stats.referenceCount && !stats.offInk && stats.sun<=stats.count*.01,label+' inks/alpha');
     assert.ok(stats.mean<=.08 && stats.max<=.2,label+' 8x8-cell tone error');
     log(label);
@@ -501,6 +534,10 @@ async function still(width,height,dpr,reduce,noWebGL=false) {
     });
     displayed.add(box.file);
     assert.equal(box.alt,alt,label+' portrait alt');
+    if(box.w<160) {
+      assert.equal(box.file,path+'poster-'+box.w+'.webp',label+' native small head print');
+      assert.equal(box.filter,'pixelated',label+' small print sampling');
+    }
     if(box.w<200) continue;
     assert.equal(box.file,path+'poster-'+box.w+'.webp',label+' native width');
     assert.equal(box.h,Math.round(box.w*700/540),label+' native height');

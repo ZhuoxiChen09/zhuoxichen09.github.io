@@ -144,9 +144,18 @@ export function imageRect(pose: Placement, info: BustInfo): Rect {
   return {x:pose.cx-w/2, y:pose.eyeY-info.framing.centerY*pose.headPx-h/2, w,h};
 }
 
+// Fill the small mark from the measured head box, leaving a shoulder band beneath it.
+export function smallHeadRect(clip: Rect, head: Character['info']['headBox']): Rect {
+  const scale = Math.min(.89*clip.w/head.width, .82*clip.h/head.height);
+  const w = head.referenceWidth*scale;
+  return {x:clip.x+clip.w/2-(head.x+head.width/2)*scale,
+    y:clip.y+.04*clip.h-head.y*scale, w, h:w*700/540};
+}
+
 // Register the cartoon's measured crown, chin and temples to the scan's
 // head landmarks. The shared scissor clips this image to the moving plate.
 export function characterRect(pose: Placement, info: BustInfo, head: Character['info']['headBox']): Rect {
+  if (pose.clip && pose.clip.w < 160) return smallHeadRect(pose.clip,head);
   const sx = 2*info.headHalfWidth*pose.headPx/head.width;
   const sy = (info.crown-info.chin)*pose.headPx/head.height;
   const w = head.referenceWidth*sx, h = head.referenceWidth*700/540*sy;
