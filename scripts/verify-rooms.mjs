@@ -12,6 +12,43 @@ const shardCount = Number(partition?.[2]);
 if (roomOptions.shard !== undefined && (roomOptions.layouts || !partition || shardIndex >= shardCount))
   throw Error('Use --layouts or --shard N/TOTAL (1-based)');
 
+// The shelf and print share a browser frame. During a visible/hidden screenshot
+// pair, finish the current submission and defer the next one until both shots exist.
+function installArchiveHold() {
+  const request = window.requestAnimationFrame.bind(window);
+  const cancel = window.cancelAnimationFrame.bind(window);
+  const deferred = new Map();
+  let holding = false;
+  let animations = [];
+  window.holdArchiveFrame = hold => {
+    holding = hold;
+    if (hold) {
+      const archive = document.querySelector('.archive-stage');
+      animations = (archive?.getAnimations({subtree:true}) ?? []).filter(a => a.playState === 'running');
+      for (const animation of animations) animation.pause();
+    } else {
+      for (const animation of animations) animation.play();
+      animations = [];
+    }
+  };
+  window.requestAnimationFrame = callback => {
+    const run = time => {
+      if (holding) {
+        deferred.set(id,request(run));
+        return;
+      }
+      deferred.delete(id);
+      callback.call(window,time);
+    };
+    const id = request(run);
+    return id;
+  };
+  window.cancelAnimationFrame = id => {
+    cancel(deferred.get(id) ?? id);
+    deferred.delete(id);
+  };
+}
+
 // Read text and ink on the same submission, while its GPU scissor is still active.
 function captureCandidates(options) {
   function paintedBoxes(clip) {
@@ -115,6 +152,7 @@ function captureCandidates(options) {
       frozen.dataset.frozenPrint = '';
       canvas.after(frozen);
       canvas.style.visibility = 'hidden';
+      window.holdArchiveFrame(true);
     }
     return candidates;
   }
@@ -205,6 +243,7 @@ async function textClearance(page, y) {
     await page.evaluate(() => {
       document.querySelector('[data-frozen-print]').remove();
       document.querySelector('canvas.print-stage').style.removeProperty('visibility');
+      window.holdArchiveFrame(false);
     });
   }
 }
@@ -237,6 +276,7 @@ function scrollStops() {
 async function sweepPrint(browser, url, width, height, model) {
   const page = await browser.newPage({viewport:{width,height}});
   try {
+    await page.addInitScript(installArchiveHold);
     await page.goto(url + '?debug', {waitUntil:'networkidle'});
     await page.locator('.header-tools button[value=' + model + ']').evaluate(el => el.click());
     await page.locator('.film[data-print=' + model + ']').waitFor();
