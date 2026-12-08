@@ -1,8 +1,16 @@
 // Browser-only fixture. These records are never imported into the site or prerender.
 import assert from 'node:assert/strict';
 import { availableParallelism } from 'node:os';
+import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { createServer, preview } from 'vite';
+
+const {values: roomOptions} = parseArgs({options:{layouts:{type:'boolean'}, shard:{type:'string'}}});
+const partition = roomOptions.shard?.match(/^([1-9]\d*)\/([1-9]\d*)$/);
+const shardIndex = Number(partition?.[1]) - 1;
+const shardCount = Number(partition?.[2]);
+if (roomOptions.shard !== undefined && (roomOptions.layouts || !partition || shardIndex >= shardCount))
+  throw Error('Use --layouts or --shard N/TOTAL (1-based)');
 
 // Read text and ink on the same submission, while its GPU scissor is still active.
 function captureCandidates(options) {
@@ -383,17 +391,21 @@ async function checkLandingPrint(browser) {
       [[1440,900],[1024,768],[1920,1080]].map(([w,h]) => ({w,h,model})));
     // Each page owns two GPU contexts and a full-size drawing buffer.
     const slots = Math.min(3, Math.max(1, availableParallelism() - 1));
-    await checkDrawRecovery(browser,url);
-    for (const [w,h] of [[390,844],[375,812],[1440,900]]) {
-      for (const model of ['specimen','character'])
-        await Promise.all([1,2,3].map(dpr => stillDocks(browser,url,w,h,dpr,model)));
+    if (!partition) {
+      await checkDrawRecovery(browser,url);
+      for (const [w,h] of [[390,844],[375,812],[1440,900]]) {
+        for (const model of ['specimen','character'])
+          await Promise.all([1,2,3].map(dpr => stillDocks(browser,url,w,h,dpr,model)));
+      }
+      const entries = profiles.filter(({w}) => w !== 1920);
+      for (let i=0; i<entries.length; i+=slots)
+        await Promise.all(entries.slice(i,i+slots).map(({w,h,model}) => deepEntries(browser,url,w,h,model)));
     }
-    const entries = profiles.filter(({w}) => w !== 1920);
-    for (let i=0; i<entries.length; i+=slots) {
-      await Promise.all(entries.slice(i,i+slots).map(({w,h,model}) => deepEntries(browser,url,w,h,model)));
-    }
-    for (let i=0; i<profiles.length; i+=slots) {
-      await Promise.all(profiles.slice(i,i+slots).map(({w,h,model}) => sweepPrint(browser,url,w,h,model)));
+    if (roomOptions.layouts) return;
+    const selected = partition ? profiles.filter((_,i) => i % shardCount === shardIndex) : profiles;
+    assert.ok(selected.length, 'Clearance shard must exercise at least one complete profile');
+    for (let i=0; i<selected.length; i+=slots) {
+      await Promise.all(selected.slice(i,i+slots).map(({w,h,model}) => sweepPrint(browser,url,w,h,model)));
     }
   } finally {
     await new Promise(resolve => built.httpServer.close(resolve));

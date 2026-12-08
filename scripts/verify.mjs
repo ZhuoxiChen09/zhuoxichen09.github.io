@@ -16,9 +16,35 @@ const steps = [
   ['verify-public', [process.execPath, 'scripts/verify-public.mjs', 'dist', 'dist-holding']],
 ];
 
+// Each clearance worker owns complete profiles, including the return scroll.
+// The same plan drives the Actions matrix and validates a requested shard.
+const clearanceWorkers = 6;
+const clearance = Array.from({length:clearanceWorkers}, (_,i) => 'clearance-' + (i+1));
+const shards = ['site', 'landing', 'room-layouts', ...clearance];
+const args = process.argv.slice(2);
+if (args.length === 1 && args[0] === '--list-shards') {
+  console.log(JSON.stringify(shards));
+  process.exit(0);
+}
+const shard = args[1];
+if (args.length && (args.length !== 2 || args[0] !== '--shard' || !shards.includes(shard)))
+  throw Error('Expected --shard and one of ' + shards.join(', '));
+
+function belongsToShard(name) {
+  if (!shard || name === 'build') return true;
+  if (name === 'verify-landing') return shard === 'landing';
+  if (name === 'verify-rooms') return shard === 'room-layouts' || clearance.includes(shard);
+  return shard === 'site';
+}
+
 const start = performance.now();
-for (const [name, [command, ...args]] of steps) {
-  const result = spawnSync(command, args, {
+for (const [name, [command, ...stepArgs]] of steps) {
+  if (!belongsToShard(name)) continue;
+  if (name === 'verify-rooms' && shard) {
+    if (shard === 'room-layouts') stepArgs.push('--layouts');
+    else stepArgs.push('--shard', (clearance.indexOf(shard)+1) + '/' + clearanceWorkers);
+  }
+  const result = spawnSync(command, stepArgs, {
     stdio: 'inherit', shell: command === 'npm' && process.platform === 'win32',
   });
   if (result.error) console.error(result.error.message);

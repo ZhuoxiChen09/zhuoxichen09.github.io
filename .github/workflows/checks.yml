@@ -6,8 +6,22 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  plan:
     runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.matrix.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: matrix
+        run: echo "shards=$(node scripts/verify.mjs --list-shards)" >> "$GITHUB_OUTPUT"
+
+  suites:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,10 +32,23 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Run verification
         shell: bash
-        run: npm run verify 2>&1 | tee "$RUNNER_TEMP/verify.log"
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: npm run verify -- --shard "$SHARD" 2>&1 | tee "$RUNNER_TEMP/verify.log"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: verification-log
+          name: verification-log-${{ matrix.shard }}
           path: ${{ runner.temp }}/verify.log
           if-no-files-found: ignore
+
+  verify:
+    if: always()
+    needs: [plan, suites]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every shard to pass
+        env:
+          PLAN: ${{ needs.plan.result }}
+          SUITES: ${{ needs.suites.result }}
+        run: '[[ "$PLAN" == success && "$SUITES" == success ]]'
