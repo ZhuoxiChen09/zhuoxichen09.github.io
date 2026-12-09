@@ -161,19 +161,26 @@ async function checkLens(page,model,requests,label) {
   await page.mouse.move(point.x,point.y);
   await page.waitForFunction(()=>!document.querySelector('.lens-ring').hidden);
   await page.waitForFunction(()=>!document.querySelector('[data-probabilities]').textContent.includes('1.00'));
-  await shot(page,label+'-lens');
   // Composite both reference prints from the very same pose, idle frame and
   // wake textures. Compare every fragment on each side of the real circle.
   const stats=await page.evaluate(()=>{
     const gl=document.querySelector('.print-stage').getContext('webgl2');
-    return new Promise(resolve=>{
+    const fullRadius=document.querySelector('[data-dock=arrive]').offsetWidth*.13;
+    return new Promise((resolve,reject)=>{
       const draw=gl.drawArrays;
+      let parkedSince, parkedFrames=0;
+      const timeout=setTimeout(()=>{gl.drawArrays=draw;reject(Error('Lens did not settle on the face'));},8000);
       gl.drawArrays=function(...args) {
         draw.apply(this,args);
         if (this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) return;
         const p=gl.getParameter(gl.CURRENT_PROGRAM),loc=k=>gl.getUniformLocation(p,k), val=k=>gl.getUniform(p,loc(k));
         const [x,y,r]=val('uLens'), w=gl.canvas.width,h=gl.canvas.height;
-        if (r<10) return;
+        if (Math.abs(r-fullRadius)>.5) {
+          parkedSince=undefined; parkedFrames=0; return;
+        }
+        parkedSince??=performance.now();
+        if (++parkedFrames<3 || performance.now()-parkedSince<250) return;
+        clearTimeout(timeout);
         gl.drawArrays=draw;
         const pixels=()=>{
           const bytes=new Uint8Array(w*h*4);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
@@ -193,15 +200,19 @@ async function checkLens(page,model,requests,label) {
           if(inLens && inside[i]!==outside[i]) swapped++;
           if(actual[i]) {both++;if(inLens)interior++;}
         }
-        const other=Number(document.querySelector('[data-probabilities]').textContent.match(chosen ?
-          /p\(specimen\) ([\d.]+)/ : /p\(character\) ([\d.]+)/)[1]);
-        resolve({wrong,swapped,share:interior/both,readout:other});
+        // Stage publishes the sampled share after its draw call returns.
+        queueMicrotask(()=>{
+          const other=Number(document.querySelector('[data-probabilities]').textContent.match(chosen ?
+            /p\(specimen\) ([\d.]+)/ : /p\(character\) ([\d.]+)/)[1]);
+          resolve({wrong,swapped,share:interior/both,readout:other});
+        });
       };
     });
   });
   assert.ok(stats.wrong<=2 && stats.swapped>100 && stats.share>0,JSON.stringify(stats));
   // The DOM samples at most ten times per second and rounds to hundredths.
   assert.ok(Math.abs(stats.share-stats.readout)<=.015,JSON.stringify(stats));
+  await shot(page,label+'-lens');
   await page.mouse.move(15,20);
   await page.waitForFunction(()=>document.querySelector('.lens-ring').hidden);
   await page.mouse.move(point.x,point.y);
