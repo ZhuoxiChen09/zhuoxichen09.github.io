@@ -56,6 +56,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   let lensX = spring(22), lensY = spring(22), lensOpen = 0;
   let pointerOverPage = false;
   const ring = root.querySelector<HTMLElement>('.lens-ring')!;
+  const ghost = heroDock.querySelector<HTMLElement>('.arrival-ghost')!;
   let last = 0,
     lastMove = openingPointer?.timeStamp ?? -Infinity;
   let wasHolding = false;
@@ -313,6 +314,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       }
     } else lensOpen=0;
     ring.hidden=!lens;
+    if (!docked && exit<1) print.background(ghost,time);
     print.render({character:tile,lens,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect, keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light, rings:rings.frame(time), dissolve:Math.max(dissolve,roomDissolve,modelDissolve), cellCss, seal},time);
     reportPrint(lens ? print.characterShare() : Number(!!tile));
     const degrees = Math.round(renderedYaw * 180 / Math.PI);

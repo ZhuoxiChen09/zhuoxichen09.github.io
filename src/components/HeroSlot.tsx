@@ -114,6 +114,18 @@ export default function HeroSlot() {
         <p className="headline"><em>{arrival.field}</em><br />{arrival.measurement}</p>
       </div>
       <div className="dock" data-dock="arrive">
+        <div className="arrival-ghost" aria-hidden="true">
+          <svg width="0" height="0" focusable="false"><defs>
+            <filter id="ghost-tones" colorInterpolationFilters="sRGB">
+              <feComponentTransfer>
+                <feFuncR type="discrete" tableValues=".091 .122" />
+                <feFuncG type="discrete" tableValues=".322 .361" />
+                <feFuncB type="discrete" tableValues=".212 .244" />
+              </feComponentTransfer>
+            </filter>
+          </defs></svg>
+          <img src="/media/ghost.png" alt="" width="16" height="21" loading="lazy" />
+        </div>
         <div id="portrait-mount">
           <Portrait hero />
           {__MEDIA__.includes('/media/arrive.mp4') && <video data-film="arrive" data-src="/media/arrive.mp4" muted playsInline preload="none" aria-hidden="true" />}

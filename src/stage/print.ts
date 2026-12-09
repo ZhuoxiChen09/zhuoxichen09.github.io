@@ -3,6 +3,7 @@ import type { MeshData } from './sources';
 import type { Camera, Placement, Rect } from './engine/camera';
 import { bindTexture, colorTarget, linkPass, texture } from './engine/gl';
 import { PRINT } from './engine/look';
+import { ghostPass } from './engine/ghost';
 import { meshPasses } from './engine/mesh';
 import { printStats } from './engine/probe';
 import { screenVS, compFS } from './engine/shaders';
@@ -35,6 +36,7 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
   let mesh: ReturnType<typeof meshPasses> | undefined;
   const trail = cursorTrail(gl);
   let atlas: WebGLTexture | undefined;
+  let ghost:ReturnType<typeof ghostPass> | undefined;
   let current = source, videoTime = -1, ready = false;
   let lastFrame: Frame | undefined, frameTime = 0;
   let scene = image, wake = image;
@@ -199,6 +201,10 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
   }
   return {
     cellCss, poll, render, difference, characterShare,
+    background(host:HTMLElement,now:number) {
+      ghost ??= ghostPass(gl,host);
+      ghost.draw(now);
+    },
     useMesh(data: MeshData) {
       mesh = meshPasses(gl,data);
       ready = false;
@@ -230,6 +236,7 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     },
     dispose() {
       mesh?.dispose(); trail?.dispose(); comparison?.dispose();
+      ghost?.dispose();
       if (clearTrail) gl.deleteTexture(clearTrail);
       if (atlas) gl.deleteTexture(atlas);
       gl.deleteTexture(image);

@@ -94,6 +94,19 @@ main:not([data-archive-mode=shelf]) .print-stage { visibility:hidden; }
 @media (width < 256px) { .film { --still-width:min(100%,180px); } }
 .film:not([data-stage=on],[data-stage=loading]) #contact .dock { width:var(--still-width); }
 .arrival .dock { width:var(--still-width); margin:auto; }
+.arrival [data-dock=arrive] { container-type:inline-size; }
+.arrival-ghost {
+  --block:round(up, calc(100cqw * 700 / 540 / 21), 1px);
+  position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  width:calc(16 * var(--block)); height:calc(21 * var(--block)); pointer-events:none;
+}
+.arrival-ghost > svg { position:absolute; }
+.arrival-ghost :is(img,canvas) { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; }
+.arrival-ghost img { filter:url(#ghost-tones); }
+.arrival-ghost:has(canvas) img { visibility:hidden; }
+.arrival .dock #portrait-mount { position:relative; }
+.arrival:has(.arrival-ghost) :is(.definition,.name-left,.name-right) { z-index:1; }
+.film:is([data-stage=on],[data-stage=loading]) .arrival-ghost { opacity:var(--intro-opacity,1); }
 .film[data-stage=on] .arrival .dock { pointer-events:var(--intro-hit,auto); }
 .arrival .lens-ring { position:absolute; top:0; left:0; border:1px solid var(--color-paper); border-radius:50%; pointer-events:none; z-index:3; }
 html[data-model=character] .film[data-stage=on] [data-portrait=specimen] { display:none; }
