@@ -71,6 +71,11 @@ main:not([data-archive-mode=shelf]) .print-stage { visibility:hidden; }
 .definition p,.arrival .seeking { font:400 13px/1.55 var(--font-sans); color:#cad1bd; margin:7px 0 0; }
 .arrival .eyebrow { color:var(--color-sun); margin-bottom:7px; }
 .name-type { display:block; font:400 clamp(54px,7.4vw,122px)/.9 var(--font-display); letter-spacing:-.055em; }
+.name-type { position:relative; width:max-content; background-size:100% 100%; background-repeat:no-repeat; }
+.name-left .name-type { margin-left:auto; }
+.name-type canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.name-type[data-painted] > span { opacity:0; }
+.arrival:has(.name-type[data-lit]) .eyebrow { color:var(--color-paper); }
 .arrival .headline { font-size:clamp(26px,3.1vw,48px); margin:12px 0 0; }
 .arrival .headline em { font-synthesis:style; }
 .film { --still-width:324px; }

@@ -5,6 +5,7 @@ import { motionQuery } from '../stage/query';
 import { REST } from '../stage/engine/look';
 import { useModel } from '../stage/model';
 import { portrait } from '../stage/sources';
+import DotWord from './DotWord';
 
 function hideMissingPoster(image: HTMLImageElement) {
   const film = image.closest<HTMLElement>('.film');
@@ -95,10 +96,10 @@ export default function HeroSlot() {
       <h1 id="identity" className="sr-only">{person.legalName}</h1>
       <div className="name-left">
         <p className="eyebrow">{person.eyebrow}</p>
-        <span className="name-type" aria-hidden="true">{arrival.first}</span>
+        <DotWord word={arrival.first} />
       </div>
       <div className="name-right">
-        <span className="name-type" aria-hidden="true">{arrival.last}</span>
+        <DotWord word={arrival.last} />
         <p className="headline"><em>{arrival.field}</em><br />{arrival.measurement}</p>
       </div>
       <div className="dock" data-dock="arrive">
