@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { arrival, models, person, ui } from '../content';
+import { arrival, modelCard, models, person, readout, ui } from '../content';
 import { motionQuery } from '../stage/query';
 import { REST } from '../stage/engine/look';
 import { useModel } from '../stage/model';
@@ -90,8 +90,13 @@ export default function HeroSlot() {
   return (
     <section id="hero" className="arrival" aria-labelledby="identity">
       <div className="definition">
-        <strong>{arrival.word} <small>{arrival.part}</small></strong>
-        <p>{arrival.gloss}</p>
+        <h2>{modelCard.title}</h2>
+        <dl className="model-card">
+          <dt>{modelCard.model}</dt><dd>{person.fullName}</dd>
+          <dt>{modelCard.training}</dt><dd>{modelCard.trainingValue}</dd>
+          <dt>{modelCard.task}</dt><dd>{arrival.gloss}</dd>
+          <dt>{modelCard.output}</dt><dd className="model-output">{readout.values(0)}</dd>
+        </dl>
       </div>
       <h1 id="identity" className="sr-only">{person.legalName}</h1>
       <div className="name-left">

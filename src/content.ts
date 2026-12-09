@@ -98,6 +98,14 @@ export const arrival = {
   heading: (degrees: number, idle: boolean) =>
     'Heading ' + (degrees < 0 ? '−' : '') + String(Math.abs(degrees)).padStart(3,'0') + '° · ' + (idle ? 'at rest' : 'following you'),
 };
+export const modelCard = {
+  title: 'Model card', model: 'Model', training: 'Trained on', task: 'Task', output: 'Output',
+  trainingValue: person.affiliation + ' · ' + person.subhead,
+};
+export const readout = {
+  values: (characterPercent:number) =>
+    'p(specimen) '+((100-characterPercent)/100).toFixed(2)+' · p(character) '+(characterPercent/100).toFixed(2),
+};
 export const letter = {
   caption:'Fig. 3 — Zhuoxi Chen, head study',
   held:'Fig. 3 — held on the last frame',
