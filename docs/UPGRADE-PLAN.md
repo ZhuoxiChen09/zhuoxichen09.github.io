@@ -39,8 +39,8 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **P12-0-fix** | Holding print reaches the viewport bottom without a box or moiré; no broken image; share image regenerated from `content.ts` | Codex; prompt below | **done** (3 Dec 2026, reviewed on `6ebec8f`: all six items accepted, each new check fails when its fix is undone, gate green). The owner redeploys `holding`. One note carried into P7-fix-c |
 | **P12a** | Two models: the Character (cartoon as a palette pixel print), the Specimen/Character switch, the cartoon assets | Codex on the owner's PC; needs `kling/character-idle.mp4` in site-materials | **done with carry-over** (5 Dec 2026, reviewed on `3e627e0`: the prints, switch, pre-paint, Measure hand-off and still posters accepted; the gate is flaky, the Character is decimated at every dock but 1440, and it covers copy in the Aside room). Carry-over in P12a-fix |
 | **P12a-fix** | A stable gate (each Character file once), the Character printed at every dock's grid, copy clear of the figure | Codex on the owner's PC; resume prompt below | **done with carry-over** (7 Dec 2026, reviewed on `4262554`: items 1, 2 and 3R accepted in the motion layout; GitHub is red on `main` because 3R makes a deep entry fall back to the still layout; item 1 breaks the Character's still layout; the Character cannot be read at the stamp and the seal). Carry-over in P12a-fix-b |
-| **P12a-fix-b** | `main` green again: deep entry keeps the stage, two timing checks read fresh frames; the Character's still layout in its box; the Character legible at the stamp and the seal; a faster clearance sweep | Codex on the owner's PC; prompt below (the owner pasted it from Claude's chat on 7 Dec, because the pre-push hook blocked this docs commit while `main` was red) | **pushed, awaiting Claude's review** (`324a647` – `87b18f7`, 7–8 Dec 2026; GitHub green on `87b18f7`, red on `a1936eb`) |
-| **P12b** | The instrument hero: dot-matrix name, model card, live readout with "let the model pick", cursor lens, ghost layer | Codex | after P12a-fix is marked done |
+| **P12a-fix-b** | `main` green again: deep entry keeps the stage, two timing checks read fresh frames; the Character's still layout in its box; the Character legible at the stamp and the seal; a faster clearance sweep | Codex on the owner's PC; prompt below (the owner pasted it from Claude's chat on 7 Dec, because the pre-push hook blocked this docs commit while `main` was red) | **done** (8 Dec 2026, reviewed on `f0a4c04`: items 1–6 accepted; GitHub green on `87b18f7` and `f0a4c04`, about 8 min wall time across the shards; fresh-clone `npm run verify` 416 checks, 1,161 s). One note carried into P12b |
+| **P12b** | The instrument hero: dot-matrix name, model card, live readout with "let the model pick", cursor lens, ghost layer | Codex on the owner's PC; prompt below | ready (brief written 8 Dec 2026) |
 | **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex | after P12b is marked done |
 | P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
 | P9 | Identity clips: paint-back and Letter handoff | D1-approved still + Kling A and E; runs on the owner's PC | waiting for D1 and clips |
@@ -470,6 +470,14 @@ ACCEPTANCE
 - (3R) Copy clear of the figure: accepted. The figure no longer flies between rooms. Claude's sweep of the motion layout at 1% steps, both models, at 1440×900 and 1024×768, finds no copy under the figure (its only hits were the dial readout changing value mid-measure, and the Character inside its own stamp dock). Codex's sweep: 3,972 settled positions at three sizes, and it fails on `3e627e0` at all three handoffs.
 - (4) Checks: accepted, except that the clearance sweep must also cover the still layout (P12a-fix-b item 3). **It is also too slow for the gate:** `verify-rooms` took 2,761 s here (with other browsers running), because the sweep waits a fixed 1.2 s at each of about 3,990 stops, three at a time. That wait was Claude's wording in the resume brief. GitHub has not reached `verify-rooms` yet, because `verify-landing` fails first. P12a-fix-b item 5 keeps the coverage and waits only until the dock has settled.
 
+**Review of P12a-fix-b (`324a647` – `87b18f7`, pushed 7 Dec 2026; reviewed 8 Dec on `f0a4c04`): done.** Nine commits, all with the noreply author, each saying what and why, touching only the phase's files. **GitHub is green** on `87b18f7` and on the docs commit `f0a4c04` (the red run on `a1936eb` was fixed by `462887f` and `87b18f7`). Fresh clone: `npm ci` and `npm run verify` pass, 416 checks in 1,161 s run on one machine while Claude's browser pass ran beside it.
+- (1) Deep entry keeps the stage: accepted. At 1440×900 with motion, `/#specimens` opened directly ended at `data-stage="on"` 3 of 3 times with the Specimen and 2 of 2 with the Character, and scrolling to the shelf straight after load stayed live; no console errors, no NaN from the pins. (A first try in a hidden browser pane sat at `loading` for over 4 s, because a background page draws at about 600 ms a frame; shown, it settled within 5 s. Not a defect.) The gate's own 10-visit deep-entry runs pass at both sizes.
+- (2) Fresh frames: accepted. `untouched yaw` sampled at 2,100 ms and 6,116 ms of elapsed time; `12-move wake` and the breath check pass locally and on GitHub.
+- (3) The Character's still layout: accepted. With reduced motion, the hidden Specimen `<picture>` and `<img>` are 0×0, and the Character sits exactly in the mount box: y 333 at 390×844 (was 683) and y 421 at 1440×900 (was 841). It no longer touches the proof list.
+- (4) The stamp and the seal: accepted. Both print with 2 CSS px cells and frame the head and shoulders; the stamp reads as a pixel face at 1440 and 1024, and the seal reads as a head once settled. **Note carried into P12b:** after a jump scroll to Education with the Character, the seal was still a sparse scatter of cells 2.5 s later at both sizes and had resolved by 10 s. Measure the seal's settle time after a jump (both models) and fix it if it is over 1.2 s, since that is also the clearance sweep's cap.
+- (5) Gate time: accepted. Six clearance shards on separate runners; the slowest job (landing) took 468 s and the whole run about 8 minutes, inside the 15-minute target.
+- (6) Checks: accepted.
+
 ## C2-fix — Case pages readable before the script runs
 
 ```text
@@ -564,6 +572,85 @@ ACCEPTANCE
 - Commit messages say what changed and why (AGENTS.md §4), including any check you change.
 - Do not deploy. Claude reviews.
 - Report per AGENTS.md §5.
+```
+
+## P12b — The instrument hero
+
+The Arrive room becomes an instrument for the two models. This brief quotes no licensed numbers: the builder reads the Scrolltide prompts through its own MCP and writes its own code. Claude's design decisions (8 Dec 2026) are marked; the owner can overrule any of them before or after the build.
+
+```text
+You are the builder. Phase: P12b — the instrument hero.
+
+SETUP (do this first)
+- Work only in C:\Users\chenz\Desktop\Github\zhuoxichen09-post-p12h, on main. (The old pre-P12-H clone has been deleted.)
+- Run: git status --short   (must be empty; if not, stop and ask)
+- Run: git pull --rebase   (main must contain Claude's commit "Review P12a-fix-b and brief P12b")
+- Run: npm ci
+- Read AGENTS.md first; it wins over this prompt. Then "P12 — One person, two models" (decision 3) and the P12a-fix-b review in docs/UPGRADE-PLAN.md, and PRD-v3 §3.1.
+- Read these Scrolltide prompts in full through the Scrolltide MCP (or vendor/scrolltide/ where present): umbra (dot lighting near the cursor), either (the pick), lantern and dither-lens (the lens), dither-ripple (the ghost's waves). Take the mechanisms and their numbers. Write our own code. Never paste prompt text or template code into a tracked file.
+- git pull --rebase again before every push. Never force-push, never --no-verify. Stage files by name.
+
+Files you own: src/components/DotWord.tsx (new), src/lib/dotfont.ts (new), src/components/HeroSlot.tsx, src/stage/** (including model.ts for the pick and a ghost pass in src/stage/engine), the hero rules in src/index.css (.arrival, .definition, .name-left, .name-right, .name-type and new model-card rules), the arrival block and new modelCard and readout blocks in src/content.ts, and new checks in scripts/verify-landing.mjs or a new scripts/verify-hero.mjs that scripts/verify.mjs runs (in the "landing" shard). Touch nothing else. If something else must change, stop and ask.
+
+HOLDS (do not change): the portrait alt text; the four inks and the palette; "Measure always uses the Specimen"; the Specimen/Character switch in the header and the saved choice in localStorage "portrait-model"; the head motion, wake, click ring, lamp, scan band and dial; the name clearance from the head; one WebGL context on the landing; one requestAnimationFrame loop; no new dependencies; the still layout rules in AGENTS.md §3.
+
+DO (one commit per item, in this order)
+
+1. Dot-matrix name.
+   - "Zhuoxi" and "Chen" (.name-type, already aria-hidden; the sr-only h1 stays) are printed as a dot matrix in the print's language: round paper dots on the bottle green, on a square cell that scales with the type (about 1/14 of the cap height; never under 4 CSS px).
+   - src/lib/dotfont.ts rasterises the name in Newsreader after document.fonts.ready into an offscreen canvas and samples coverage per cell; dot radius follows sqrt(coverage). src/components/DotWord.tsx draws the dots on one 2D canvas per word. Not WebGL.
+   - Lighting (Umbra mechanism): near the pointer, dots swell and brighten; the closest few turn lime; at most 6% of the name's dots are lime at once. Moving the pointer leaves a wake with the same 0.55 s half-life as the figure's wake. With the pointer still and the lighting settled, the name draws nothing (no work per frame).
+   - Lime budget: the name's lime appears only while the pointer is near the name, which never coincides with a CTA hover, so the hero keeps at most four lime elements per viewport. Prove it with the pointer parked over "Chen".
+   - At rest the name must read as the name: dot ink against the green at least 3:1 (large type).
+   - Progressive enhancement: the spans stay visible until the canvas has painted, then become visually hidden. No JavaScript: the text as today. Still layout and reduced motion: dots drawn once, no lighting.
+
+2. Model card in place of the definition.
+   - The top-left ".definition" (word, part of speech, gloss) becomes a model card under the existing lime rule. Mono labels, serif values, the same column width.
+   - Exact copy (Claude's decision; every value is already in content.ts, so nothing new is claimed). New labels go into a modelCard block in content.ts:
+       title: "Model card"
+       "Model"       → person.fullName           ("Zhuoxi (Derrick) Chen")
+       "Trained on"  → person.affiliation + " · " + person.subhead   ("UC San Diego · Cognitive science and applied math.")
+       "Task"        → arrival.gloss
+       "Output"      → the readout from item 3
+   - Keep arrival.word and arrival.part in content.ts (other pages may use them), but the hero no longer shows them.
+   - Real DOM text, readable before the script runs, at least 4.5:1, clear of the figure at every size (the existing clearance checks must keep passing with the card's new box).
+
+3. Live readout and "let the model pick".
+   - The "Output" row reads "p(specimen) 1.00 · p(character) 0.00" (strings in a readout block in content.ts). The two values are the share of the printed figure the visitor sees in each model right now: 1.00 / 0.00 for the chosen model at rest; while the lens (item 4) is over the figure, the share of printed figure cells inside the lens moves to the other model. Two decimals, always summing to 1.00. Write textContent directly, at most 10 times a second; never React state per frame.
+   - A real <button> "Let the model pick" sits beside it (Claude's decision on the behaviour, from the either. mechanism): on press, the readout runs a visible 1.2 s "inference" (the values tick and converge), then a uniform random pick (crypto.getRandomValues) chooses a model. If the pick differs from the current model, it switches through the same path as the header switch (saved to localStorage, same transition, same poster rules). If it is the same, nothing switches. An aria-live="polite" region announces "Picked Character" / "Kept Specimen" (copy in content.ts). The button is disabled for the 1.2 s.
+   - Still layout and reduced motion: no ticking; the pick happens at once and is announced the same way. The readout shows the shown model's 1.00.
+   - Measure still uses the Specimen whatever was picked.
+
+4. Cursor lens (Lantern and Dither Lens mechanisms).
+   - In the Arrive dock only, in the motion layout, with (hover: hover) and (pointer: fine): when the pointer is over the figure's head box, a round lens follows it on a spring that settles within about 0.25 s. Inside the lens the figure prints in the other model; outside it is unchanged. Radius about 13% of the dock width; a thin paper ring marks the edge (no lime).
+   - Both models are drawn in the existing WebGL context, in the same pass, with a circular mask. The two heads register: the other model is placed by its head box so the head centre and height match.
+   - Inside the lens the Specimen shows its current pose; the Character shows its current idle frame.
+   - The other model's assets load on the first pointerenter of the Arrive dock, never on page load; the lens appears only once they are ready. This keeps item 1 of P12a-fix: a page load fetches only the chosen model; the lens fetches the other model at most once per visit.
+   - The lens fades out when the pointer leaves the head box, when Measure begins, and when the page scrolls past Arrive. Never on touch, in the still layout or with reduced motion.
+
+5. Ghost layer (Dither Ripple mechanism).
+   - Behind everything in Arrive (name, figure and copy), public/media/ghost.png (16×21) is drawn as large square blocks, nearest-neighbour only, one block per source pixel, centred behind the figure at the dock's height. Never smooth it, never upscale it any other way, never show more than its 16×21 resolution (AGENTS.md §3 photo rule).
+   - Tones: only the bottle green and one green a little lighter, so every text box over it keeps its contrast (body text at least 4.5:1, measured over the lightest ghost block under it).
+   - Motion: slow waves move through the block tones, with occasional single blocks stepping a tone. Drawn in the stage's WebGL context as a background pass. No work when the stage is idle off-screen.
+   - Still layout, reduced motion and phones: drawn once, static, same tones (a CSS background with image-rendering: pixelated is fine).
+
+6. Carry-over from the P12a-fix-b review: the seal's settle time.
+   - After a jump scroll to Education with the Character, Claude saw the 96 px seal still as a sparse scatter of cells 2.5 s later (1440×900 and 1024×768); it had resolved by 10 s. Measure, in both models, the time from a jump scroll (location.hash = '#education', then scrollIntoView of the seal) until the seal's print stops changing. If it is over 1.2 s, find why and fix it. Add the measurement as a check (≤ 1.2 s, both models, both sizes).
+
+7. Checks. All existing checks stay green and unchanged. Add (each must fail when its fix is undone; say how):
+   - name: at 1440×900 and 1024×768 the two canvases paint; dot cell ≥ 4 CSS px; the spans are visually hidden only after the paint; with the pointer parked over "Chen", lime dots ≤ 6% of the name's dots and lime elements in the viewport ≤ 4; with the pointer still for 1 s, the name canvases are not redrawn.
+   - card: the four rows render from content.ts, readable without JavaScript, contrast ≥ 4.5:1 over the ghost, and no counted text box intersects the figure (both models, the existing sizes).
+   - readout: values sum to 1.00 at every sample; 1.00 for the chosen model at rest; with the lens parked on the head, the other model's value is above 0.
+   - pick: 20 presses with a seeded crypto stub give both outcomes; a different pick switches the model, saves it and announces it; the same pick announces "Kept"; Measure still renders the Specimen pins after a Character pick.
+   - lens: inside the lens only the other model's inks, outside only the chosen model's; the other model's files are requested 0 times before the first pointerenter and at most once after; no lens on touch emulation, in the still layout or with reduced motion.
+   - ghost: the drawn blocks are at least (dock height / 21) CSS px; no in-between tones; still one WebGL context on the landing.
+   - the gate still finishes within 15 minutes on GitHub.
+
+ACCEPTANCE
+- npm run verify passes on a clean install; GitHub checks green on your last push.
+- Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion, both models: the hero at rest; the pointer over "Chen"; the lens on the face in both models; the readout mid-inference and after; a pick that switches and one that keeps; the ghost behind the figure; the still layout hero. Screenshots outside the repo, paths listed.
+- Commit messages say what changed and why (AGENTS.md §4). Do not deploy. Claude reviews.
+- Report per AGENTS.md §5, plus: the lens and ghost cost per frame (median frame time before and after at 1440×900), the bytes the lens fetches, and any copy you needed that is not in this brief (do not invent it: stop and ask).
 ```
 
 ## P12a-fix-b — Main green again, the Character's still layout, the smallest marks
