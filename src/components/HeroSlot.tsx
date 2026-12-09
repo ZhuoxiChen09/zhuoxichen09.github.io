@@ -120,6 +120,7 @@ export default function HeroSlot() {
           {__MEDIA__.includes('/media/cross.mp4') && <video data-film="cross" data-src="/media/cross.mp4" muted playsInline preload="none" aria-hidden="true" />}
         </div>
       </div>
+      <i className="lens-ring" aria-hidden="true" hidden />
     </section>
   );
 }

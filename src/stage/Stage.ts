@@ -6,7 +6,8 @@ import { selectedModel, modelEvent, reportPrint } from './model';
 import type { Character } from './character';
 import { letterPlayback } from './letter';
 import { makePrint } from './print';
-import { loadMesh, still } from './sources';
+import { residentMesh, still } from './sources';
+import registration from '../../public/media/bust.json?raw';
 import type { BustInfo } from './deform';
 import { camera, project } from './engine/camera';
 import { box, characterRect, dockedLayout, heroLayout, imageRect, roomDock, type RoomPose } from './engine/layout';
@@ -48,7 +49,13 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     generation = 0,
     frame = 0;
   let mesh: BustInfo | undefined;
-  let request: AbortController | undefined;
+  let scanReady = false;
+  let scanRequest:Promise<void> | undefined;
+  let lensRequested = false;
+  const fine = matchMedia('(hover:hover) and (pointer:fine)');
+  let lensX = spring(22), lensY = spring(22), lensOpen = 0;
+  let pointerOverPage = false;
+  const ring = root.querySelector<HTMLElement>('.lens-ring')!;
   let last = 0,
     lastMove = openingPointer?.timeStamp ?? -Infinity;
   let wasHolding = false;
@@ -77,7 +84,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   let characterStart = 0;
   let modelMix:number | undefined;
   function prepareCharacter() {
-    if (selectedModel()!=='character' || character || waitingForCharacter || !motion.matches) return;
+    if ((selectedModel()!=='character' && !lensRequested) || character || waitingForCharacter || !motion.matches) return;
     waitingForCharacter = true;
     void import('./character').then(module => module.loadCharacter()).then(asset => {
       if (events.signal.aborted) return;
@@ -86,6 +93,25 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     }).catch(() => {
       if (!events.signal.aborted && selectedModel()==='character') { characterFailed=true; stop(); }
     }).finally(() => { waitingForCharacter=false; });
+  }
+
+  function prepareScan() {
+    if (scanReady || scanRequest) return scanRequest;
+    const token = generation;
+    scanRequest = residentMesh((bytes,total)=>{
+      if (token!==generation || root.dataset.stage==='on') return;
+      root.dataset.meshProgress=String(bytes/total);
+      readout.textContent=arrival.loading(Math.round(100*bytes/total));
+    }).then(data=>{
+      if (generation!==token || !print) return;
+      print.useMesh(data); scanReady=true; mesh=data.info;
+      measureLayout=heroLayout(root,mesh,data);
+      layout=undefined;
+      if (root.dataset.stage==='on') schedule();
+    }).catch(()=>{
+      if (generation===token && selectedModel()==='specimen') stop();
+    }).finally(()=>{ if (generation===token) scanRequest=undefined; });
+    return scanRequest;
   }
 
   function draw(time: number) {
@@ -159,7 +185,8 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     }
     letter.style.setProperty('--part', String(part));
     const inMeasure = p>=.16 && bounds[2].top>0;
-    const target = selectedModel()==='character' && character && !inMeasure ? 1 : 0;
+    if (inMeasure && !scanReady) void prepareScan();
+    const target = character && (!scanReady || (selectedModel()==='character' && !inMeasure)) ? 1 : 0;
     modelMix ??= target;
     modelMix += Math.sign(target-modelMix)*Math.min(Math.abs(target-modelMix),elapsed/.45);
     const showCharacter = modelMix>=.5;
@@ -263,11 +290,31 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const band = scanner.frame(time,project([0,mesh.crown,0],view).y,project([0,mesh.bottom,0],view).y);
     const tile = showCharacter && character ? {asset:character,index:character.frameAt(time-characterStart,renderedYaw,mesh.yaw)} : undefined;
     const activeModel = tile ? 'character' : 'specimen';
-    reportPrint(Number(!!tile));
     if (root.dataset.print!==activeModel) root.dataset.print=activeModel;
     const rect = tile && docked ? characterRect(pose,mesh,tile.asset.info.headBox) : imageRect(pose,mesh);
     const cellCss = tile ? (pose.clip && pose.clip.w < 160 ? 2 : tile.asset.info.cell) : cell;
-    print.render({character:tile,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect, keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light, rings:rings.frame(time), dissolve:Math.max(dissolve,roomDissolve,modelDissolve), cellCss, seal},time);
+    let lens;
+    if (lensRequested && character && scanReady && !docked && p<.16 && fine.matches) {
+      const head = character.info.headBox;
+      const characterBox = tile ? rect : characterRect(pose,mesh,head);
+      const scaleX = characterBox.w/head.referenceWidth, scaleY = characterBox.h/(head.referenceWidth*700/540);
+      const left=characterBox.x+head.x*scaleX, top=characterBox.y+head.y*scaleY;
+      const w=head.width*scaleX, h=head.height*scaleY;
+      const inside = pointerOverPage && pointer[0]>=left && pointer[0]<=left+w && pointer[1]>=top && pointer[1]<=top+h;
+      if (!lensOpen && inside) { lensX=spring(22,pointer[0]); lensY=spring(22,pointer[1]); }
+      lensOpen = Math.max(0,Math.min(1,lensOpen+(inside ? 1 : -1)*elapsed/.25));
+      if (lensOpen>0) {
+        const x=lensX(pointer[0],elapsed), y=lensY(pointer[1],elapsed);
+        const radius=.13*heroDock.offsetWidth*lensOpen*(1-beat(p,.08,.16));
+        const altScale=h/(mesh.crown-mesh.chin);
+        const meshView = tile ? camera(width,height,{...pose,cx:left+w/2,eyeY:top+mesh.crown*altScale,headPx:altScale}) : view;
+        lens={x,y,radius,meshView,rect:characterBox,tile:{asset:character,index:character.frameAt(time-characterStart,renderedYaw,mesh.yaw)}};
+        ring.style.cssText='width:'+2*radius+'px;height:'+2*radius+'px;transform:translate('+ (x-radius)+'px,'+(y-radius)+'px)';
+      }
+    } else lensOpen=0;
+    ring.hidden=!lens;
+    print.render({character:tile,lens,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect, keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light, rings:rings.frame(time), dissolve:Math.max(dissolve,roomDissolve,modelDissolve), cellCss, seal},time);
+    reportPrint(lens ? print.characterShare() : Number(!!tile));
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
     nodIndicator.style.transform = 'translateY('+(-Math.sign(nod)*Math.round(Math.abs(nod)*8/.16))+'px)';
@@ -293,7 +340,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     generation++;
     failedFrame = false;
     canvas.style.removeProperty('opacity');
-    request?.abort();
+    scanReady=false; scanRequest=undefined; lensOpen=0; ring.hidden=true;
     introStart = undefined;
     wasHolding = false;
     breathStart = undefined;
@@ -334,7 +381,10 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const token = ++generation;
     try {
       prepareCharacter();
-      const source = await still.load();
+      // Both models use the same registration and camera. Character can begin
+      // with its own poster while the packed scan stays entirely on demand.
+      const characterFirst = selectedModel()==='character';
+      const source = characterFirst ? document.createElement('canvas') : await still.load();
       if (generation !== token) return;
       print = makePrint(canvas, source);
       if (!print) { stop(); return; }
@@ -343,14 +393,14 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
         readout.textContent = selectedModel()==='character' ? models.idle : arrival.loading(Math.round(100*Number(root.dataset.meshProgress)));
       };
       loading(0);
-      request = new AbortController();
-      const data = await loadMesh(request.signal, (bytes, total) => {
-        if (token === generation) loading(Math.min(1, bytes / total));
-      });
-      if (generation !== token) return;
-      print.useMesh(data);
-      mesh = data.info;
-      measureLayout = heroLayout(root,data);
+      if (characterFirst) {
+        mesh=JSON.parse(registration) as BustInfo;
+        measureLayout=heroLayout(root,mesh);
+        if (lensRequested) void prepareScan();
+      } else {
+        await prepareScan();
+        if (generation!==token || !scanReady) return;
+      }
       renderFrame(performance.now());
     } catch {
       if (generation === token) stop();
@@ -359,8 +409,16 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   window.addEventListener(modelEvent, () => {
     if (characterFailed) { characterFailed=false; void configure(); }
     prepareCharacter();
+    if (selectedModel()==='specimen' && print) void prepareScan();
     schedule();
   },opts);
+  function enterDock() {
+    if (!fine.matches || !motion.matches || fixedPose || progress(opening.getBoundingClientRect())>=.16) return;
+    lensRequested=true; prepareCharacter();
+    if (print && selectedModel()==='character') void prepareScan();
+  }
+  heroDock.addEventListener('pointerenter',enterDock,opts);
+  document.documentElement.addEventListener('pointerleave',()=>{pointerOverPage=false;},opts);
   replay.addEventListener('click',() => {
     if (root.dataset.stage !== 'on') return;
     followYaw = spring(4.6); restYaw = spring(4.6,fixedPose ? 0 : REST.yaw);
@@ -395,6 +453,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   window.addEventListener(
     'pointermove',
     (e) => {
+      pointerOverPage=e.pointerType!=='touch';
       pointer[0] = e.clientX;
       pointer[1] = e.clientY;
       lastMove = performance.now();

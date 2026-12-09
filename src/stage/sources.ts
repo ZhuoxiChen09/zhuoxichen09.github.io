@@ -53,3 +53,12 @@ export async function loadMesh(signal: AbortSignal, progress: (received: number,
 }
 
 export type MeshData = Awaited<ReturnType<typeof loadMesh>>;
+
+// The scan serves the lens, Measure and subsequent stage mounts in this visit.
+let resident:Promise<MeshData> | undefined;
+export function residentMesh(progress:(received:number,total:number)=>void) {
+  return resident ??= loadMesh(new AbortController().signal,progress).catch(error=>{
+    resident=undefined;
+    throw error;
+  });
+}

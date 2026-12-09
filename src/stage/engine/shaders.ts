@@ -115,7 +115,12 @@ const ink = (value: readonly number[]) => v(value.map(channel => channel/255));
 export const compFS = `#version 300 es
 precision highp float;
 precision highp int;
-uniform sampler2D uSource, uTrail;
+uniform sampler2D uSource, uTrail, uAtlas;
+uniform vec3 uLens;
+uniform vec4 uTileBox;
+uniform float uAltStep;
+bool atCharacter, atImage;
+float stepPx;
 uniform bool uImage, uCharacter;
 uniform ivec4 uTile;
 uniform vec4 uRect, uSealRect, uKeep[4];
@@ -140,19 +145,19 @@ float noise(uint seed) {
   return float(seed ^ (seed >> 16)) * (1./4294967296.);
 }
 vec2 css(vec2 cell) {
-  vec2 p = (cell+.5)*uCellPx/uDpr;
+  vec2 p = (cell+.5)*stepPx/uDpr;
   return vec2(p.x,uViewport.y-p.y);
 }
 vec4 samplePage(vec2 cell) {
   ivec2 size = textureSize(uSource,0);
   ivec2 sampleCell = ivec2(floor(cell));
-  if (uCharacter) {
-    vec2 uv = (css(cell)-uRect.xy)/uRect.zw;
+  if (atCharacter) {
+    vec2 uv = (css(cell)-uTileBox.xy)/uTileBox.zw;
     if (any(lessThan(uv,vec2(0.))) || any(greaterThanEqual(uv,vec2(1.)))) return vec4(0.);
     // Integrate the covered area of each source texel, including fractional
     // edges. Tile-local bounds keep even the smallest marks on their own frame.
     vec2 size = vec2(uTile.zw);
-    vec2 halfCell = .5*uCellPx/uDpr*size/uRect.zw;
+    vec2 halfCell = .5*stepPx/uDpr*size/uTileBox.zw;
     vec2 lo = uv*size-halfCell, hi = uv*size+halfCell;
     ivec2 start = max(ivec2(floor(lo)),ivec2(0));
     ivec2 end = min(ivec2(ceil(hi)),uTile.zw);
@@ -160,7 +165,7 @@ vec4 samplePage(vec2 cell) {
     for (int y=start.y;y<end.y;y++) for (int x=start.x;x<end.x;x++) {
       vec2 p = vec2(x,y);
       vec2 overlap = min(hi,p+1.)-max(lo,p);
-      vec4 source = texelFetch(uSource,uTile.xy+ivec2(x,y),0);
+      vec4 source = texelFetch(uAtlas,uTile.xy+ivec2(x,y),0);
       float area = overlap.x*overlap.y*source.a;
       light += area*source.r;
       weight += area;
@@ -169,7 +174,7 @@ vec4 samplePage(vec2 cell) {
     if (weight<2.*halfCell.x*halfCell.y || rank4(ivec2(cell))>=fade) return vec4(0.);
     return vec4(light/max(weight,.000001),0.,0.,1.);
   }
-  if (uImage) {
+  if (atImage) {
     vec2 local = css(cell) - (uRect.xy+.5*uRect.zw);
     float c = cos(uAngle), s = sin(uAngle);
     local = mat2(c,-s,s,c)*local;
@@ -179,11 +184,16 @@ vec4 samplePage(vec2 cell) {
   }
   if (any(lessThan(sampleCell,ivec2(0))) || any(greaterThanEqual(sampleCell,size))) return vec4(0.);
   vec4 value = texelFetch(uSource,sampleCell,0);
-  if (uImage) value.rg = vec2(dot(value.rgb,vec3(.299,.587,.114)),0.);
+  if (atImage) value.rg = vec2(dot(value.rgb,vec3(.299,.587,.114)),0.);
   return value;
 }
 void main() {
-  ivec2 cell = ivec2(floor(gl_FragCoord.xy/uCellPx));
+  vec2 screen = vec2(gl_FragCoord.x/uDpr,uViewport.y-gl_FragCoord.y/uDpr);
+  bool alternate = uLens.z>0. && distance(screen,uLens.xy)<uLens.z;
+  atCharacter = alternate != uCharacter;
+  atImage = atCharacter || (uImage && !uCharacter);
+  stepPx = alternate ? uAltStep : uCellPx;
+  ivec2 cell = ivec2(floor(gl_FragCoord.xy/stepPx));
   vec2 point = css(vec2(cell));
   float ordered = rank4(cell);
   pixel = vec4(0.);
@@ -194,13 +204,13 @@ void main() {
   }
   if (uSeal>0. && length((point-uSealRect.xy)/uSealRect.zw-.5) > mix(1.,.5,uSeal)) return;
   vec2 sampleAt = vec2(cell);
-  vec2 uv = (sampleAt+.5)*uCellPx/(uViewport*uDpr);
-  vec3 trail = (uImage && !uCharacter) ? vec3(0.) : texture(uTrail,uv).rgb;
+  vec2 uv = (sampleAt+.5)*stepPx/(uViewport*uDpr);
+  vec3 trail = (atImage && !atCharacter) ? vec3(0.) : texture(uTrail,uv).rgb;
   float amount = smoothstep(${f(WAKE.onset)},${f(WAKE.full)},trail.r);
   float threshold = ordered;
   bool spark = false;
   uint seed = uint(cell.x)*0x9e3779b9u + uint(cell.y)*0x85ebca6bu;
-  float cellsPerPx = uDpr/uCellPx;
+  float cellsPerPx = uDpr/stepPx;
   if (uDissolve>0.) {
     // Invert a cell-aligned translation: each source column falls at its
     // own speed. Cull and screen the source cell, so its dot travels intact.
@@ -238,7 +248,7 @@ void main() {
     spark = noise(seed+5u) > 1.-${f(PRINT.sparks)}*wakeAmount*wakeAmount;
   }
   float below = uScan-(uViewport.y-gl_FragCoord.y/uDpr);
-  bool scanning = !uImage && below>=0. && below<36.;
+  bool scanning = !atImage && below>=0. && below<36.;
   if (scanning) {
     if (samplePage(vec2(cell)).a<.5) return;
     ivec2 block = cell/2;
@@ -246,7 +256,7 @@ void main() {
     threshold = noise(uint(block.x)*0x9e3779b9u+uint(block.y)*0x85ebca6bu);
   }
   vec4 sampleInk = samplePage(sampleAt);
-  if (uCharacter) {
+  if (atCharacter) {
     if (sampleInk.a>.5) {
       float level = min(2.,pow(sampleInk.r,.72)*2.45);
       float index = floor(level)+float(fract(level)>threshold);
@@ -264,7 +274,7 @@ void main() {
   sampleInk.r *= 1.-.50*amount;
   // Only the contour facing the rim source receives lime. Use the mesh
   // coverage before the copy keep-outs, so text cutouts never gain outlines.
-  bool rim = !uImage && samplePage(contourAt).a >= .5 && samplePage(contourAt+vec2(2.,1.)).a < .5;
+  bool rim = !atImage && samplePage(contourAt).a >= .5 && samplePage(contourAt+vec2(2.,1.)).a < .5;
   vec3 color;
   if (rim || (scanning && below<1.) || (leading && noise(seed+6u)<.02)) {
     color = ${ink(INKS.sun)};

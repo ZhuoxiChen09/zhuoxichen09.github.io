@@ -10,8 +10,10 @@ import { cursorTrail } from './engine/trail';
 
 import type { Character } from './character';
 
+type Tile = {asset:Character; index:number};
 interface Frame {
-  character?: {asset:Character; index:number};
+  character?: Tile;
+  lens?: {x:number;y:number;radius:number;rect:Rect;meshView:Camera;tile:Tile};
   view: Camera; pose: Placement; rect: Rect; keep: Rect[];
   intro?: number;
   band?: {active:boolean; row:number; serial:number; reason:string; duration:number};
@@ -30,7 +32,8 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
   gl.disable(gl.BLEND);
   gl.disable(gl.DITHER);
   gl.clearColor(0,0,0,0);
-  let mesh: ReturnType<typeof meshPasses> | undefined, trail: ReturnType<typeof cursorTrail> | undefined;
+  let mesh: ReturnType<typeof meshPasses> | undefined;
+  const trail = cursorTrail(gl);
   let atlas: WebGLTexture | undefined;
   let current = source, videoTime = -1, ready = false;
   let lastFrame: Frame | undefined, frameTime = 0;
@@ -66,19 +69,22 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     cellHeight = Math.ceil(h/cellPx);
     gl.disable(gl.SCISSOR_TEST);
     const tile = frame.character;
-    const live = mesh && current === source && !tile;
+    const lens = frame.lens;
+    const activeTile = tile ?? lens?.tile;
+    const live = mesh && current === source && (!tile || lens);
     scene = image;
-    if (tile) {
+    if (activeTile) {
       if (!atlas) {
         atlas = texture(gl);
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,tile.asset.image);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,activeTile.asset.image);
       }
       scene = atlas;
-      if (!inspect && trail) wake = trail.draw(width,height,now);
-    } else if (live && mesh && trail) {
-      scene = mesh.render(cellWidth,cellHeight,yaw,frame.pitch,frame.roll,frame.chestYaw,frame.light,view,inspect);
-      if (!inspect) wake = trail.draw(width,height,now);
     }
+    if (live && mesh) {
+      const step = tile && lens ? Math.max(1,Math.round(cellCss*dpr)) : cellPx;
+      scene = mesh.render(Math.ceil(w/step),Math.ceil(h/step),yaw,frame.pitch,frame.roll,frame.chestYaw,frame.light,lens?.meshView ?? view,inspect);
+    }
+    if (!inspect) wake = trail.draw(width,height,now);
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     gl.viewport(0,0,w,h);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -94,13 +100,19 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     const u = composite.uniforms;
     bindTexture(gl,0,scene);
     bindTexture(gl,1,wake);
+    bindTexture(gl,2,atlas ?? image);
+    gl.uniform1i(u.uAtlas,2);
+    gl.uniform3f(u.uLens,lens?.x ?? 0,lens?.y ?? 0,lens?.radius ?? 0);
+    gl.uniform1f(u.uAltStep,(tile ? cellCss : activeTile?.asset.info.cell ?? cellCss)*dpr);
+    const tileBox = lens?.rect ?? rect;
+    gl.uniform4f(u.uTileBox,tileBox.x,tileBox.y,tileBox.w,tileBox.h);
     gl.uniform1i(u.uSource,0);
     gl.uniform1i(u.uTrail,1);
     gl.uniform1i(u.uImage,live ? 0 : 1);
     gl.uniform1i(u.uCharacter,tile ? 1 : 0);
-    if (tile) {
-      const {columns,frame:size} = tile.asset.info;
-      gl.uniform4i(u.uTile,(tile.index%columns)*size.width,Math.floor(tile.index/columns)*size.height,size.width,size.height);
+    if (activeTile) {
+      const {columns,frame:size} = activeTile.asset.info;
+      gl.uniform4i(u.uTile,(activeTile.index%columns)*size.width,Math.floor(activeTile.index/columns)*size.height,size.width,size.height);
     }
     gl.uniform2f(u.uViewport,width,height);
     gl.uniform4f(u.uRect,rect.x,rect.y,rect.w,rect.h);
@@ -160,11 +172,35 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     return {changed,withEffects,withoutEffects,width:w,height:h,time:frameTime,
       rings:Array.from(lastFrame.rings?.uniforms.subarray(0,3*count) ?? [])};
   }
+  let shareAt=-Infinity, share=0;
+  let sample = new Uint8Array(0);
+  function characterShare() {
+    const lens=lastFrame?.lens;
+    if (!lens || !lastFrame) return Number(!!lastFrame?.character);
+    if (frameTime-shareAt<120) return share;
+    shareAt=frameTime;
+    // Count the visible area of the two prints on the same pixel lattice.
+    // Transparent matte and copy clearances carry no model probability.
+    const {width:w,height:h}=canvas;
+    if (sample.length!==4*w*h) sample=new Uint8Array(4*w*h);
+    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,sample);
+    let total=0, interior=0;
+    for (let y=0; y<h; y++) {
+      const dy=(h-y-.5)/dpr-lens.y;
+      const dx=Math.abs(dy)<lens.radius ? Math.sqrt(lens.radius*lens.radius-dy*dy) : 0;
+      const left=(lens.x-dx)*dpr, right=(lens.x+dx)*dpr;
+      for (let x=0; x<w; x++) if (sample[(y*w+x)*4+3]) {
+        total++;
+        if (x+.5>=left && x+.5<right) interior++;
+      }
+    }
+    const other=interior/Math.max(1,total);
+    return share=lastFrame.character ? 1-other : other;
+  }
   return {
-    cellCss, poll, render, difference,
+    cellCss, poll, render, difference, characterShare,
     useMesh(data: MeshData) {
       mesh = meshPasses(gl,data);
-      trail = cursorTrail(gl);
       ready = false;
     },
     move(x: number, y: number, now: number) { trail?.move(x,y,now); },

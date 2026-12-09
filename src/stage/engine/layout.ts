@@ -58,8 +58,14 @@ function silhouette(outline: Vec3[], yaw: number[], view: ReturnType<typeof came
   return widest;
 }
 
-export function heroLayout(root: HTMLElement, data: MeshData) {
-  const info = data.info, outline = eyeOutline(data);
+export function heroLayout(root: HTMLElement, info:BustInfo, data?:MeshData) {
+  // The support vertices of the packed eye band at the yaw limits. They
+  // register a cold Character with the same name gutters before the scan
+  // downloads. Decode the two X/Z pairs in the shared framing coordinates.
+  const outline = data ? eyeOutline(data) : [[31544,77],[32768,303]].map(([x,z]):Vec3 => [
+    info.bounds.min[0]+x*(info.bounds.max[0]-info.bounds.min[0])/65535,0,
+    info.bounds.min[2]+z*(info.bounds.max[2]-info.bounds.min[2])/65535,
+  ]);
   const name = root.querySelector<HTMLElement>('.name-left .name-type')!;
   const header = document.querySelector('.topbar')!;
   const opening = root.querySelector('.opening-pin')!, ending = root.querySelector('#contact')!;
