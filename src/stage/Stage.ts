@@ -2,7 +2,7 @@ import { LIGHT, REST, NECK, lightDirection } from './engine/look';
 import { clickRings, scanBand } from './engine/effects';
 import { spring, unit } from './engine/motion';
 import { arrival, models } from '../content';
-import { selectedModel, modelEvent } from './model';
+import { selectedModel, modelEvent, reportPrint } from './model';
 import type { Character } from './character';
 import { letterPlayback } from './letter';
 import { makePrint } from './print';
@@ -263,6 +263,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const band = scanner.frame(time,project([0,mesh.crown,0],view).y,project([0,mesh.bottom,0],view).y);
     const tile = showCharacter && character ? {asset:character,index:character.frameAt(time-characterStart,renderedYaw,mesh.yaw)} : undefined;
     const activeModel = tile ? 'character' : 'specimen';
+    reportPrint(Number(!!tile));
     if (root.dataset.print!==activeModel) root.dataset.print=activeModel;
     const rect = tile && docked ? characterRect(pose,mesh,tile.asset.info.headBox) : imageRect(pose,mesh);
     const cellCss = tile ? (pose.clip && pose.clip.w < 160 ? 2 : tile.asset.info.cell) : cell;

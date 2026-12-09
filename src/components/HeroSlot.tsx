@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { arrival, modelCard, models, person, readout, ui } from '../content';
 import { motionQuery } from '../stage/query';
 import { REST } from '../stage/engine/look';
-import { useModel } from '../stage/model';
+import { attachPick, useModel } from '../stage/model';
 import { portrait } from '../stage/sources';
 import DotWord from './DotWord';
 
@@ -87,6 +87,8 @@ export function FilmStill() {
 }
 
 export default function HeroSlot() {
+  const output = useRef<HTMLElement>(null);
+  useLayoutEffect(() => attachPick(output.current!), []);
   return (
     <section id="hero" className="arrival" aria-labelledby="identity">
       <div className="definition">
@@ -95,7 +97,11 @@ export default function HeroSlot() {
           <dt>{modelCard.model}</dt><dd>{person.fullName}</dd>
           <dt>{modelCard.training}</dt><dd>{modelCard.trainingValue}</dd>
           <dt>{modelCard.task}</dt><dd>{arrival.gloss}</dd>
-          <dt>{modelCard.output}</dt><dd className="model-output">{readout.values(0)}</dd>
+          <dt>{modelCard.output}</dt><dd className="model-output" ref={output}>
+            <span data-probabilities="">{readout.values(0)}</span>
+            <button type="button" disabled>{readout.pick}</button>
+            <span className="sr-only" aria-live="polite" aria-atomic="true" />
+          </dd>
         </dl>
       </div>
       <h1 id="identity" className="sr-only">{person.legalName}</h1>
