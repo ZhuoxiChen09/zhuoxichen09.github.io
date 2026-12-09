@@ -50,9 +50,11 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     frame = 0;
   let mesh: BustInfo | undefined;
   let scanReady = false;
+  let scanUnavailable = false;
   let scanRequest:Promise<void> | undefined;
   let lensRequested = false;
   const fine = matchMedia('(hover:hover) and (pointer:fine)');
+  const sealLight = lightDirection(LIGHT.azimuth,LIGHT.elevation);
   let lensX = spring(22), lensY = spring(22), lensOpen = 0;
   let pointerOverPage = false;
   const ring = root.querySelector<HTMLElement>('.lens-ring')!;
@@ -85,19 +87,22 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   let characterStart = 0;
   let modelMix:number | undefined;
   function prepareCharacter() {
-    if ((selectedModel()!=='character' && !lensRequested) || character || waitingForCharacter || !motion.matches) return;
+    if ((selectedModel()!=='character' && !lensRequested) || character || characterFailed || waitingForCharacter || !motion.matches) return;
     waitingForCharacter = true;
     void import('./character').then(module => module.loadCharacter()).then(asset => {
       if (events.signal.aborted) return;
       character = asset;
       schedule();
     }).catch(() => {
-      if (!events.signal.aborted && selectedModel()==='character') { characterFailed=true; stop(); }
+      if (!events.signal.aborted) {
+        characterFailed=true;
+        if (selectedModel()==='character') stop();
+      }
     }).finally(() => { waitingForCharacter=false; });
   }
 
   function prepareScan() {
-    if (scanReady || scanRequest) return scanRequest;
+    if (scanReady || scanRequest || scanUnavailable) return scanRequest;
     const token = generation;
     scanRequest = residentMesh((bytes,total)=>{
       if (token!==generation || root.dataset.stage==='on') return;
@@ -110,7 +115,10 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       layout=undefined;
       if (root.dataset.stage==='on') schedule();
     }).catch(()=>{
-      if (generation===token && selectedModel()==='specimen') stop();
+      if (generation===token) {
+        scanUnavailable=true;
+        if (selectedModel()==='specimen') stop();
+      }
     }).finally(()=>{ if (generation===token) scanRequest=undefined; });
     return scanRequest;
   }
@@ -186,6 +194,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     }
     letter.style.setProperty('--part', String(part));
     const inMeasure = p>=.16 && bounds[2].top>0;
+    if (inMeasure && scanUnavailable) { stop(); return; }
     if (inMeasure && !scanReady) void prepareScan();
     const target = character && (!scanReady || (selectedModel()==='character' && !inMeasure)) ? 1 : 0;
     modelMix ??= target;
@@ -267,13 +276,13 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     }
     pose.headPx *= 1-.06*dissolve;
     const cell = print.cellCss * (1 + 3*dissolve);
-    const angle = Math.max(mesh.yaw[0], Math.min(mesh.yaw[1], turn + roleYaw));
+    const angle = seal ? 0 : Math.max(mesh.yaw[0], Math.min(mesh.yaw[1], turn + roleYaw));
     // Keep the existing milliradian turn steps for the dial, mesh and pins.
     const renderedYaw = Math.round(angle * 1000) / 1000;
     const view = camera(width,height,pose,cameraHeight);
     const renderedPitch = Math.round(nod*1000)/1000;
     const renderedRoll = Math.round(roll*arrive*1000)/1000;
-    const chestYaw = NECK.chest*(pointerTurn+roleYaw);
+    const chestYaw = seal ? 0 : NECK.chest*(pointerTurn+roleYaw);
     syncPins(modelMix===0 ? p : 0,renderedYaw,renderedPitch,renderedRoll,chestYaw,mesh,view);
     const keep = [];
     if (!docked && (exit<1 || readoutOpacity>0)) {
@@ -289,7 +298,9 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       lastScan = time;
     }
     const band = scanner.frame(time,project([0,mesh.crown,0],view).y,project([0,mesh.bottom,0],view).y);
-    const tile = showCharacter && character ? {asset:character,index:character.frameAt(time-characterStart,renderedYaw,mesh.yaw)} : undefined;
+    // Education is an impression on a seal. Its ink stays fixed after the
+    // scroll handoff, even as the Character's idle clock continues elsewhere.
+    const tile = showCharacter && character ? {asset:character,index:seal ? 0 : character.frameAt(time-characterStart,renderedYaw,mesh.yaw)} : undefined;
     const activeModel = tile ? 'character' : 'specimen';
     if (root.dataset.print!==activeModel) root.dataset.print=activeModel;
     const rect = tile && docked ? characterRect(pose,mesh,tile.asset.info.headBox) : imageRect(pose,mesh);
@@ -315,7 +326,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     } else lensOpen=0;
     ring.hidden=!lens;
     if (!docked && exit<1) print.background(ghost,time);
-    print.render({character:tile,lens,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect, keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light, rings:rings.frame(time), dissolve:Math.max(dissolve,roomDissolve,modelDissolve), cellCss, seal},time);
+    print.render({character:tile,lens,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect, keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light:seal ? sealLight : light, rings:rings.frame(time), dissolve:Math.max(dissolve,roomDissolve,modelDissolve), cellCss, seal},time);
     reportPrint(lens ? print.characterShare() : Number(!!tile));
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
@@ -409,6 +420,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     }
   }
   window.addEventListener(modelEvent, () => {
+    if (scanUnavailable && selectedModel()==='specimen') { scanUnavailable=false; void configure(); }
     if (characterFailed) { characterFailed=false; void configure(); }
     prepareCharacter();
     if (selectedModel()==='specimen' && print) void prepareScan();

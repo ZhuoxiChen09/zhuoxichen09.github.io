@@ -126,7 +126,7 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     gl.uniform1f(u.uTravelScale,pose.clip ? Math.min(1,pose.clip.h / height) : 1);
     gl.uniform1f(u.uTime,now/1000);
     gl.uniform1f(u.uIntro,frame.intro ?? 1);
-    gl.uniform1f(u.uScan,dissolve===0 && frame.band?.active ? frame.band.row : -10000);
+    gl.uniform1f(u.uScan,!seal && dissolve===0 && frame.band?.active ? frame.band.row : -10000);
     gl.uniform1i(u.uRingCount,frame.rings?.count ?? 0);
     if (frame.rings?.count) gl.uniform3fv(u.uRings,frame.rings.uniforms);
     gl.uniform1f(u.uDpr,dpr);
