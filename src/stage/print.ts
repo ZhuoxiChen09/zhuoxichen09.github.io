@@ -172,30 +172,71 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     return {changed,withEffects,withoutEffects,width:w,height:h,time:frameTime,
       rings:Array.from(lastFrame.rings?.uniforms.subarray(0,3*count) ?? [])};
   }
+  const side = 64;
+  let coverage: ReturnType<typeof colorTarget> | undefined;
+  let pack: WebGLBuffer | null = null;
+  let pending: {sync:WebGLSync; lens:NonNullable<Frame['lens']>; width:number; height:number; character:boolean} | undefined;
+  const sample = new Uint8Array(side*side*4);
   let shareAt=-Infinity, share=0;
-  let sample = new Uint8Array(0);
   function characterShare() {
     const lens=lastFrame?.lens;
-    if (!lens || !lastFrame) return Number(!!lastFrame?.character);
+    if (!lens || !lastFrame) {
+      if (pending) gl.deleteSync(pending.sync);
+      pending = undefined;
+      return share=Number(!!lastFrame?.character);
+    }
+    // Poll on the next stage frame. Never make the CPU wait for this draw.
+    if (pending) {
+      const status = gl.clientWaitSync(pending.sync,0,0);
+      if (status===gl.TIMEOUT_EXPIRED) return share;
+      gl.deleteSync(pending.sync);
+      if (status!==gl.WAIT_FAILED) {
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pack);
+        gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,sample);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+        share = measureShare(pending);
+      }
+      pending = undefined;
+    }
     if (frameTime-shareAt<120) return share;
     shareAt=frameTime;
-    // Count the visible area of the two prints on the same pixel lattice.
-    // Transparent matte and copy clearances carry no model probability.
+    // Reduce the actual composite on the GPU. Its alpha includes both
+    // silhouettes and excludes the matte, dissolves and text clearances.
     const {width:w,height:h}=canvas;
-    if (sample.length!==4*w*h) sample=new Uint8Array(4*w*h);
-    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,sample);
+    if (!coverage) {
+      coverage = colorTarget(gl,false);
+      coverage.size(side,side);
+      pack = gl.createBuffer();
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pack);
+      gl.bufferData(gl.PIXEL_PACK_BUFFER,sample.byteLength,gl.STREAM_READ);
+    }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,coverage.buffer);
+    gl.blitFramebuffer(0,0,w,h,0,0,side,side,gl.COLOR_BUFFER_BIT,gl.LINEAR);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,coverage.buffer);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pack);
+    gl.readPixels(0,0,side,side,gl.RGBA,gl.UNSIGNED_BYTE,0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+    if (sync) pending = {sync,lens,width:w/dpr,height:h/dpr,character:!!lastFrame.character};
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    return share;
+  }
+
+  function measureShare({lens,width,height,character}: NonNullable<typeof pending>) {
+    // Weight both sides of the circle by ink coverage at each sample.
     let total=0, interior=0;
-    for (let y=0; y<h; y++) {
-      const dy=(h-y-.5)/dpr-lens.y;
-      const dx=Math.abs(dy)<lens.radius ? Math.sqrt(lens.radius*lens.radius-dy*dy) : 0;
-      const left=(lens.x-dx)*dpr, right=(lens.x+dx)*dpr;
-      for (let x=0; x<w; x++) if (sample[(y*w+x)*4+3]) {
-        total++;
-        if (x+.5>=left && x+.5<right) interior++;
+    for (let y=0; y<side; y++) {
+      const dy=height-(y+.5)*height/side-lens.y;
+      for (let x=0; x<side; x++) {
+        const alpha=sample[(y*side+x)*4+3];
+        const dx=(x+.5)*width/side-lens.x;
+        total+=alpha;
+        if (dx*dx+dy*dy<lens.radius*lens.radius) interior+=alpha;
       }
     }
     const other=interior/Math.max(1,total);
-    return share=lastFrame.character ? 1-other : other;
+    return character ? 1-other : other;
   }
   return {
     cellCss, poll, render, difference, characterShare,
@@ -229,7 +270,9 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
         ...printStats(gl,lastFrame.view,lastFrame.pose,dpr,lastFrame.keep), wakeMax:trail?.maximum() ?? 0};
     },
     dispose() {
-      mesh?.dispose(); trail?.dispose(); comparison?.dispose();
+      mesh?.dispose(); trail?.dispose(); comparison?.dispose(); coverage?.dispose();
+      if (pending) gl.deleteSync(pending.sync);
+      gl.deleteBuffer(pack);
       if (clearTrail) gl.deleteTexture(clearTrail);
       if (atlas) gl.deleteTexture(atlas);
       gl.deleteTexture(image);
