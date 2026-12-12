@@ -53,6 +53,119 @@ function instrument() {
   observer.observe(document,{subtree:true,childList:true,characterData:true});
 }
 
+async function checkOutput(page) {
+  const rows=await page.locator('[data-probabilities]').evaluate(el=>{
+    const range=document.createRange(), lines=new Map();
+    const text=el.firstChild;
+    for (let i=0;i<text.length;i++) {
+      const ch=text.data[i];
+      if (ch==='\n') continue;
+      range.setStart(text,i); range.setEnd(text,i+1);
+      const {top}=range.getBoundingClientRect();
+      lines.set(top,(lines.get(top)??'')+ch);
+    }
+    return [...lines.values()];
+  });
+  assert.equal(rows.length,2,'Output must occupy two rendered lines');
+  assert.ok(rows.every(line=>!line.trimEnd().endsWith('·')),JSON.stringify(rows));
+  assert.match(rows[0],/^p\(specimen\) \d\.\d\d$/);
+  assert.match(rows[1],/^p\(character\) \d\.\d\d$/);
+}
+
+async function checkStillPlacement(page,label) {
+  const result=await page.evaluate(async()=>{
+    const img=[...document.querySelectorAll('#portrait-mount img')].find(el=>el.offsetWidth);
+    await img.decode();
+    const b=img.getBoundingClientRect(), c=document.createElement('canvas');
+    c.width=Math.round(b.width); c.height=Math.round(b.height);
+    const ctx=c.getContext('2d');
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(img,0,0,c.width,c.height);
+    const rgba=ctx.getImageData(0,0,c.width,c.height).data;
+    const last=rgba.findLastIndex((value,i)=>i%4===3 && value>0);
+    const rect=s=>document.querySelector(s).getBoundingClientRect();
+    const ghost=rect('.arrival-ghost'), step=ghost.height/21;
+    return {top:b.top,bottom:b.bottom,fold:innerHeight,
+      name:rect('.name-left .name-type').left,eyebrow:rect('.name-left .eyebrow').left,
+      base:b.top+Math.floor(last/(4*c.width))+1,foot:ghost.bottom,step,
+      centered:Math.abs(ghost.left+ghost.width/2-b.left-b.width/2)<=1 && ghost.width<=b.width+2*step};
+  });
+  const detail=label+' '+JSON.stringify(result);
+  assert.ok(result.top>=0 && result.bottom<=result.fold,'still fold '+detail);
+  assert.ok(Math.abs(result.name-result.eyebrow)<=1,'still name '+detail);
+  assert.ok(result.centered && result.foot<=result.base && result.base-result.foot<=result.step,'still ghost '+detail);
+  console.log('PASS',detail);
+}
+
+async function checkMotionPlacement(page,label,model) {
+  const crown=JSON.parse(readFileSync('public/media/bust.json','utf8')).crown;
+  await page.goto(base+'/?debug');
+  await page.waitForFunction(()=>window.__stage?.placement() && document.querySelector('.arrival-ghost canvas'));
+  // Wait out the poster-to-print reveal without taking a full debug readback.
+  const first=await page.evaluate(()=>window.__stage.placement().time);
+  await page.waitForFunction(first=>window.__stage.placement()?.time>=first+1100,first);
+  assert.equal(await page.locator('.film').getAttribute('data-print'),model);
+  const result=await page.evaluate(crown=>{
+    const [cx,eyeY,headPx]=window.__stage.placement().css;
+    const ghost=document.querySelector('.arrival-ghost').getBoundingClientRect();
+    const dock=document.querySelector('[data-dock=arrive]').getBoundingClientRect();
+    return {floor:innerHeight,foot:ghost.bottom,top:ghost.top,crown:eyeY-crown*headPx,
+      center:ghost.left+ghost.width/2,cx,step:ghost.height/21,min:dock.height/21};
+  },crown);
+  const {floor,foot,top,center,cx,step,min}=result;
+  assert.ok(Math.abs(foot-floor)<=1 && top<=result.crown && Math.abs(center-cx)<=1 &&
+    step>=min && step===Math.ceil(Math.max(min,(floor-result.crown)/21)),label+' ghost placement '+JSON.stringify(result));
+  console.log('PASS',label,'motion ghost',result);
+}
+
+async function checkNeighbors(page) {
+  const samples=await page.locator('.arrival-ghost canvas').evaluate(async c=>{
+    const ctx=c.getContext('2d'), counts=[];
+    for (let frame=0;frame<25;frame++) {
+      await new Promise(resolve=>setTimeout(resolve,200));
+      const bytes=ctx.getImageData(0,0,16,21).data;
+      const light=i=>bytes[i*4]===31;
+      let lone=0;
+      for (let i=0;i<336;i++) {
+        if (!light(i) || light(i-16) || light(i+16)) continue;
+        if (i%16>0 && light(i-1)) continue;
+        if (i%16<15 && light(i+1)) continue;
+        lone++;
+      }
+      counts.push(lone);
+    }
+    return counts;
+  });
+  assert.equal(samples.length,25);
+  assert.ok(samples.every(n=>n===0),'lone ghost blocks '+samples);
+}
+
+function instrumentReads() {
+  const gl=WebGL2RenderingContext.prototype, read=gl.readPixels;
+  gl.readPixels=function(x,y,w,h,...rest) {
+    window.capturingReads?.push([w,h]);
+    return read.call(this,x,y,w,h,...rest);
+  };
+}
+
+async function checkReadback(page,lens) {
+  const calls=await page.evaluate(async()=>{
+    window.capturingReads=[];
+    await new Promise(resolve=>setTimeout(resolve,3000));
+    const calls=window.capturingReads;
+    delete window.capturingReads;
+    return calls;
+  });
+  assert.ok(!new URL(page.url()).searchParams.has('debug'));
+  if (!lens) assert.deepEqual(calls,[],'readback off the figure');
+  else {
+    const oversized=calls.find(([w,h])=>w>64 || h>64);
+    assert.equal(oversized,undefined,'oversized lens read '+JSON.stringify(oversized));
+    assert.ok(calls.length<=30,'more than 30 lens reads in 3 seconds');
+  }
+  console.log('PASS',lens?'lens':'rest',calls.length,'readbacks in 3 seconds',calls[0]??'');
+}
+
 async function checkStaticCard(browser) {
   const page=await browser.newPage({javaScriptEnabled:false,viewport:{width:1440,height:900}});
   await page.goto(base);
@@ -61,6 +174,7 @@ async function checkStaticCard(browser) {
   assert.deepEqual(await page.locator('.model-card dd').allInnerTexts(),[person.fullName,modelCard.trainingValue,arrival.gloss,readout.values(0)]);
   assert.deepEqual(await page.locator('.name-type').allInnerTexts(),[arrival.first,arrival.last]);
   assert.equal(await page.locator('.name-type[data-painted]').count(),0);
+  await checkOutput(page);
   await page.close();
 }
 
@@ -161,6 +275,9 @@ async function checkLens(page,model,requests,label) {
   await page.mouse.move(point.x,point.y);
   await page.waitForFunction(()=>!document.querySelector('.lens-ring').hidden);
   await page.waitForFunction(()=>!document.querySelector('[data-probabilities]').textContent.includes('1.00'));
+  // Finish recording application reads before the pixel oracle reads its own references.
+  if (label==='1440-specimen') await checkReadback(page,true);
+  await checkOutput(page);
   // Composite both reference prints from the very same pose, idle frame and
   // wake textures. Compare every fragment on each side of the real circle.
   const stats=await page.evaluate(()=>{
@@ -333,6 +450,8 @@ async function stillHero(options,model,label) {
   const impression=await page.locator('.name-type').evaluateAll(nodes=>nodes.every(el=>
     getComputedStyle(el).backgroundImage.includes('image/png') && getComputedStyle(el.firstElementChild).opacity==='0'));
   assert.ok(impression);
+  await checkStillPlacement(page,label);
+  await checkOutput(page);
   assert.equal(await page.locator('[data-probabilities]').textContent(),readout.values(model==='character'?100:0));
   await shot(page,label+'-still');
   await page.locator('.name-right .name-type').hover();await shot(page,label+'-chen');
@@ -364,6 +483,7 @@ try {
   for (const [width,height] of [[1440,900],[1024,768]]) for (const model of ['specimen','character']) {
     const page=await browser.newPage({viewport:{width,height}});
     const label=width+'-'+model;
+    if (label==='1440-specimen') await page.addInitScript(instrumentReads);
     const requests=[];
     page.on('request',r=>requests.push(new URL(r.url()).pathname));
     await page.addInitScript(instrument);
@@ -378,6 +498,11 @@ try {
     await page.locator('.name-type canvas').first().waitFor();
     await page.waitForTimeout(2300);
     await shot(page,label+'-rest');
+    await checkOutput(page);
+    if (label==='1440-specimen') {
+      await page.mouse.move(15,20);
+      await Promise.all([checkReadback(page,false),checkNeighbors(page)]);
+    }
     assert.equal(await page.locator('[data-probabilities]').textContent(),readout.values(model==='character'?100:0));
     await checkNames(page,label);
     await checkGhost(page);
@@ -393,11 +518,13 @@ try {
     await page.locator('.film[data-print='+model+']').waitFor();
     await sealSettles(page,model);
     await scrollPass(page,model);
+    await checkMotionPlacement(page,label,model);
     await page.close();
   }
   for(const model of ['specimen','character']) {
     await stillHero({viewport:{width:390,height:844},hasTouch:true,isMobile:true},model,'390-'+model);
     await stillHero({viewport:{width:1440,height:900},reducedMotion:'reduce'},model,'reduced-'+model);
+    await stillHero({viewport:{width:1024,height:768},reducedMotion:'reduce'},model,'reduced-1024-'+model);
   }
   const touch=await browser.newPage({viewport:{width:1024,height:768},hasTouch:true});
   await touch.goto(base);await touch.locator('.film[data-stage=on]').waitFor();
