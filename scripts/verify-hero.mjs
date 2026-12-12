@@ -118,6 +118,59 @@ async function checkMotionPlacement(page,label,model) {
   console.log('PASS',label,'motion ghost',result);
 }
 
+async function checkDissolves(page,label,model) {
+  // Park before navigation. Deliver the stationary mouse to the new dock
+  // as soon as it subscribes, including on Chromium without a native enter.
+  const point=await page.locator('[data-dock=arrive]').evaluate(el=>{
+    const b=el.getBoundingClientRect();
+    return {x:b.left+b.width/2,y:b.top+b.height*.43};
+  });
+  await page.mouse.move(point.x,point.y);
+  await page.addInitScript(({x,y})=>{
+    window.lensFrames=[];
+    window.addEventListener('stage-lens',event=>{
+      const frame=event.detail;
+      window.lensFrames.push(frame);
+      // Stage publishes to the throttled card just after characterShare returns.
+      queueMicrotask(()=>{
+        const pair=document.querySelector('[data-probabilities]').textContent.match(/\d\.\d\d/g);
+        frame.shown=Number(pair[Number(frame.character)]);
+      });
+    });
+    function park() {
+      if (!window.__stage) return requestAnimationFrame(park);
+      const dock=document.querySelector('[data-dock=arrive]');
+      const mouse={pointerType:'mouse',clientX:x,clientY:y};
+      dock.dispatchEvent(new PointerEvent('pointerenter',mouse));
+      dock.dispatchEvent(new PointerEvent('pointermove',{...mouse,bubbles:true}));
+    }
+    requestAnimationFrame(park);
+  },point);
+  await page.goto(base+'/?debug&lens');
+  for (const pass of ['opening','return']) {
+    if (pass==='return') {
+      await page.evaluate(()=>scrollTo(0,1400));
+      await page.waitForFunction(()=>scrollY===1400 && document.querySelector('.lens-ring').hidden &&
+        document.querySelector('.film').dataset.print==='specimen');
+      await page.waitForTimeout(500);
+      await page.evaluate(()=>{window.lensFrames=[];scrollTo(0,0);});
+    }
+    // Wait for the fence for the last submission in the window as well.
+    await page.waitForFunction(()=>window.lensFrames.some(f=>
+      f.measurement && f.measurement.time>=window.lensFrames[0].time+2500));
+    const frames=await page.evaluate(()=>window.lensFrames);
+    const readings=frames.filter(f=>f.measurement).map(f=>f.measurement);
+    const worst=Math.max(...readings.map(m=>Math.abs(m.measured-m.other)));
+    const minimum=Math.min(...frames.map(f=>Math.min(f.shown,f.character ? f.value : 1-f.value)));
+    const details=label+' '+pass+' '+JSON.stringify({count:readings.length,worst,minimum});
+    assert.ok(readings.length>=2 && readings.at(-1).character===(model==='character'),details);
+    if (pass==='opening') assert.ok(readings.some(m=>m.intro<1),'missed reveal '+details);
+    assert.ok(worst<=.05 && readings.every(m=>m.measured<=.5 && m.measured>=0),details);
+    assert.ok(minimum>=.5,'stale probability for the current print '+details);
+    console.log('PASS',details);
+  }
+}
+
 async function checkNeighbors(page) {
   const samples=await page.locator('.arrival-ghost canvas').evaluate(async c=>{
     const ctx=c.getContext('2d'), counts=[];
@@ -519,6 +572,7 @@ try {
     await sealSettles(page,model);
     await scrollPass(page,model);
     await checkMotionPlacement(page,label,model);
+    await checkDissolves(page,label,model);
     await page.close();
   }
   for(const model of ['specimen','character']) {

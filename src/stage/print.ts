@@ -296,8 +296,47 @@ void main() {
     }
     return total ? interior/total : 0;
   }
+  // Compare the async result with the composite that was still on screen
+  // when the GPU read was queued. Only ?debug reads the drawing buffer.
+  let reference: {time:number; character:boolean; other:number; intro:number; dissolve:number} | undefined;
+  let pixels = new Uint8Array(0);
+  function debugShare() {
+    const previous = pending;
+    const value = characterShare();
+    const lens = lastFrame?.lens;
+    if (!lastFrame || !lens) {
+      reference = undefined;
+      return value;
+    }
+    const changed = pending !== previous;
+    const measurement = changed && previous && reference
+      ? {...reference, measured:other}
+      : undefined;
+    if (changed && pending) {
+      const {width:w,height:h} = canvas;
+      if (pixels.length!==4*w*h) pixels = new Uint8Array(4*w*h);
+      gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      let total=0, interior=0;
+      for (let y=0; y<h; y++) {
+        const dy=(h-y-.5)/dpr-lens.y;
+        const dx=Math.sqrt(Math.max(0,lens.radius*lens.radius-dy*dy));
+        const left=(lens.x-dx)*dpr, right=(lens.x+dx)*dpr;
+        for (let x=0; x<w; x++) if (pixels[(y*w+x)*4+3]) {
+          total++;
+          if (x+.5>=left && x+.5<right) interior++;
+        }
+      }
+      reference = {time:frameTime, character:!!lastFrame.character, other:interior/Math.max(1,total),
+        intro:lastFrame.intro ?? 1, dissolve:lastFrame.dissolve};
+    }
+    window.dispatchEvent(new CustomEvent('stage-lens', {detail:{
+      time:frameTime, character:!!lastFrame.character, value, measurement,
+    }}));
+    return value;
+  }
   return {
-    cellCss, poll, render, difference, characterShare,
+    cellCss, poll, render, difference,
+    characterShare: new URLSearchParams(location.search).has('debug') ? debugShare : characterShare,
     useMesh(data: MeshData) {
       mesh = meshPasses(gl,data);
       ready = false;
