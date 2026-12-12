@@ -6,6 +6,7 @@ import { selectedModel, modelEvent, reportPrint } from './model';
 import type { Character } from './character';
 import { letterPlayback } from './letter';
 import { makePrint } from './print';
+import { ghostPass } from './engine/ghost';
 import { residentMesh, still } from './sources';
 import registration from '../../public/media/bust.json?raw';
 import type { BustInfo } from './deform';
@@ -59,6 +60,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   let pointerOverPage = false;
   const ring = root.querySelector<HTMLElement>('.lens-ring')!;
   const ghost = heroDock.querySelector<HTMLElement>('.arrival-ghost')!;
+  let backdrop: ReturnType<typeof ghostPass> | undefined;
   let last = 0,
     lastMove = openingPointer?.timeStamp ?? -Infinity;
   let wasHolding = false;
@@ -332,7 +334,10 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       }
     } else lensOpen=0;
     ring.hidden=!lens;
-    if (!docked && exit<1) print.background(ghost,time);
+    if (!docked && exit<1 && bounds[0].bottom>0 && bounds[0].top<height) {
+      backdrop ??= ghostPass(ghost);
+      backdrop.draw(time);
+    }
     print.render({character:tile,lens,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect, keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light:seal ? sealLight : light, rings:rings.frame(time), dissolve:Math.max(dissolve,roomDissolve,modelDissolve), cellCss, seal},time);
     reportPrint(lens ? print.characterShare() : Number(!!tile));
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
@@ -380,6 +385,8 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     root
       .querySelectorAll<HTMLElement>('.proof-pins li')
       .forEach((li) => li.style.removeProperty('pointer-events'));
+    backdrop?.dispose();
+    backdrop = undefined;
     print?.dispose();
     print = undefined;
   }
