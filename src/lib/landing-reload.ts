@@ -87,7 +87,11 @@ export function restoreLandingShell(
     }
 
     if (document.readyState !== 'complete') {
-      window.addEventListener('pageshow', () => { history.scrollRestoration = 'auto'; }, { once: true });
+      // Chrome can apply its own saved offset *after* pageshow listeners
+      // return. Keep this navigation manual until that traversal has ended.
+      window.addEventListener('pageshow', () => {
+        window.setTimeout(() => { history.scrollRestoration = 'auto'; }, 0);
+      }, { once: true });
       history.scrollRestoration = 'manual';
     }
     film.dataset.stage = saved.stage ? 'on' : 'still';
