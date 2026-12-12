@@ -106,9 +106,27 @@ main:not([data-archive-mode=shelf]) .print-stage { visibility:hidden; }
 .arrival .dock { width:var(--still-width); margin:auto; }
 .arrival [data-dock=arrive] { container-type:inline-size; }
 .arrival-ghost {
-  --block:round(up, calc(100cqw * 700 / 540 / 21), 1px);
-  position:absolute; left:calc(50% - 8 * var(--block)); top:calc(50% - 10.5 * var(--block));
+  /* Transparent rows below the last ink in the native 324 px posters. */
+  --matte:27px;
+  --block:round(up, calc((100cqw * 700 / 540 - var(--matte)) / 21), 1px);
+  position:absolute; left:calc(50% - 8 * var(--block)); bottom:var(--matte);
   width:calc(16 * var(--block)); height:calc(21 * var(--block)); pointer-events:none;
+}
+html[data-model=character] .arrival-ghost { --matte:32px; }
+@container (width = 270px) {
+  .arrival-ghost { --matte:23px; }
+  html[data-model=character] .arrival-ghost { --matte:26px; }
+}
+@container (width = 216px) {
+  .arrival-ghost { --matte:18px; }
+  html[data-model=character] .arrival-ghost { --matte:20px; }
+}
+@container (width < 216px) {
+  .arrival-ghost { --matte:calc(100cqw * 46 / 540); }
+  html[data-model=character] .arrival-ghost { --matte:calc(100cqw * 20 / 216); }
+}
+.film[data-stage=on] .arrival-ghost {
+  --block:var(--live-block); bottom:var(--live-foot); left:calc(var(--live-center) - 8 * var(--block));
 }
 .arrival-ghost > svg { position:absolute; }
 .arrival-ghost :is(img,canvas) { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; }

@@ -148,6 +148,13 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     if (!width || !height) { schedule(); return; }
     if (!layout || width !== layoutWidth || height !== layoutHeight) {
       layout = measureLayout(width,height);
+      // Frame the backdrop from the upright print, independent of the head's turn.
+      const {eyeY,headPx,cx} = layout.hero;
+      const crown = eyeY - mesh.crown * headPx;
+      const dock = box(heroDock), pin = box(openingPin);
+      ghost.style.setProperty('--live-block', Math.ceil(Math.max(dock.h,height-crown)/21)+'px');
+      ghost.style.setProperty('--live-foot', (dock.y+dock.h-pin.y-height)+'px');
+      ghost.style.setProperty('--live-center', (pin.x+cx-dock.x)+'px');
       layoutWidth = width; layoutHeight = height;
     }
     const elapsed = Math.max(0, (time - last) / 1000);

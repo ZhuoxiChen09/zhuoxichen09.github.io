@@ -41,6 +41,14 @@ void main(){
       gl.uniform1f(pass.uniforms.uBeat,now/1000);
       gl.drawArrays(gl.TRIANGLES,0,3);
       gl.readPixels(0,0,16,21,gl.RGBA,gl.UNSIGNED_BYTE,frame.data);
+      // A connected pair keeps both of its members. Removing a singleton
+      // cannot disconnect any other light cell, including at row boundaries.
+      const pixels=frame.data;
+      for (let i=0;i<pixels.length;i+=4) {
+        if (pixels[i]!==31 || pixels[i-64]===31 || pixels[i+64]===31 ||
+          (i%64>0 && pixels[i-4]===31) || (i%64<60 && pixels[i+4]===31)) continue;
+        pixels.set([23,82,54],i);
+      }
       ctx.putImageData(frame,0,0);
       if (!surface.isConnected) host.append(surface);
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
