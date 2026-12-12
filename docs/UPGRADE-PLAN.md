@@ -41,8 +41,9 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **P12a-fix** | A stable gate (each Character file once), the Character printed at every dock's grid, copy clear of the figure | Codex on the owner's PC; resume prompt below | **done with carry-over** (7 Dec 2026, reviewed on `4262554`: items 1, 2 and 3R accepted in the motion layout; GitHub is red on `main` because 3R makes a deep entry fall back to the still layout; item 1 breaks the Character's still layout; the Character cannot be read at the stamp and the seal). Carry-over in P12a-fix-b |
 | **P12a-fix-b** | `main` green again: deep entry keeps the stage, two timing checks read fresh frames; the Character's still layout in its box; the Character legible at the stamp and the seal; a faster clearance sweep | Codex on the owner's PC; prompt below (the owner pasted it from Claude's chat on 7 Dec, because the pre-push hook blocked this docs commit while `main` was red) | **done** (8 Dec 2026, reviewed on `f0a4c04`: items 1–6 accepted; GitHub green on `87b18f7` and `f0a4c04`, about 8 min wall time across the shards; fresh-clone `npm run verify` 416 checks, 1,161 s). One note carried into P12b |
 | **P12b** | The instrument hero: dot-matrix name, model card, live readout with "let the model pick", cursor lens, ghost layer | Codex on the owner's PC; prompt below | **done with carry-over** (12 Dec 2026, reviewed on `e070c44`: the name, readout, pick, lens and seal accepted; the ghost reads as a box, and the model card pushes the still layout's portrait below the fold). Carry-over in P12b-fix |
-| **P12b-fix** | The ghost as a layer, not a box; the still layout's hero back in the first screen; the readout's two values; a cheaper lens and ghost; an intermittent reduced-motion reload | Codex on the owner's PC (no media needed); prompt below | ready (brief written 12 Dec 2026) |
-| **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex | after P12b-fix is marked done |
+| **P12b-fix** | The ghost as a layer, not a box; the still layout's hero back in the first screen; the readout's two values; a cheaper lens and ghost; an intermittent reduced-motion reload | Codex on the owner's PC (no media needed); prompt below | **done with carry-over** (12 Dec 2026, reviewed on `9985b2f`: the ghost, the CPU ghost, the still fold, the Output lines, the reload and the checks accepted; the lens readout is cheap now, but it shows the wrong model while the print dissolves back in). Carry-over in P12b-fix-b |
+| **P12b-fix-b** | The lens readout through dissolves: an area average, not a few taps | Codex on the owner's PC (no media needed); prompt below | ready (brief written 12 Dec 2026) |
+| **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex | after P12b-fix-b is marked done |
 | P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
 | P9 | Identity clips: paint-back and Letter handoff | D1-approved still + Kling A and E; runs on the owner's PC | waiting for D1 and clips |
 | L | Launch: final QA, then deploy the full site | everything you want shipped + the owner's "launch" | last |
@@ -71,6 +72,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 - P12a-fix-b: the P12a-fix files, plus the breath and wake checks in `scripts/verify-landing.mjs` (how they sample, not their thresholds)
 - P12b: `src/components/DotWord.tsx`, `src/lib/dotfont.ts`, `src/components/HeroSlot.tsx`, `src/stage/**`, the `arrival`, `modelCard` and `readout` blocks of `src/content.ts`, stage checks
 - P12b-fix: `src/stage/engine/ghost.ts` and its hook-up in `src/stage/print.ts` and `src/stage/Stage.ts`, the lens share in `src/stage/print.ts`, `src/lib/landing-reload.ts` (item 6 only), the ghost markup in `src/components/HeroSlot.tsx`, the hero, model-card and ghost rules in `src/stage/stage.css` and `src/index.css`, `src/components/DotWord.tsx` (layout only), the `readout` block of `src/content.ts`, `scripts/verify-hero.mjs`
+- P12b-fix-b: the lens share in `src/stage/print.ts` (`characterShare` and its targets), `src/stage/Stage.ts` (only to keep the loop running while a read is pending), the debug hooks that expose the share, `scripts/verify-hero.mjs`
 - P12c: `src/stage/engine/forward.ts`, its hook-up in `src/stage/`, the Skip button and captions in `src/components/HeroSlot.tsx`, the `intro` block of `src/content.ts`, stage checks
 - P7: `scripts/scan/`, `scripts/pack-bust.mjs`, `public/media/bust.*`, `src/stage/sources.ts`, `src/stage/deform.ts`, `src/stage/anchors.ts`, `src/stage/Stage.ts`, `src/stage/print.ts`, and the bust checks it adds to `scripts/verify-landing.mjs`
 
@@ -372,7 +374,7 @@ ACCEPTANCE
 
 **Review of P12-H (old `ac78d13` → new `5ba842f`, same tree `5de0db7`): done.** Checked on a fresh full clone: 103 commits, all with noreply author and committer addresses; no retired photo paths in any commit; none of the 401 blobs matches the nine denied SHA-256 hashes in `scripts/verify-public.mjs`; the owner's personal address is in no blob or commit message; the remote has only `main`, no tags and no forks. CI went green again on `7828005` after the wake check was changed to count frames (GitHub's software WebGL runs at 75–150 ms a frame). Still open: GitHub Support must dereference `refs/pull/1..9/head`, which still serve the old commits, and purge cached views. When Support replies, Claude checks `git ls-remote origin 'refs/pull/*'`, fetches `refs/pull/1/head` into a throwaway repo (then deletes it), and checks that `/commit/ac78d13` and `/commit/dd88e82` return 404. Only after that does the owner delete the two backups on their PC. Until then, no new pull requests.
 
-**Order:** P12-0 → P12-H → P7-fix-b (with P12-0-fix beside it) → P7-fix-c → P7-fix-d → P7-fix-e → C2 → C2-fix → P12a → P12a-fix → P12a-fix-b → P12b → P12c. (Updated 4 Dec 2026: the P12a brief is now public in this file, because it quotes no licensed numbers; the builder reads the Scrolltide prompts through its own MCP, as for P11a. P12b and P12c follow the same rule.) Claude reviews each in a browser before the next. The P7-fix-b and P12a – P12c prompts quote licensed numbers, and the P12-H prompt maps where the old photos live, so those are not in this repo; the owner pastes them from Claude's private copy. P12-0-fix quotes neither, so its prompt is below.
+**Order:** P12-0 → P12-H → P7-fix-b (with P12-0-fix beside it) → P7-fix-c → P7-fix-d → P7-fix-e → C2 → C2-fix → P12a → P12a-fix → P12a-fix-b → P12b → P12b-fix → P12b-fix-b → P12c. (Updated 4 Dec 2026: the P12a brief is now public in this file, because it quotes no licensed numbers; the builder reads the Scrolltide prompts through its own MCP, as for P11a. P12b and P12c follow the same rule.) Claude reviews each in a browser before the next. The P7-fix-b and P12a – P12c prompts quote licensed numbers, and the P12-H prompt maps where the old photos live, so those are not in this repo; the owner pastes them from Claude's private copy. P12-0-fix quotes neither, so its prompt is below.
 
 **Review of P7-fix-b (`74093a8` – `f2485e4`): done with carry-over.** Fresh clone: `npm ci` and `npm run verify` pass (186 checks, 200 s). GitHub checks are green on `f2485e4`. All twelve commits carry the noreply author. The `valente` line is the only vendor change; no prompt text or template code is in the tree. Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion: no page errors, and the only images requested are `bust-fallback.webp` and the six schematic covers.
 - Accepted: (1) with the poster blocked, all five portrait imgs keep their box, opacity 0 and the alt text, in the still layout at 1440 reduced and 390; (2) the full turn reaches a clean profile at −72° with no neck tear; the corner checks hold pins within 1.5 px; (3) the shadow and scene share the key; (4) the lime rim is back as a thin line on the right contour; the face box stays within budget; (7) – (9) the scan band, the "Loading scan · NN%" readout, the 1.1 s reveal, Replay as a real button (hidden in the still layout), and the 450 ms role band; (10) the dissolve; (11) dial ticks at 0° and ±72° and a nod indicator.
@@ -490,6 +492,61 @@ ACCEPTANCE
 - (7) Checks: accepted. Each new check names what it measures. None covers the ghost's place against the print, the still layout's fold, or the lens's readback cost. P12b-fix adds those.
 - Seen after the review: the pre-push gate for this docs commit failed once at "reload reduced motion" (7520 → 5421) on the same code, then passed 12 of 12 alone. P12b-fix item 6 finds the cause.
 - Carry-over: P12b-fix (brief below).
+
+**Review of P12b-fix (`b147328` – `9985b2f`, pushed 12 Dec 2026; reviewed the same day on DC-Gaming): done with carry-over.** Seven commits, all with the noreply author, one per brief item. They touch only the phase's files: the `readout` block of `content.ts`, `landing-reload.ts`, `Stage.ts`, `ghost.ts`, `print.ts`, `stage.css` and `verify-hero.mjs`. No new dependency, no Scrolltide text. **GitHub is green on `9985b2f`** (12 min 28 s, inside the 15 min cap). Claude built locally (`check`, `lint` and `build` pass) and ran a browser pass with Playwright on SwiftShader and on the Intel UHD GPU (ANGLE D3D11), at 1440×900 and 1024×768 in both models, then 1440×900 and 1024×768 with reduced motion and 390×844, each in both models, scrolling the page forward and back. It compared against a build of `564e13b` (the same `src/` as `e070c44`). No page errors anywhere. Codex's phase report was not in front of Claude, so item 3's own frame times and item 6's stated cause are not checked here; Claude's own measurements are below.
+- (1) Ghost placement: accepted. In the motion layout at 1440×900 the ghost is 560×735 at (440, 165): its foot is on the floor at 900, its top is above the printed crown (170), and it is centred on the head at x 720. At 1024×768 it is 416×546 at (304, 222), with its foot at 768 and the crown at 251. Both models match. The lighter rows now run down to the floor, so they read as a stepped shadow of the shoulders rather than a box behind the chest. In 25 samples over 5 s, both sizes and both models, there are no lone blocks. In the still layout the ghost's foot sits on the poster's last ink (1440: 814 against an 841 box) and it is centred on the poster. Note: the still layout's `--matte` values in `stage.css` (27/32, 23/26 and 18/20 px per poster width and model) were measured by hand from today's posters. If a poster is re-encoded they must be measured again; the new still-placement check catches a mismatch at 1440, 1024 and 390.
+- (2) CPU ghost: accepted. `ghost.ts` has no WebGL left, and it draws only while Arrive is on screen. With the pointer parked off the figure there are 0 `readPixels` calls in 5 s, where `e070c44` made 28.
+- (3) Cheaper lens: **cost accepted, but the readout is not correct during dissolves.** On the Intel GPU at 1440×900, with the lens parked for 5 s: `e070c44` had a 16.7 ms median frame and a 33.3 ms 95th percentile, with 65 reads (197 MB). `9985b2f` has a 16.7 ms median and a 16.7 ms 95th percentile, with 37 reads of 64×64 (0.6 MB). Parked values: p(specimen) 0.93–0.94 with the Specimen and p(character) 0.94–0.95 with the Character at 1440; 0.92 and 0.93 at 1024. These are within ±0.02 of `e070c44`. **Not accepted:** with the lens parked on the head, scrolling down 1,400 px and back to the top makes the print dissolve back in, and during that the readout flips to the model that is not shown. With the Character, it writes p(character) 0.00–0.01 for 0.3–0.7 s on the Intel GPU and about 1.8 s on SwiftShader. At the same moments `e070c44` writes 0.97 and then 0.95. Claude's reading of the cause: `blitFramebuffer(…, LINEAR)` from the full buffer to 64×64 takes about four texels from each 22×14 px bin. That is point sampling, not an area average. While the print is a sparse scatter, the taps outside the lens mostly miss ink but the lens interior is dense, so the share inside the lens goes to 1.
+- (4) Still layout in the first screen: accepted. The card moved to a right-hand column at (1127, 96), 255×216. With reduced motion the poster box is at y 421–841 at 1440×900 (the same as `340a58a`) and at 334–754 at 1024×768. At 390×844 it is at 465–815. "Zhuoxi" starts at the eyebrow's x at all three sizes (58, 41, 22). The card is the topmost hero block at every size and holds the hero's first focus stop, so the visual order and the DOM order agree.
+- (5) Output lines: accepted. It shows two lines in every layout, with no "·", and each value is still one `textContent` write.
+- (6) Reduced-motion reload: accepted on evidence. Claude's reload run at 6× CPU throttling passed 20 of 20 on `9985b2f`. It also passed 10 of 10 on `e070c44`, so that harness does not reproduce the original failure. The fix keeps scroll restoration manual for one task after `pageshow`, which fits the symptom (the browser applying its own offset late).
+- (7) Checks: accepted. Each new check names what it measures. The readback check counts the calls and their sizes, but nothing checks the readout while the print changes. P12b-fix-b adds that.
+- Carry-over: P12b-fix-b (brief below).
+
+## P12b-fix-b — The lens readout through dissolves
+
+This brief quotes no licensed numbers.
+
+```text
+You are the builder. Phase: P12b-fix-b — the lens readout through dissolves.
+
+SETUP (do this first)
+- Work in C:\Users\chenz\OneDrive\Desktop\Github\zhuoxichen09.github.io on DC-Gaming, on main. (On DC-WORKING, use C:\Users\chenz\Desktop\Github\zhuoxichen09-post-p12h instead. Never use a pre-P12-H clone: `git cat-file -t ac78d13` must fail.)
+- Run: git status --short   (must be empty; if not, stop and ask)
+- Run: git pull --rebase   (main must contain Claude's commit "Review P12b-fix and brief P12b-fix-b")
+- Run: npm ci
+- Read AGENTS.md first; it wins over this prompt. Then "Review of P12b-fix" in docs/UPGRADE-PLAN.md. No Scrolltide prompt is needed.
+- git pull --rebase again before every push. Never force-push, never --no-verify. Stage files by name.
+
+Files you own: the lens share in src/stage/print.ts (characterShare, its targets and buffers); src/stage/Stage.ts, only to keep the loop running while a read is pending; the ?debug hooks that expose the share; scripts/verify-hero.mjs. Touch nothing else. If something else must change, stop and ask.
+
+HOLDS (do not change): everything P12b-fix holds and accepted; the readout's meaning (the share of printed figure cells inside the lens that show the other model), two decimals summing to 1.00, at most 10 writes a second; no readback larger than 64×64 outside ?debug, and no CPU stall waiting for one; 0 readbacks with the pointer off the figure; the lens's look, size, spring and lazy fetch; every existing check.
+
+CONTEXT (measured by Claude on 9985b2f; see "Review of P12b-fix")
+- With the lens parked on the head, scroll down 1,400 px and back to the top. While the print dissolves back in, the readout flips to the model that is not shown. Character: p(character) 0.00–0.01 for 0.3–0.7 s (Intel UHD, D3D11) and about 1.8 s (SwiftShader). e070c44, which read the full buffer, writes 0.97 then 0.95 at the same moments.
+- Likely cause: blitFramebuffer(LINEAR) from the full buffer to 64×64 takes about four texels per 22×14 px bin. It point-samples. A sparse print outside the lens is mostly missed, while the lens interior is dense.
+
+DO (one commit per item)
+
+1. Make the reduction an area average.
+   - Every one of the (at most) 64×64 bins must hold the mean ink alpha of all the drawing-buffer pixels it covers. Use, for example, a box-filter pass, successive halving passes, or a texture copy with generateMipmap. Your choice; say which in the commit, and why it is cheap.
+   - Keep the readback asynchronous (PIXEL_PACK_BUFFER and a fence, as now). If the stage would stop its loop while a read is pending, keep it running until the read lands, or drop the read and measure on the next frame, so the shown value never stays stale while the print is still.
+   - Parked values stay within ±0.02 of e070c44's (0.93/0.07 Specimen at 1440, 0.92/0.08 at 1024).
+   - Cost: with the lens parked at 1440×900 on a hardware GPU (name it), the median frame time is no more than 1 ms above the pointer-off-figure median. Report both.
+
+2. Check. Add to verify-hero, and show that it fails on 9985b2f (say how):
+   - In ?debug, expose a full-buffer reference share computed the old way (debug only, never in a normal load) for the same frame as each new measurement.
+   - At 1440×900 and 1024×768, both models: park the lens on the head, scroll down 1,400 px and back to the top, and record every measurement over the next 2.5 s. Every value is within ±0.05 of the reference for its frame, and the shown model's probability never drops below 0.5.
+   - The same rule holds through the opening reveal, with the pointer already on the head at load.
+   - The existing readback check still passes.
+
+ACCEPTANCE
+- npm run verify passes on a clean install; GitHub checks green on your last push.
+- Browser pass at 1440×900 and 1024×768, both models: the lens parked through a scroll down and back, and through the opening reveal. Screenshots outside the repo, paths listed.
+- Commit messages say what changed and why (AGENTS.md §4).
+- Do not deploy. Claude reviews.
+- Report per AGENTS.md §5, plus the frame times from item 1 (with the GPU named), and the before and after from item 2.
+```
 
 ## P12b-fix — The ghost as a layer, the still hero in the first screen, a cheaper lens
 
