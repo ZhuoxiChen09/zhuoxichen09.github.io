@@ -91,7 +91,7 @@ main:not([data-archive-mode=shelf]) .print-stage { visibility:hidden; }
 .arrival .eyebrow { color:var(--color-sun); margin-bottom:7px; }
 .name-type { display:block; font:400 clamp(54px,7.4vw,122px)/.9 var(--font-display); letter-spacing:-.055em; }
 .name-type { position:relative; width:max-content; background-size:100% 100%; background-repeat:no-repeat; }
-.name-left .name-type { margin-left:auto; }
+.film:is([data-stage=on],[data-stage=loading]) .name-left .name-type { margin-left:auto; }
 .name-type canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .name-type[data-painted] > span { opacity:0; }
 .arrival:has(.name-type[data-lit]) .eyebrow,
@@ -181,6 +181,21 @@ html[data-model=character] .film[data-stage=on] [data-portrait=specimen] { displ
 .film:not([data-stage=on],[data-stage=loading]) .name-left { align-self:start; }
 .film:not([data-stage=on],[data-stage=loading]) .name-right { padding-top:23px; }
 .film:not([data-stage=on],[data-stage=loading]) .arrival .dock { margin:12px auto; }
+@media (min-width:900px) {
+  /* Let the card share the first row with the name. On short screens
+     reduce the space above the name before pushing the poster down. */
+  .film:not([data-stage=on],[data-stage=loading]) #hero {
+    --name-inset:clamp(0px,100svh - 742px,107px);
+    grid-template-columns:auto 1fr 255px;
+  }
+  .film:not([data-stage=on],[data-stage=loading]) #hero .definition {
+    grid-column:3; grid-row:1; align-self:start; margin:0;
+  }
+  .film:not([data-stage=on],[data-stage=loading]) #hero .name-left { padding-top:var(--name-inset); }
+  .film:not([data-stage=on],[data-stage=loading]) #hero .name-right {
+    align-self:start; padding-top:calc(23px + var(--name-inset));
+  }
+}
 @media (min-width:900px) and (max-width:1150px) {
   .film:is([data-stage=on],[data-stage=loading]) .arrival-lede { max-width:min(34vw,34ch); bottom:3svh; font-size:14px; }
   .film:is([data-stage=on],[data-stage=loading]) .figure-caption { bottom:3svh; }
