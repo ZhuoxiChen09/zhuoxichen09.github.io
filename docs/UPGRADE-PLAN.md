@@ -40,8 +40,9 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **P12a** | Two models: the Character (cartoon as a palette pixel print), the Specimen/Character switch, the cartoon assets | Codex on the owner's PC; needs `kling/character-idle.mp4` in site-materials | **done with carry-over** (5 Dec 2026, reviewed on `3e627e0`: the prints, switch, pre-paint, Measure hand-off and still posters accepted; the gate is flaky, the Character is decimated at every dock but 1440, and it covers copy in the Aside room). Carry-over in P12a-fix |
 | **P12a-fix** | A stable gate (each Character file once), the Character printed at every dock's grid, copy clear of the figure | Codex on the owner's PC; resume prompt below | **done with carry-over** (7 Dec 2026, reviewed on `4262554`: items 1, 2 and 3R accepted in the motion layout; GitHub is red on `main` because 3R makes a deep entry fall back to the still layout; item 1 breaks the Character's still layout; the Character cannot be read at the stamp and the seal). Carry-over in P12a-fix-b |
 | **P12a-fix-b** | `main` green again: deep entry keeps the stage, two timing checks read fresh frames; the Character's still layout in its box; the Character legible at the stamp and the seal; a faster clearance sweep | Codex on the owner's PC; prompt below (the owner pasted it from Claude's chat on 7 Dec, because the pre-push hook blocked this docs commit while `main` was red) | **done** (8 Dec 2026, reviewed on `f0a4c04`: items 1–6 accepted; GitHub green on `87b18f7` and `f0a4c04`, about 8 min wall time across the shards; fresh-clone `npm run verify` 416 checks, 1,161 s). One note carried into P12b |
-| **P12b** | The instrument hero: dot-matrix name, model card, live readout with "let the model pick", cursor lens, ghost layer | Codex on the owner's PC; prompt below | ready (brief written 8 Dec 2026) |
-| **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex | after P12b is marked done |
+| **P12b** | The instrument hero: dot-matrix name, model card, live readout with "let the model pick", cursor lens, ghost layer | Codex on the owner's PC; prompt below | **done with carry-over** (12 Dec 2026, reviewed on `e070c44`: the name, readout, pick, lens and seal accepted; the ghost reads as a box, and the model card pushes the still layout's portrait below the fold). Carry-over in P12b-fix |
+| **P12b-fix** | The ghost as a layer, not a box; the still layout's hero back in the first screen; the readout's two values; a cheaper lens and ghost; an intermittent reduced-motion reload | Codex on the owner's PC (no media needed); prompt below | ready (brief written 12 Dec 2026) |
+| **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex | after P12b-fix is marked done |
 | P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
 | P9 | Identity clips: paint-back and Letter handoff | D1-approved still + Kling A and E; runs on the owner's PC | waiting for D1 and clips |
 | L | Launch: final QA, then deploy the full site | everything you want shipped + the owner's "launch" | last |
@@ -69,6 +70,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 - P12a-fix: the P12a files, plus a new text-clearance check in `scripts/verify-character.mjs` or `scripts/verify-rooms.mjs`
 - P12a-fix-b: the P12a-fix files, plus the breath and wake checks in `scripts/verify-landing.mjs` (how they sample, not their thresholds)
 - P12b: `src/components/DotWord.tsx`, `src/lib/dotfont.ts`, `src/components/HeroSlot.tsx`, `src/stage/**`, the `arrival`, `modelCard` and `readout` blocks of `src/content.ts`, stage checks
+- P12b-fix: `src/stage/engine/ghost.ts` and its hook-up in `src/stage/print.ts` and `src/stage/Stage.ts`, the lens share in `src/stage/print.ts`, `src/lib/landing-reload.ts` (item 6 only), the ghost markup in `src/components/HeroSlot.tsx`, the hero, model-card and ghost rules in `src/stage/stage.css` and `src/index.css`, `src/components/DotWord.tsx` (layout only), the `readout` block of `src/content.ts`, `scripts/verify-hero.mjs`
 - P12c: `src/stage/engine/forward.ts`, its hook-up in `src/stage/`, the Skip button and captions in `src/components/HeroSlot.tsx`, the `intro` block of `src/content.ts`, stage checks
 - P7: `scripts/scan/`, `scripts/pack-bust.mjs`, `public/media/bust.*`, `src/stage/sources.ts`, `src/stage/deform.ts`, `src/stage/anchors.ts`, `src/stage/Stage.ts`, `src/stage/print.ts`, and the bust checks it adds to `scripts/verify-landing.mjs`
 
@@ -477,6 +479,94 @@ ACCEPTANCE
 - (4) The stamp and the seal: accepted. Both print with 2 CSS px cells and frame the head and shoulders; the stamp reads as a pixel face at 1440 and 1024, and the seal reads as a head once settled. **Note carried into P12b:** after a jump scroll to Education with the Character, the seal was still a sparse scatter of cells 2.5 s later at both sizes and had resolved by 10 s. Measure the seal's settle time after a jump (both models) and fix it if it is over 1.2 s, since that is also the clearance sweep's cap.
 - (5) Gate time: accepted. Six clearance shards on separate runners; the slowest job (landing) took 468 s and the whole run about 8 minutes, inside the 15-minute target.
 - (6) Checks: accepted.
+
+**Review of P12b (`308b25c` – `e070c44`, pushed 8 Dec 2026; reviewed 12 Dec on DC-Gaming): done with carry-over.** Eight commits, all with the noreply author, one per brief item plus one check fix, touching only the phase's files (`src/stage/engine/layout.ts` and `src/stage/sources.ts` are inside `src/stage/**`). No new dependency and no Scrolltide text in the tree. **GitHub is green on `e070c44`** (13 min 45 s); it was red on `24c0e9c` and `e070c44` fixed it by sampling the lens readout after the parked print settles, with the threshold unchanged. Locally on DC-Gaming, a fresh `npm ci` and `npm run verify` on `e070c44` passed every check it reached (402, no failure) before Claude stopped it in the clearance sweeps; the pre-push gate for this docs commit then ran the full `npm run verify` on the same code. Browser pass by Claude on a local build at 1440×900 and 1024×768 in both models, 390×844 and 1440 with reduced motion in both models, with Playwright and the app's browser pane, and the still layout compared with `340a58a`. No page errors anywhere.
+- (1) Dot-matrix name: accepted. Both words paint as paper dots on their canvas at 1440 and 1024, cell 5 CSS px at 1440 (the 4 px floor holds); the spans hide only after the paint. With the pointer parked over "Chen", the lime dots stay within the 6% cap, and the eyebrow turns paper while the name is lit, so the hero keeps its lime budget. Lime dots are also the largest, so they are 14.8% of the lit ink pixels at 1440. That reads as a highlight on one stroke and is fine. The dots near the top left of the "Z" are Newsreader's own serif, not a stray mark.
+- (2) Model card: accepted in the motion layout. The four rows come from `content.ts`, are real text before hydration, and the gate's clearance checks pass with the card's new box. **Not accepted in the still layout:** the card is 216 px tall where the definition was 85 px, so everything under it moves down 131 px. At 1440×900 with reduced motion the hero poster box now runs from y 553 to 973, past the 900 px fold (on `340a58a` it was 421 – 841, all in the first screen), and the lede moves from y 1250 to 1382. At 390×844 the poster still fits (465 – 815) but "Zhuoxi" now starts at x 78 instead of the column edge at 22, because `.name-left .name-type { margin-left:auto }` applies in the still layout too.
+- (3) Readout and pick: accepted. At rest it reads 1.00 for the shown model in both models. Six presses at 1440 each ran a visible 1.2 s inference with the button disabled, then gave "Kept Specimen" three times, "Picked Character", "Kept Character" and "Picked Specimen", saving `portrait-model` only on a change. On a phone the pick is instant and announced. Small: the Output value wraps after the middle dot at every size ("p(specimen) 1.00 ·" / "p(character) 0.00"), which leaves the dot hanging at the end of a line.
+- (4) Lens: accepted in behaviour. In both models the lens shows only the other model inside a paper ring, the readout moves to 0.93 / 0.07 at 1440 and 0.92 / 0.08 at 1024, and the other model is fetched only on the first entry into the dock. **Cost:** `characterShare()` in `src/stage/print.ts` reads back the whole drawing buffer (2138×1350 RGBA, 11.5 MB at 1440×900) every 120 ms and loops over every pixel in JavaScript. With the lens parked on the head, the page read back 160.7 MB in 5 s; with the pointer off the figure, it read back nothing. That stalls the GPU about eight times a second, only to print two decimals. Note for the owner: the first lens on a Specimen visit fetches the Character's `idle.webp` (761,548 bytes); on a Character visit it fetches `bust.bin` (about 1.55 MB). The brief allowed both.
+- (5) Ghost: accepted on tones, resolution and the still fallback (16×21, two greens, nearest neighbour, static under reduced motion and on phones). **Not accepted as composed:** it is sized and placed from the dock, not from the live print. At 1440×900 the ghost is 560×735 at (440, 108), so its foot is at y 843 while the print runs to the floor at 900; at 1024×768 its foot is at 715 against 768. The photo's lighter shoulder rows end in a hard horizontal edge across the chest, so in both models the figure appears to stand in front of a pale stepped box. At 1024 single lighter blocks also float alone above the head (around x 408 – 487, y 195 – 245) and look like a rendering fault. At 390 the ghost runs 3 px past the poster box and shows as a pale strip under the printed base. The pass also draws on the GPU and then reads its 16×21 result back with `readPixels` every 180 ms. That is cheap in bytes, but it is one more GPU stall, for 336 values the CPU can compute directly.
+- (6) Seal settle time: accepted on the gate's new check (`9f49176`, both models, both sizes, ≤ 1.2 s). Not re-timed by hand.
+- (7) Checks: accepted. Each new check names what it measures. None covers the ghost's place against the print, the still layout's fold, or the lens's readback cost. P12b-fix adds those.
+- Seen after the review: the pre-push gate for this docs commit failed once at "reload reduced motion" (7520 → 5421) on the same code, then passed 12 of 12 alone. P12b-fix item 6 finds the cause.
+- Carry-over: P12b-fix (brief below).
+
+## P12b-fix — The ghost as a layer, the still hero in the first screen, a cheaper lens
+
+This brief quotes no licensed numbers. Claude's design decisions (12 Dec 2026) are marked; the owner can overrule any of them.
+
+```text
+You are the builder. Phase: P12b-fix — the ghost as a layer, the still hero in the first screen, a cheaper lens.
+
+SETUP (do this first)
+- Work in C:\Users\chenz\OneDrive\Desktop\Github\zhuoxichen09.github.io on DC-Gaming, on main. (On DC-WORKING, use C:\Users\chenz\Desktop\Github\zhuoxichen09-post-p12h instead. Never use a pre-P12-H clone: `git cat-file -t ac78d13` must fail.)
+- Run: git status --short   (must be empty; if not, stop and ask)
+- Run: git pull --rebase   (main must contain Claude's commit "Review P12b and brief P12b-fix")
+- Run: npm ci
+- No media changes in this phase, so npm run materials:sync is not needed.
+- Read AGENTS.md first; it wins over this prompt. Then the P12b brief and "Review of P12b" in docs/UPGRADE-PLAN.md. No Scrolltide prompt is needed. If you reopen dither-ripple or lantern for reference, take mechanisms only and never paste their text or code.
+- git pull --rebase again before every push. Never force-push, never --no-verify. Stage files by name.
+
+Files you own: src/stage/engine/ghost.ts and its hook-up in src/stage/print.ts and src/stage/Stage.ts; the lens share in src/stage/print.ts (characterShare) and its caller; the ghost markup in src/components/HeroSlot.tsx; the hero, model-card, name and ghost rules in src/stage/stage.css and src/index.css; src/components/DotWord.tsx (layout only, not the lighting); the readout block of src/content.ts; scripts/verify-hero.mjs; for item 6 only, src/lib/landing-reload.ts and the restore path it drives. Touch nothing else. If something else must change, stop and ask.
+
+HOLDS (do not change): everything P12b's HOLDS list names; the name lighting and its 6% lime cap; the pick's behaviour and strings; the lens's look, size, spring and lazy fetch; the ghost's 16×21 resolution, nearest-neighbour blocks, two tones (#175236 and #1f5c3e) and slow waves; the motion layout's card position; every existing check, unchanged unless an item below says otherwise (and then say why in the commit).
+
+CONTEXT (measured by Claude on e070c44; see "Review of P12b")
+- Ghost, motion layout: sized and placed from the Arrive dock. 1440×900: 560×735 at (440,108), foot at y 843 while the print reaches the floor at 900. 1024×768: foot at 715 against 768. The lighter shoulder rows end in a hard horizontal edge across the chest, so the figure seems to stand in front of a pale stepped box (both models). At 1024, single lighter blocks float alone above the head.
+- Ghost, still layout: at 390×844 it overhangs the poster box by 3 px and shows a pale strip under the printed base.
+- Ghost cost: drawn by a WebGL pass and read back with readPixels (16×21) every 180 ms.
+- Lens cost: characterShare() reads back the whole drawing buffer (11.5 MB at 1440×900) every 120 ms and loops over it in JavaScript: 160.7 MB read back in 5 s with the lens parked on the head.
+- Still layout: the model card is 216 px tall where the definition was 85 px. At 1440×900 with reduced motion the hero poster box is at y 553–973, past the fold (340a58a: 421–841). At 390×844, .name-left .name-type { margin-left:auto } moves "Zhuoxi" from the column edge (x 22) to x 78.
+- Output row: wraps after the middle dot at every size, leaving "·" at the end of a line.
+
+DO (one commit per item, in this order)
+
+1. The ghost stands behind the print, not behind the dock. (Claude's decision.)
+   - Motion layout: place it from the live print's framing, the same numbers heroLayout gives the print. Its bottom row sits on the viewport floor, like the chest. The block size is the smallest whole number of CSS px for which the 21 rows reach from the floor to at least the top of the printed crown, and never less than (dock height / 21). It is centred on the head's x. It follows the layout on resize and stays still as the head turns. Where the reveal starts from the poster's box (P12a), the ghost may start there too and ease to its place with the print.
+   - Still layout: its bottom row sits on the poster's printed base (the poster's last opaque row at the shown size, not the box bottom). It is centred on the poster and never wider than the poster box plus one block on each side.
+   - No lone blocks: in every frame, every lighter block has at least one lighter neighbour above, below, left or right. Waves and single-block steps may only change blocks next to another lighter block. The photo's own outline at rest is unchanged.
+   - Nothing else about the look changes: two tones, nearest neighbour, 16×21, contrast under every text box as in P12b.
+
+2. A cheaper ghost. (Claude's decision; it replaces P12b's "drawn in the stage's WebGL context", which was Claude's wording.)
+   - Compute the 336 block tones on the CPU from ghost.png, read once into an ImageData, and write them into the existing 16×21 2D canvas. Keep the same cadence (no more than every 180 ms), driven by the stage's one clock. Remove the ghost's WebGL program, framebuffer, texture and readPixels.
+   - No work while the stage is idle, off-screen, or scrolled past Arrive.
+
+3. A cheaper lens readout.
+   - The readout's meaning stays as P12b defined it: the share of printed figure cells inside the lens that show the other model. Two decimals, summing to 1.00, written at most 10 times a second.
+   - It must not read back the full drawing buffer. Either compute it from data you already have on the CPU (the lens circle against the print's coverage at cell resolution), or read back at most one small low-resolution target, no more than 64×64 texels, no more than 10 times a second. Your choice. Say which in the commit.
+   - At the same parked lens position the value stays within ±0.02 of e070c44's.
+   - Measure in a normal (headed) Chrome window with hardware WebGL at 1440×900: median and 95th-percentile frame time over 10 s with the pointer parked off the figure, and with the lens parked on the head, before and after. Target: parking the lens adds no more than 1 ms to the median. Report the GPU and driver Chrome used (chrome://gpu).
+
+4. The still layout's hero fits the first screen again.
+   - At 1440×900 and 1024×768 with reduced motion, and at 390×844, in both models: the whole hero poster box is inside the first viewport (its bottom ≤ the viewport height), as on 340a58a. The four card rows stay, with their copy unchanged.
+   - Desktop still layout (900 px and wider): Claude's suggestion is to put the card in the empty right column above the portrait, so the name and portrait return to their 340a58a positions (±8 px). Any layout that meets the rule above, keeps every text box clear of the poster and keeps contrast is fine.
+   - The visual order and the keyboard order agree in the still layout. The motion layout is unchanged.
+   - Name alignment: in the still layout, "Zhuoxi" starts at the eyebrow's x at every width (390: x 22 again). The motion layout keeps margin-left:auto.
+
+5. The Output row on two lines.
+   - Show "p(specimen) 1.00" and "p(character) 0.00" as two lines in every layout, with no visible separator at a line end. Screen readers still hear both values in one row. Strings stay in the readout block of content.ts; the writes stay textContent, at most 10 a second; the sum rule holds.
+
+6. The reduced-motion reload lands short (intermittent).
+   - On DC-Gaming, the pre-push gate for Claude's docs commit (same code as e070c44) failed "reload reduced motion: saved active preference and restored still position (7520 → 5421)". It passed on GitHub, in Claude's earlier full local run, and 12 of 12 times run alone, so it happens only under load. Landing 2,099 px short is not a timing tolerance: something restores the position before the still layout reaches its full height, or moves the page after the restore.
+   - Find the cause (log the saved record, scrollHeight and the restore time under CPU throttling, for example CDP Emulation.setCPUThrottlingRate 6), and fix it in the restore. The check and its ±2 px stay as they are.
+   - Prove it: with 6× CPU throttling, the scenario passes 20 of 20 times. Show how often it failed before the fix under the same throttling.
+
+7. Checks. All existing checks stay green. Add these, and show that each fails when its fix is undone (say how):
+   - ghost place, motion layout, 1440×900 and 1024×768, both models: the ghost's bottom edge is within 1 px of the viewport bottom; its block size is ≥ dock height / 21; its top edge is at or above the top of the printed crown (use the stage's placement data).
+   - ghost place, still layout, 1440 reduced and 390, both models: the ghost's bottom edge is within one block of the poster's last opaque row and not below it.
+   - lone blocks: 25 samples of the ghost canvas over 5 s at 1440×900: no lighter block without a lighter 4-neighbour.
+   - readback: wrap WebGL2RenderingContext.prototype.readPixels in an init script, without ?debug. With the pointer parked off the figure for 3 s: 0 calls. With the lens parked on the head for 3 s: no call larger than 64×64, and the readout still passes P12b's lens check.
+   - still fold: the rule in item 4 at the three sizes and both models, plus "Zhuoxi" at the eyebrow's x in the still layout.
+   - Output row: two lines, no line ends with "·".
+   - The gate still finishes within 15 minutes on GitHub.
+
+ACCEPTANCE
+- npm run verify passes on a clean install; GitHub checks green on your last push.
+- Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion, both models: the hero at rest (the ghost against the floor, no lone blocks), the lens on the face, the still hero in the first screen, the Output row. Scroll the whole page forward and back. Screenshots outside the repo, paths listed.
+- Commit messages say what changed and why (AGENTS.md §4), including any check you change.
+- Do not deploy. Claude reviews.
+- Report per AGENTS.md §5, plus the frame times from item 3 (before and after, with the GPU named), and the cause found in item 6.
+```
 
 ## C2-fix — Case pages readable before the script runs
 
