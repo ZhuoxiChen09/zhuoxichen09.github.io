@@ -305,7 +305,7 @@ async function picks(page,count,motion,label) {
   if(count===20) assert.ok(outcomes.size===2 && drawn.size===2);
   const samples=await page.evaluate(()=>window.pairs);
   assert.ok(samples.every(s=>{
-    const m=/^p\(specimen\) (\d\.\d\d) · p\(character\) (\d\.\d\d)$/.exec(s);
+    const m=/^p\(specimen\) (\d\.\d\d)\np\(character\) (\d\.\d\d)$/.exec(s);
     return m && Math.round(Number(m[1])*100)+Math.round(Number(m[2])*100)===100;
   }));
   const times=await page.evaluate(()=>window.writeTimes);

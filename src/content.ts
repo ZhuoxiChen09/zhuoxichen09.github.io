@@ -107,7 +107,7 @@ export const readout = {
   announce: (model:keyof Pick<typeof models,'specimen'|'character'>, changed:boolean) =>
     (changed ? 'Picked ' : 'Kept ')+models[model],
   values: (characterPercent:number) =>
-    'p(specimen) '+((100-characterPercent)/100).toFixed(2)+' · p(character) '+(characterPercent/100).toFixed(2),
+    'p(specimen) '+((100-characterPercent)/100).toFixed(2)+'\np(character) '+(characterPercent/100).toFixed(2),
 };
 export const letter = {
   caption:'Fig. 3 — Zhuoxi Chen, head study',
