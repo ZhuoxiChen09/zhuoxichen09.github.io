@@ -115,7 +115,9 @@ function Case({ slug }: { slug?: string }) {
           <div className="evidence-rail" aria-hidden="true"><i /></div>
           <section id="question">
             <h2><i aria-hidden="true" />{ui.sections[0]}</h2>
-            <p>{item.inquiry}</p>
+            <p className="inquiry">{item.inquiry.split(/(\s+)/).map((part, i) =>
+              i % 2 ? part : <span key={i}>{part}</span>
+            )}</p>
           </section>
           <section id="method">
             <h2><i aria-hidden="true" />{ui.sections[1]}</h2>

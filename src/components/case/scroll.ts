@@ -87,13 +87,46 @@ function sectionGuide(article: HTMLElement, motion: boolean) {
   };
 }
 
+function readAlong(article: HTMLElement) {
+  const text = article.querySelector<HTMLElement>('.inquiry')!;
+  const words = Array.from(text.querySelectorAll('span'));
+  const stops: number[] = [];
+  article.setAttribute('data-reading', '');
+  return (resized: boolean) => {
+    const top = text.getBoundingClientRect().top;
+    if (resized) {
+      // Distribute groups of three across each actual line of type. This
+      // keeps the words in order when the font loads or the measure changes.
+      const boxes = words.map(word => word.getBoundingClientRect());
+      for (let start = 0; start < boxes.length;) {
+        const row = boxes[start];
+        let end = start + 1;
+        while (end < boxes.length && Math.abs(boxes[end].top - row.top) < 1) end++;
+        const groups = Math.ceil((end - start) / 3);
+        for (let i = start; i < end; i++) {
+          const group = Math.floor((i - start) / 3);
+          stops[i] = row.top - top + row.height * (group + .5) / groups;
+        }
+        start = end;
+      }
+    }
+    const cursor = innerHeight * .55 - top;
+    words.forEach((word, i) => {
+      const distance = cursor - stops[i];
+      if (Math.abs(distance) > 1 || resized) word.classList.toggle('read', distance >= 0);
+    });
+  };
+}
+
 export function bindCase(article: HTMLElement, motion: boolean) {
   const pin = article.querySelector<HTMLElement>('.case-pin');
   const reveal = pin && opening(pin);
   const guide = sectionGuide(article, motion);
+  const read = motion && readAlong(article);
   let frame = 0, resized = true;
   function update() {
     frame = 0;
+    if (read) read(resized);
     guide();
     reveal?.(resized);
     resized = false;
@@ -120,6 +153,7 @@ export function bindCase(article: HTMLElement, motion: boolean) {
   update();
   return () => {
     cancelAnimationFrame(frame);
+    article.removeAttribute('data-reading');
     article.querySelector('.case-body nav [aria-current]')?.removeAttribute('aria-current');
     article.querySelector<HTMLElement>('.evidence-rail i')?.style.removeProperty('height');
     layout.disconnect();
