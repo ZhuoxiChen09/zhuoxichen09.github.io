@@ -23,7 +23,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **A** | Housekeeping: docs, README, email decision, H review fixes | Codex | **done** (1 Dec 2026, reviewed; email removed at the owner's request) |
 | **S** | Scrolltide on every machine: MCP configs, manifest, `scrolltide:sync` | Codex on the owner's PC | **done** (1 Dec 2026, reviewed: both guards fail as they should, OAuth flow matches Scrolltide's server; owner's PC: all 20 prompts present, re-run skips all 20) |
 | **C** | QA pass (Lighthouse, keyboard, screen reader, contrast, budgets, bundle size) | Codex | after P7 (budgets then include the bust); before P11a (both touch the case page) |
-| **P11a** | Case pages: cover pill opens to full bleed, evidence rail, Question read-along | Codex | after S |
+| **P11a** | Case pages: cover pill opens to full bleed, evidence rail, Question read-along; a test shard for the opening | Codex on the owner's PC (no media needed); prompt below | ready (brief rewritten 13 Dec 2026) |
 | **P11b** | Letter: dot-matrix wordmark that lights under the cursor | Codex | after S |
 | **P11c** | 404: dots that the pointer pushes aside | Codex | after P11b |
 | **P7** | Final bust → live dithered bust | `head-final-grey.glb` (private repo); Blender; runs where `npm run materials:sync` works | **failed review** (2 Dec 2026): the mesh and pack are kept; the renderer and layout are redone in P7-fix-a and P7-fix-b |
@@ -56,7 +56,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 - A: `README.md`, `docs/PRD-v3.md` §11 – §12, `docs/OWNER-MATERIALS.md` §0
 - S: `.mcp.json`, `.cursor/mcp.json`, `vendor/scrolltide/README.md`, `vendor/scrolltide/manifest.json`, `scripts/scrolltide-sync.mjs`, `.gitignore`, the vendor rule in `scripts/template-check.mjs`
 - C: whatever it fixes, listed in its report; it must not touch files of a running P11 phase
-- P11a: `src/components/CasePage.tsx`, new `src/components/case/*`, case CSS
+- P11a: `src/components/CasePage.tsx`, new `src/components/case/*`, the case rules in `src/index.css`, an optional scale argument in `src/lib/covers.ts`, new `ui` strings in `src/content.ts`, `scripts/verify-case.mjs`, and the shard list in `scripts/verify.mjs`
 - P11b / P11c: `src/lib/dotword.ts`, `src/components/Contact.tsx`, `src/components/NotFound.tsx`, letter and 404 CSS
 - P7-fix-a: `src/stage/**` (new `src/stage/engine/`), `src/components/HeroSlot.tsx`, `src/components/Proof.tsx` (markup), new fields in `public/media/bust.json`, `scripts/bust-meta.mjs`, `scripts/verify.mjs` (one line), the stage checks in `scripts/verify-landing.mjs`, renamed symbols in `scripts/template-check.mjs`, `docs/PRD-v3.md` §11
 - P7-fix-b: `src/stage/**`, `src/components/HeroSlot.tsx`, `src/components/Proof.tsx` (markup), new strings in the `arrival` block of `src/content.ts`, the stage checks in `scripts/verify-landing.mjs`, `vendor/scrolltide/manifest.json`
@@ -253,45 +253,76 @@ ACCEPTANCE
 
 ## P11a — Case pages: cover pill, evidence rail, Question read-along
 
+Rewritten 13 Dec 2026. It replaces the 1 Dec sketch: the opening pin is shorter, the case's lede moves out of the cover's path, the covers stay the drawn artwork until P8, and the gate gets a seventh test shard. The prompt quotes no licensed numbers; the builder reads the Scrolltide prompts through its own MCP.
+
 ```text
-You are the builder. Read AGENTS.md, docs/PRD.md §6 (case pages) and docs/PRD-v3.md §7. Work on main. Phases B and S must be done.
-Read these Scrolltide prompts in full first (vendor/scrolltide/ or the MCP): zoom-reveal, step-path, ondine. Take the mechanism and its timing. Write our own code. Do not copy theirs.
+You are the builder. Phase: P11a — the case pages.
 
-WHY
-Case pages are where the MS/PhD reader spends time, and today they only fade up. They should feel as authored as the landing, without slowing a recruiter down.
+SETUP (do this first)
+- Work in C:\Users\chenz\OneDrive\Desktop\Github\zhuoxichen09.github.io on DC-Gaming, on main. (On DC-WORKING, use C:\Users\chenz\Desktop\Github\zhuoxichen09-post-p12h instead. Never use a pre-P12-H clone: `git cat-file -t ac78d13` must fail.)
+- Run: git status --short   (must be empty; if not, stop and ask)
+- Run: git pull --rebase   (main must contain Claude's commit "Brief P11a: the case pages")
+- Run: npm ci
+- Read AGENTS.md first; it wins over this prompt. Then docs/PRD.md §6 (case pages), docs/PRD-v3.md §3.4 ("Opening a case") and §7, and in docs/UPGRADE-PLAN.md the reviews of C2-fix and P12c.
+- Read these Scrolltide prompts in full through the Scrolltide MCP (or from vendor/scrolltide/ after `npm run scrolltide:sync` if the MCP is not available to you): zoom-reveal (a pill of footage between two words that opens to full bleed), step-path (a dashed line that draws itself from dot to dot), ondine (a pinned promise that lights up word by word). Take the mechanisms and their numbers. Write our own code. Never paste prompt text or template code into a tracked file.
+- git pull --rebase again before every push. Never force-push, never --no-verify. Stage files by name. You may push after each item if the gate passes; Claude reviews the phase once item 4 is pushed.
 
-DESIGN (Claude's brief)
-1. Opening: the cover pill (Zoom Reveal mechanism)
-   - Desktop with motion: the case opens on a pinned block 220svh tall. At rest (p = 0) the h1 title is set in Newsreader at clamp(48px, 6.2vw, 104px), ink on paper, centred, max two lines. A rounded pill sits inline inside the title, between the first word and the rest (one-word titles: after the word). The pill is 1em tall, 2.2em wide, radius 999px, and shows the project's cover: the P8 loop video if __MEDIA__ has it (muted, playsinline, paused until visible), otherwise the existing <Cover> art.
-   - Over p 0.08 – 0.78 the pill grows to fill the viewport (inset 0, radius 999 → 0, eased with cubic-bezier(.65,0,.35,1) on progress). The two halves of the title ride its left and right edges outward and leave the screen. The eyebrow (context · dates) stays top-left in Geist Mono.
-   - At p ≥ 0.78 the cover is full-bleed. A mono caption sits bottom-left on a bottle-green band: "Specimen 0N · <first evidence value>" (build it from existing content; add a template string to ui in content.ts if needed). Then the page scrolls on into the body as normal.
-   - The existing separate <figure> cover is removed in this mode (no cover shown twice).
-   - The whole title must be readable at p = 0 with no animation. The h1 stays one real element; the moving halves are aria-hidden copies.
-   - Archive return path: Esc and "All work" must still return to the same front object (verify-landing round trip must stay green).
-   - Still layout (< 900px, reduced motion): no pin. Title, then the cover as today (4:5 on phones), then the body.
-2. Evidence rail (Step Path mechanism)
-   - In .reading, a vertical 1px dashed line (7px dash, 7px gap, kept in px, the same rule as Experience) runs in the left margin from the Question h2 to the Limits h2, with a 7px dot at each of the four h2.
-   - The line draws as you scroll: its head sits at 60% of viewport height. A dot fills bottle green when the head passes it. The Limits dot fills lime. Lime count ≤ 4 per viewport still holds.
-   - The case section nav (Question / Method / Evidence / Limits) marks the active section with aria-current="location".
-   - Reduced motion and still layout: line fully drawn, all dots filled.
-3. Question read-along (from Ondine's word-by-word promise)
-   - item.inquiry is set larger: Newsreader 28px desktop / 22px phone, line-height 1.3, max 32ch.
-   - Each word starts in a lighter ink and turns full ink #0d3523 as the reading line (55% of viewport height) passes it, a few words at a time. The resting tone must measure ≥ 4.5:1 on the paper: use the lightest tone that passes and print its ratio in the report. Words are spans with aria-hidden; the paragraph keeps the plain text for screen readers.
-   - Reduced motion: full ink. No JS: full ink.
+Files you own: src/components/CasePage.tsx; new files under src/components/case/; in src/lib/covers.ts only an optional scale argument (item 1); the case rules in src/index.css (or a new src/components/case/case.css that CasePage imports); new strings in the ui block of src/content.ts (item 1 names the only one); scripts/verify-case.mjs; and in scripts/verify.mjs only the shard list (item 0). Touch nothing else: not src/stage/**, not src/engine/Archive.ts, not src/components/Specimens.tsx, not the landing. If something else must change, stop and ask.
 
-RULES
-- One rAF loop per page, writing styles directly; no React state per frame. No new dependency.
-- Pause the cover video off screen and when the tab is hidden.
-- All copy from src/content.ts.
+HOLDS (do not change): the archive constants and the dive and close (AGENTS.md §3); Esc, Back and "All work" return to the same front object at the same runway point; case text is readable before the script runs (C2-fix) and with JavaScript off; one h1 per case, prerendered, with the same text; SEO and the prerender; every claim, number and Limit exactly as content.ts has it; the Signalor and ImageJ rules (AGENTS.md §3); no new dependencies; one requestAnimationFrame loop per page, writing styles directly, never React state per frame; at most four lime elements per viewport; contrast 4.5:1 for body text and 3:1 for large type; the still layout rules in AGENTS.md §3; every existing check.
 
-CHECKS (add to verify-landing or a new verify-case.mjs that verify.mjs runs)
-- At p = 0 on /work/<each slug> at 1440: the h1 is fully inside the viewport and readable (no transform hiding it).
-- At p = 1: the cover box covers the viewport (±2px).
-- Read-along resting colour contrast ≥ 4.5:1 (compute from computed styles).
-- Reduced motion: no pinned block; rail fully drawn.
+DO (one commit per item, in this order)
+
+0. A shard for the opening's checks.
+   - On GitHub the "landing" shard is the gate's bottleneck: 13 min 58 s on 79085d5, but 14 min 45 s and 17 min 54 s on the two docs-only pushes before it, with the same code. Give scripts/verify-pass.mjs its own shard, "pass", in scripts/verify.mjs (the workflow reads `--list-shards`, so .github/ does not change). Run nothing twice and drop nothing.
+   - Report each shard's time on GitHub for your last push, and the landing shard's before and after.
+
+1. Opening: the cover pill (zoom-reveal mechanism).
+   - Only in the motion layout: the same media query the landing uses (src/stage/query.ts motionQuery: at least 900 px wide and 560 px tall, no reduced motion), after hydration.
+   - The case opens on a pinned block 180svh tall (Claude's decision: shorter than the 1 Dec sketch's 220svh, so a recruiter reaches the Question after about one and a half screens). Its sticky frame is one viewport tall under the header:
+       - the eyebrow (context · dates) top left, in Geist Mono, as today;
+       - the h1 centred, Newsreader clamp(48px, 6.2vw, 104px), ink on paper, at most two lines;
+       - inside the title, after its first word, a pill: 1em tall, 2.2em wide, radius 999px, with a 1 px ink rule (some covers share the paper's ground; the rule draws the window). It shows the same artwork <Cover> shows today: the P8 loop if mediaFor(item).video exists (muted, playsInline, loop, playing only while on screen and the tab is visible), otherwise the drawn cover from src/lib/covers.ts (840×560, 3:2). The pill shows the artwork's centre, cropped.
+   - The drawn cover must stay sharp at full bleed. Give drawCover an optional scale argument (default 1, so the shelf's and plates' textures stay byte-identical), and draw the case's copy once at the full-bleed size in device pixels, and again on resize; never per frame. While it grows, scale it with a transform.
+   - Between progress 0.08 and 0.78 the pill grows to fill the frame (radius 999px → 0, eased with cubic-bezier(.65,0,.35,1) applied to progress), and the two halves of the title ride its left and right edges outward and leave the screen. The rule fades out over the last fifth. The header stays on top, as everywhere.
+   - From 0.78 the cover is full bleed. The frame is filled with the cover's ground colour (item.color[0]) and the whole artwork sits centred at the largest size that fits, so its label (item.short, drawn along the bottom) is never cut. Below the artwork is one mono caption, bottom left, on a bottle-green band (paper text). The caption is the only new copy (Claude's decision): ui.coverCaption(index, item), built as ui.specimenNumber(index) + " · " + item.evidence[0][0] + " " + item.evidence[0][1], then + " · " + ui.schematic when item.schematic is true. Numbers exactly as content.ts has them.
+   - The case's lede (item.question, the stack chips, and on Signalor the SignalReadout) moves out of the pinned block to just after it, above the case body, so the growing cover never covers text. In this mode the separate <figure> cover is removed (no cover twice).
+   - The h1 stays one real element whose text is the full title. The visible halves that move are aria-hidden copies, or spans inside the h1 that keep its text in order; either way a screen reader reads the title once. At progress 0, with no animation, the whole title is on screen and readable.
+   - Arriving by the shelf's dive: the case loads at the top, at progress 0, and the dive's hole opens onto that frame. Archive.ts does not change. Section links (#question … #source) and deep links land past the pin, natively.
+   - Still layout (under 900 px, under 560 px tall, reduced motion, before hydration, JavaScript off): no pin. The page is today's (title, lede, cover, body), with one fix: the case's cover shows whole at its own 3:2. Today a square sleeve crops it, which cuts its label ("poser ID" on MIDI, "bus parser" on Syllabus). Change this for .case only; the shelf and the plates do not change.
+
+2. Evidence rail (step-path mechanism).
+   - At 900 px and wider, a 1 px dashed vertical line (7 px dash, 7 px gap, kept in px, the same rule as Experience) runs in the gutter between the case nav and .reading, from the Question h2 to the Limits h2, with a 7 px dot level with each of those four h2. Source is not on the rail.
+   - In the motion layout the line draws as you scroll: its head sits at 60% of the viewport height. A dot fills bottle green (--color-ink) when the head passes it; the Limits dot fills lime (one lime element).
+   - The case nav marks the section under that 60% line with aria-current="location", in every layout (this is not motion; update it on scroll, at most once a frame).
+   - Reduced motion and still layout at 900 px and wider: the line fully drawn, all dots filled. Under 900 px: no rail.
+
+3. Question read-along (ondine's word-by-word promise).
+   - item.inquiry is set larger: Newsreader 28px at 900 px and wider, 22px under, line-height 1.3, at most 32ch.
+   - In the motion layout each word starts in a lighter ink and turns full ink (#0d3523) as a reading line at 55% of the viewport height passes it, a few words at a time, with a short lag so it never flickers on a slow scroll. The resting tone must measure at least 4.5:1 on the real paper: use the lightest tone that passes and report its ratio.
+   - The words are spans inside the paragraph, so its text, its accessible name and a copy-paste stay exactly item.inquiry. Full ink is the default in CSS; the lighter tone applies only when the script marks the page as reading-along, so JavaScript off, before hydration and reduced motion all show full ink.
+
+4. Checks, in scripts/verify-case.mjs. All existing checks stay green. Show that each new check fails when its fix is undone (say how):
+   - shards: `node scripts/verify.mjs --list-shards` includes "pass", and verify-pass runs in exactly one shard.
+   - title: on every /work/<slug> at 1440×900 and 1024×768, at progress 0 the h1's visible text equals the title, every visible line of it is inside the viewport at full opacity, and no other text box overlaps the pill.
+   - full bleed: at progress 0.8 the cover box covers the viewport within 2 px, the whole 3:2 artwork is inside the viewport and above the caption band, the canvas has at least as many device pixels across as the artwork is drawn, and the caption equals ui.coverCaption for that case.
+   - covers unchanged elsewhere: for every slug, drawCover at the default scale produces the same pixels as before this phase (hash them on the base commit and now).
+   - still cover: at 390×844 and 1440 with reduced motion, every case's cover canvas is shown at 3:2 and not clipped by its box.
+   - lede clear: at 20 scroll positions through the pin and past it, no lede text box intersects the cover box while both are on screen.
+   - one cover: in the motion layout there is exactly one cover element on the page; in the still layout the page is today's (same order, no pinned block).
+   - rail: at five scroll positions in the motion layout, the line's drawn end sits at 60% of the viewport height within 2 px (or at the end of the rail), the filled dots are exactly the passed h2, aria-current names the section under the line, and there are at most four lime elements; at 1440 with reduced motion the line is fully drawn and every dot filled; at 390 there is no rail.
+   - read-along: the resting tone's contrast on the paper is at least 4.5:1, computed from computed styles; after scrolling past, every word is full ink; the paragraph's textContent equals item.inquiry; with reduced motion and with JavaScript off every word is full ink.
+   - video: any <video> on a case page is paused while its box is off screen or the tab is hidden (none exist yet; the check must still run and say how many it saw).
+   - arrival and return: opening a case from the shelf by click and by Enter lands at scrollY 0 with the h1 on screen; Esc and "All work" still return to the same front object (the existing round trip stays green).
+   - frame budget: scrolling through the pin at 1440×900 on a hardware GPU keeps the median frame at or under 16.7 ms and the 95th percentile at or under 25 ms (report it with the GPU named; the gate itself only needs the scroll to run without page errors).
+   - the gate still finishes within 15 minutes on GitHub, every shard.
 
 ACCEPTANCE
-- npm run verify passes. Screenshots of one case at p = 0, 0.4, 0.8, the rail mid-scroll, 390 and reduced motion. Report per AGENTS.md §5.
+- npm run verify passes on a clean install; GitHub checks green on your last push.
+- Browser pass at 1440×900 and 1024×768 (motion), and at 390×844 and 1440×900 with reduced motion: every case at progress 0, 0.4 and 0.8, the rail mid-scroll, the read-along half read, a case opened from the shelf and closed with Esc. Scroll each page forward and back. Screenshots outside the repo, paths listed.
+- Commit messages say what changed and why (AGENTS.md §4).
+- Do not deploy. Claude reviews.
+- Report per AGENTS.md §5, plus: each shard's GitHub time (item 0), the read-along's resting colour and its contrast ratio, the frame times from item 4 with the GPU named, and any copy you needed that is not in this brief (do not invent it: stop and ask).
 ```
 
 ## P11b — Letter: dot-matrix wordmark
@@ -374,7 +405,7 @@ ACCEPTANCE
 
 **Review of P12-H (old `ac78d13` → new `5ba842f`, same tree `5de0db7`): done.** Checked on a fresh full clone: 103 commits, all with noreply author and committer addresses; no retired photo paths in any commit; none of the 401 blobs matches the nine denied SHA-256 hashes in `scripts/verify-public.mjs`; the owner's personal address is in no blob or commit message; the remote has only `main`, no tags and no forks. CI went green again on `7828005` after the wake check was changed to count frames (GitHub's software WebGL runs at 75–150 ms a frame). Still open: GitHub Support must dereference `refs/pull/1..9/head`, which still serve the old commits, and purge cached views. When Support replies, Claude checks `git ls-remote origin 'refs/pull/*'`, fetches `refs/pull/1/head` into a throwaway repo (then deletes it), and checks that `/commit/ac78d13` and `/commit/dd88e82` return 404. Only after that does the owner delete the two backups on their PC. Until then, no new pull requests.
 
-**Order:** P12-0 → P12-H → P7-fix-b (with P12-0-fix beside it) → P7-fix-c → P7-fix-d → P7-fix-e → C2 → C2-fix → P12a → P12a-fix → P12a-fix-b → P12b → P12b-fix → P12b-fix-b → P12c. (Updated 4 Dec 2026: the P12a brief is now public in this file, because it quotes no licensed numbers; the builder reads the Scrolltide prompts through its own MCP, as for P11a. P12b and P12c follow the same rule.) Claude reviews each in a browser before the next. The P7-fix-b and P12a – P12c prompts quote licensed numbers, and the P12-H prompt maps where the old photos live, so those are not in this repo; the owner pastes them from Claude's private copy. P12-0-fix quotes neither, so its prompt is below.
+**Order:** P12-0 → P12-H → P7-fix-b (with P12-0-fix beside it) → P7-fix-c → P7-fix-d → P7-fix-e → C2 → C2-fix → P12a → P12a-fix → P12a-fix-b → P12b → P12b-fix → P12b-fix-b → P12c → P11a. (Updated 4 Dec 2026: the P12a brief is now public in this file, because it quotes no licensed numbers; the builder reads the Scrolltide prompts through its own MCP, as for P11a. P12b and P12c follow the same rule.) Claude reviews each in a browser before the next. The P7-fix-b and P12a – P12c prompts quote licensed numbers, and the P12-H prompt maps where the old photos live, so those are not in this repo; the owner pastes them from Claude's private copy. P12-0-fix quotes neither, so its prompt is below.
 
 **Review of P7-fix-b (`74093a8` – `f2485e4`): done with carry-over.** Fresh clone: `npm ci` and `npm run verify` pass (186 checks, 200 s). GitHub checks are green on `f2485e4`. All twelve commits carry the noreply author. The `valente` line is the only vendor change; no prompt text or template code is in the tree. Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion: no page errors, and the only images requested are `bust-fallback.webp` and the six schematic covers.
 - Accepted: (1) with the poster blocked, all five portrait imgs keep their box, opacity 0 and the alt text, in the still layout at 1440 reduced and 390; (2) the full turn reaches a clean profile at −72° with no neck tear; the corner checks hold pins within 1.5 px; (3) the shadow and scene share the key; (4) the lime rim is back as a thin line on the right contour; the face box stays within budget; (7) – (9) the scan band, the "Loading scan · NN%" readout, the 1.1 s reveal, Replay as a real button (hidden in the still layout), and the 450 ms role band; (10) the dissolve; (11) dial ticks at 0° and ±72° and a nod indicator.
