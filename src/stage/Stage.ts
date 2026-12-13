@@ -75,6 +75,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     mount.style.removeProperty('opacity');
     poster.style.removeProperty('opacity');
     canvas.style.removeProperty('image-rendering');
+    canvas.style.removeProperty('mask');
   }
   let backdrop: ReturnType<typeof ghostPass> | undefined;
   let last = 0,
@@ -157,6 +158,16 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const startReplayScan = replayBust && !scanner.frame(time,0,1).active;
     if (openingFrame) {
       const t = openingFrame.time;
+      if (openingFrame.skipped && !openingFrame.done) {
+        // The rush can be quick even when a single full-size dissolve
+        // takes longer than the whole Skip. Screen out the existing ink
+        // with hard-edged cells, then submit the rest print just once.
+        const radius = 2*Math.SQRT2*openingFrame.fade;
+        canvas.style.mask = 'radial-gradient(circle, black '+radius+'px, transparent 0) 0 0 / 4px 4px';
+        mount.style.opacity = '0';
+        schedule();
+        return;
+      }
       // Measure cadence before switching off the opening grid. Even the
       // first full-size dissolve can block the next frame on a slow GPU.
       if (openingFrame.flight) slowOpening = ++openingFrames * 25 < t * 1000;
@@ -164,13 +175,12 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       const interval = now-lastOpeningPaint;
       const lateBust = openingFrame.output && !openingFrame.flight && !frozenOpening && !startReplayScan &&
         interval > 1000/30 && 2*interval > (2.60-t)*1000;
-      // Don't queue a partial draw that would outlast the short Skip fade.
-      if (!openingFrame.done && (lateBust || (openingFrame.skipped && (slowOpening || interval > 1000/30)))) {
+      if (lateBust) {
         schedule();
         return;
       }
       lastOpeningPaint = now;
-      if (openingFrame.skipped || openingFrame.done) clearOpening();
+      if (openingFrame.done) clearOpening();
       else {
         mount.style.opacity = String(Math.max(0,1-t/.30));
         if (openingFrame.model==='specimen') poster.style.opacity = '1';
@@ -401,7 +411,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const reveal = replayBust ? 1-modelDissolve : docked || p>=.08 ? 1 : intro;
     print.render({character:tile,cartoon,lens,pass:flight,intro:reveal,band,pose,view,rect,keep,
       yaw:renderedYaw,pitch:renderedPitch,roll:renderedRoll,chestYaw,light:seal ? sealLight : light,
-      rings:rings.frame(time),dissolve:Math.max(dissolve,roomDissolve,modelDissolve,openingFrame?.fade ?? 0),cellCss,seal},time);
+      rings:rings.frame(time),dissolve:Math.max(dissolve,roomDissolve,modelDissolve),cellCss,seal},time);
     reportPrint(openingFrame && !openingFrame.skipped ? openingFrame.share : print.characterShare());
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
