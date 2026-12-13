@@ -39,6 +39,7 @@ try {
     ['motion desktop', 1440, 900, 'no-preference', 'on'],
   ]) {
     const page = await browser.newPage({ viewport: { width, height }, reducedMotion });
+    await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
     let requested = false;
     page.on('request', req => { if (new URL(req.url()).pathname === stagePath) requested = true; });
     await page.goto(base, { waitUntil: 'networkidle' });

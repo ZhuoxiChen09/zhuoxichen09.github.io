@@ -136,6 +136,7 @@ let browser;
 try {
   browser = await chromium.launch();
   const home = await browser.newPage({viewport:{width:1440,height:900}});
+  await home.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await home.goto(base);
   const paths = await home.locator('.plate-cover').evaluateAll(links => links.map(a => a.pathname));
   assert.ok(paths.length > 0 && paths.every(path => path.startsWith('/work/')));

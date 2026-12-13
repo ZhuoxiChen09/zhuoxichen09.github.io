@@ -275,6 +275,7 @@ function scrollStops() {
 
 async function sweepPrint(browser, url, width, height, model) {
   const page = await browser.newPage({viewport:{width,height}});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   try {
     await page.addInitScript(installArchiveHold);
     await page.goto(url + '?debug', {waitUntil:'networkidle'});
@@ -315,6 +316,7 @@ async function sweepStill(page, label) {
 async function stillDocks(browser, url, width, height, dpr, model) {
   const reducedMotion = width >= 900 ? 'reduce' : 'no-preference';
   const page = await browser.newPage({viewport:{width,height}, deviceScaleFactor:dpr, reducedMotion});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   const label = width+'×'+height+' DPR '+dpr+' '+model;
   const requested = [], displayed = new Set();
   page.on('request', request => {
@@ -362,6 +364,7 @@ async function stillDocks(browser, url, width, height, dpr, model) {
 
 async function checkDrawRecovery(browser, url) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   try {
     await page.goto(url);
     await page.locator('.film[data-stage=on]').waitFor();
@@ -393,6 +396,7 @@ async function checkDrawRecovery(browser, url) {
 
 async function deepEntries(browser, url, width, height, model, visits = 10) {
   const page = await browser.newPage({viewport:{width,height}});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await page.addInitScript(model => localStorage.setItem('portrait-model', model), model);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -530,6 +534,7 @@ await server.listen();
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ reducedMotion: 'reduce' });
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await page.goto(server.resolvedUrls.local[0] + 'room-fixture');
   await page.getByRole('button', { name: 'Next photograph' }).last().click();
   assert.equal(

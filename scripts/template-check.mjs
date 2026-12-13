@@ -30,6 +30,12 @@ function check(ok, message) {
 const paintedFeatures = sources('src/stage').filter(file =>
   /uEyeSamples|uDiscs|uEyeNormals|iris|pupil|catchlight/i.test(read(file)));
 check(paintedFeatures.length === 0, 'Stone eyes in src/stage: ' + (paintedFeatures.join(', ') || 'clear'));
+const inputPass = read('src/stage/engine/forward.ts');
+const ghostReferences = all.match(/\buGhost\b/g) ?? [];
+check(/texture\(gl,\s*gl\.NEAREST\)/.test(inputPass) &&
+  /sampler2D\s+uGhost\s*;/.test(inputPass) && /texelFetch\(\s*uGhost\s*,/.test(inputPass) &&
+  ghostReferences.length === 3 && /uniform1i\(u\.uGhost,0\)/.test(inputPass) &&
+  !/texture\w*\s*\(\s*uGhost\b/.test(all), 'ghost.png uses only unfiltered texelFetch in the opening');
 const vendor = 'vendor/scrolltide/';
 const gitPaths = args => execFileSync('git', args, { encoding: 'utf8' }).split('\0').filter(Boolean);
 const tracked = gitPaths(['ls-files', '-z']);

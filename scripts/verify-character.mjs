@@ -329,6 +329,7 @@ async function checkDockPrints(page,width) {
 
 async function motion(width,height,dpr=1) {
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   const requests=[], specimenPosters=[];
   page.on('request',r=>{const p=new URL(r.url()).pathname;if(p.startsWith('/media/character')) requests.push(p);
     if (/^\/media\/bust-[^/]+\.webp$/.test(p)) specimenPosters.push(p);});
@@ -522,6 +523,7 @@ async function firstPaint(page) {
 
 async function still(width,height,dpr,reduce,noWebGL=false) {
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr,reducedMotion:reduce?'reduce':'no-preference'});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   const requested=[];
   page.on('request',r=>{const url=new URL(r.url()).pathname; if(url.startsWith(path)) requested.push(url);});
   if(noWebGL) await page.addInitScript(()=>Object.defineProperty(window,'WebGL2RenderingContext',{value:undefined}));
@@ -576,6 +578,7 @@ async function still(width,height,dpr,reduce,noWebGL=false) {
   if(dpr===1 && !noWebGL) await walk(page,label+'-character');
   if (width===390 && dpr===1 || width===1440 && reduce) {
     const cold=await browser.newPage({viewport:{width,height},reducedMotion:reduce?'reduce':'no-preference'});
+    await cold.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
     const fetched=[];
     await cold.addInitScript(()=>localStorage.setItem('portrait-model','character'));
     cold.on('request',r=>{
@@ -594,6 +597,7 @@ async function still(width,height,dpr,reduce,noWebGL=false) {
 }
 async function captureShelfEntry(model) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   try {
     await page.addInitScript(model=>localStorage.setItem('portrait-model',model),model);
     await page.goto(base+'/#specimens');
@@ -611,6 +615,7 @@ try {
   }
   await checkFiles();
   const staticPage=await browser.newPage({javaScriptEnabled:false});
+  await staticPage.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await staticPage.goto(base);
   assert.equal(await staticPage.locator('[data-heading]').textContent(),'Heading 036° · at rest','rest heading in prerender');
   assert.ok(!(await staticPage.getByRole('button',{name:'Character',exact:true}).count()),'switch visible without scripting');

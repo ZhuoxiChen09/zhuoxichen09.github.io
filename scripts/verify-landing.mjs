@@ -51,6 +51,7 @@ function check(ok, message) {
 
 async function frozen(browser, label, options) {
   const page = await browser.newPage(options);
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(base + '/', { waitUntil: 'networkidle' });
@@ -85,6 +86,7 @@ async function frozen(browser, label, options) {
 async function arrivalGap(browser) {
   for (const [width, height] of [[900,768], [1024,768], [1280,800], [1440,900], [1920,1080]]) {
     const page = await browser.newPage({ viewport: {width, height}, reducedMotion: 'no-preference' });
+    await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
     await page.goto(base+'/?debug');
     await page.locator('.film[data-stage="on"]').waitFor();
     await page.evaluate(() => document.fonts.ready);
@@ -128,6 +130,7 @@ async function bustChecks(browser) {
     throw new Error('Anchor missing from the delivery mesh: ' + name);
   });
   const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   // Preparation normalizes the anatomical chin-to-crown span to one unit.
   // Select the front midline chin, nose tip, crown and a low chest vertex from the delivery mesh.
   const coordinate = (i,k) => info.bounds.min[k] + packed.readUInt16LE(16+i*12+2*k)*
@@ -288,6 +291,7 @@ async function bustChecks(browser) {
   for (const mode of ['reduced','phone','no WebGL2','invalid mesh','link failure','HTTP-decoded mesh']) {
     const page = await browser.newPage({viewport:{width:mode==='phone'?390:1440,height:900},
       reducedMotion:mode==='reduced'?'reduce':'no-preference'});
+    await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
     if (mode === 'no WebGL2') await page.addInitScript(() => {
       const get = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function(type,...args) {
@@ -466,6 +470,7 @@ async function firstPaint(browser) {
   for (const [width,height] of [[1024,768],[1440,900],[1920,1080]]) {
     const viewport = {width,height};
     const page = await browser.newPage({viewport});
+    await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
     let moduleReleased = false;
     await page.route('**/assets/*.js', async route => {
       await new Promise(resolve => setTimeout(resolve,2000));
@@ -490,6 +495,7 @@ async function firstPaint(browser) {
     for (let visit=1; visit<=3; visit++) {
       // Each new page has its own browser context and empty HTTP cache.
       const cold = await browser.newPage({viewport});
+      await cold.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
       cold.on('request', req => {
         const path = new URL(req.url()).pathname;
         if (path.startsWith('/media/bust-still-') && path.endsWith('.webp')) stillRequests.push({visit,path});
@@ -502,6 +508,7 @@ async function firstPaint(browser) {
   }
 
   const page = await browser.newPage({viewport:{width:1440,height:900},javaScriptEnabled:false});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await page.goto(base);
   const still = await heroPrint(page);
   check(still.file==='/media/bust-still-324.webp' && still.box.width===still.pixels[0] &&
@@ -514,6 +521,7 @@ async function stillPosters(browser) {
   for (const [width,height,dpr] of [[1440,900,1],[1024,768,1],[390,844,1],[375,667,1],[390,844,3],[390,844,2]]) {
     const page = await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr,
       reducedMotion:width>=900?'reduce':'no-preference'});
+    await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
     await page.goto(base);
@@ -530,6 +538,7 @@ async function stillPosters(browser) {
   for (const [width,height] of [[1024,768],[1440,900],[1920,1080],[2560,1440]]) {
     for (const dpr of [1,2]) {
       const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr});
+      await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
       let release;
       const paused=new Promise(resolve=>{release=resolve;});
       await page.route('**/bust.bin',async route=>{await paused;await route.abort();});
@@ -560,6 +569,7 @@ async function blockedPosters(browser) {
       viewport: mode === 'phone' ? {width:390,height:844} : {width:1440,height:900},
       reducedMotion:mode === 'reduced' ? 'reduce' : 'no-preference',
     });
+    await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     if (mode === 'no-webgl') await page.addInitScript(() => {
@@ -778,6 +788,7 @@ async function storeCapture(name, data) {
 
 async function dissolvePrint(browser) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await observePrint(page);
   await page.goto(base+'/?debug');
   await page.locator('.film[data-stage=on]').waitFor();
@@ -815,6 +826,7 @@ async function dissolvePrint(browser) {
 
 async function roleBands(browser) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await observePrint(page,40);
   await page.goto(base+'/?debug');
   await page.locator('.film[data-stage=on]').waitFor();
@@ -857,6 +869,7 @@ async function roleBands(browser) {
 
 async function loadingAndReplay(browser) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await observePrint(page,50);
   await page.addInitScript(() => {
     // Split the real delivery file, keeping its headers and content. Hold the
@@ -927,6 +940,7 @@ async function loadingAndReplay(browser) {
 
 async function printedBand(browser) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await observePrint(page,100);
   await page.goto(base+'/?debug&isolate=scan');
   await page.locator('.film[data-stage=on]').waitFor();
@@ -967,6 +981,7 @@ async function printedBand(browser) {
 
 async function ringPrint(browser) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await observePrint(page,40);
   await page.goto(base+'/?debug&isolate=ring');
   await page.locator('.film[data-stage=on]').waitFor();
@@ -1034,6 +1049,7 @@ async function ringPrint(browser) {
 
 async function wakePrint(browser) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await observePrint(page);
   await page.goto(base+'/?debug&isolate=wake');
   await page.locator('.film[data-stage=on]').waitFor();
@@ -1115,6 +1131,7 @@ function installEffectSampler() {
 
 async function visitorEffects(browser) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await observePrint(page);
   await page.addInitScript(installEffectSampler);
   await page.goto(base+'/?debug');
@@ -1197,6 +1214,7 @@ async function visitorEffects(browser) {
   await page.close();
 
   const still = await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+  await still.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   const errors=[];
   still.on('pageerror',error=>errors.push(error.message));
   await still.goto(base+'/?debug',{waitUntil:'networkidle'});
@@ -1262,6 +1280,7 @@ async function recordOpening(page) {
 async function parkedPointer(browser) {
   for (const [width,height] of [[1024,768],[1440,900]]) {
     const page = await browser.newPage({viewport:{width,height}});
+    await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
     await page.goto(base+'/?debug');
     await page.locator('.film[data-source=mesh]').waitFor();
     const eye = await page.evaluate(() => Math.round(window.__stage.probe().eyeY));
@@ -1561,6 +1580,7 @@ async function printChecks(page,indices,landmarks) {
 
 async function shelfTitles(browser) {
   const page = await browser.newPage({ viewport: {width:1440, height:900}, reducedMotion:'no-preference' });
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await page.goto(base);
   await page.locator('.work-runway').evaluate(el => el.scrollIntoView());
   await page.locator('#specimens[data-shelf="live"] .archive-canvas').waitFor();
@@ -1625,6 +1645,7 @@ async function shelfTitles(browser) {
 
 async function limeBudget(browser, width, height) {
   const page = await browser.newPage({viewport:{width,height}, reducedMotion:'no-preference'});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await page.goto(base, {waitUntil:'networkidle'});
   const end = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
   let maximum = 0, measureMaximum = 0;
@@ -1678,6 +1699,7 @@ async function limeBudget(browser, width, height) {
 
 async function overflow(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height } });
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await page.goto(base + '/', { waitUntil: 'networkidle' });
   const total = await page.evaluate(() => document.documentElement.scrollHeight);
   let worst = 0;
@@ -1695,6 +1717,7 @@ async function overflow(browser, width, height) {
 async function hoverHoldsScroll(browser) {
   const label = 'index hover';
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await page.goto(base + '/', { waitUntil: 'networkidle' });
   await page.locator('#specimens').evaluate(el => el.scrollIntoView());
   await page.waitForSelector('#specimens[data-shelf="live"] .archive-canvas');
@@ -1712,6 +1735,7 @@ async function hoverHoldsScroll(browser) {
 
 async function asidePrint(browser) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await page.addInitScript(() => {
     const gl = WebGL2RenderingContext.prototype;
     const locate = gl.getUniformLocation;
@@ -1747,6 +1771,7 @@ async function asidePrint(browser) {
 
 async function restoredLanding(browser) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await page.addInitScript(() => {
     window.landingFrames = [];
     function sample() {
@@ -1793,6 +1818,7 @@ async function restoredLanding(browser) {
 async function invalidReload(browser, malformed) {
   const label = malformed ? 'malformed JSON' : 'wrong pin count';
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(base, {waitUntil:'networkidle'});
@@ -1831,6 +1857,7 @@ async function invalidReload(browser, malformed) {
 
 async function reducedReload(browser) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await page.goto(base, {waitUntil:'networkidle'});
   await page.locator('.film[data-stage="on"]').waitFor();
   await page.emulateMedia({reducedMotion:'reduce'});
@@ -1860,6 +1887,7 @@ async function reducedReload(browser) {
 
 async function clientOnlyReload(browser) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await page.route(base + '/', async route => {
     const response = await route.fetch();
     const head = (await response.text()).split('<body>')[0];
@@ -1897,6 +1925,7 @@ async function clientOnlyReload(browser) {
 async function roundTrip(browser, reducedMotion) {
   const label = 'round trip (' + reducedMotion + ')';
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion });
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await page.goto(base + '/', { waitUntil: 'networkidle' });
   const shelf = page.locator('#specimens');
   await shelf.evaluate(el => el.scrollIntoView());

@@ -221,6 +221,7 @@ async function checkReadback(page,lens) {
 
 async function checkStaticCard(browser) {
   const page=await browser.newPage({javaScriptEnabled:false,viewport:{width:1440,height:900}});
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await page.goto(base);
   assert.equal(await page.locator('.definition h2').innerText(),modelCard.title);
   assert.deepEqual(await page.locator('.model-card dt').allTextContents(),[modelCard.model,modelCard.training,modelCard.task,modelCard.output]);
@@ -494,6 +495,7 @@ async function scrollPass(page,model) {
 
 async function stillHero(options,model,label) {
   const page=await browser.newPage(options);
+  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await page.addInitScript(instrument);
   await page.addInitScript(model=>localStorage.setItem('portrait-model',model),model);
   await page.goto(base);
@@ -535,6 +537,7 @@ try {
   await checkStaticCard(browser);
   for (const [width,height] of [[1440,900],[1024,768]]) for (const model of ['specimen','character']) {
     const page=await browser.newPage({viewport:{width,height}});
+    await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
     const label=width+'-'+model;
     if (label==='1440-specimen') await page.addInitScript(instrumentReads);
     const requests=[];
@@ -581,6 +584,7 @@ try {
     await stillHero({viewport:{width:1024,height:768},reducedMotion:'reduce'},model,'reduced-1024-'+model);
   }
   const touch=await browser.newPage({viewport:{width:1024,height:768},hasTouch:true});
+  await touch.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await touch.goto(base);await touch.locator('.film[data-stage=on]').waitFor();
   await touch.locator('[data-dock=arrive]').tap();
   assert.ok(await touch.locator('.lens-ring').isHidden());
