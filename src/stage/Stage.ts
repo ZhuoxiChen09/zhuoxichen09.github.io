@@ -30,7 +30,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   let lastScan = 0, introStart: number | undefined;
   const replay = root.querySelector<HTMLButtonElement>('[data-replay]')!;
   const pass = passTimeline(replay,query,resuming);
-  let lastOpeningPaint = 0;
+  let lastOpeningPaint = 0, openingFrames = 0, slowOpening = false;
   let frozenOpening = query.has('debug') && !!query.get('pass') && Number.isFinite(Number(query.get('pass')));
   if (fixedPose || root.dataset.resuming) pass.cancel();
   const canvas = root.querySelector<HTMLCanvasElement>('.print-stage')!;
@@ -153,14 +153,15 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const openingFrame = pass.tick();
     if (openingFrame) {
       const t = openingFrame.time;
-      // Switching from small cells to a full-size bust can stall the next
-      // frame. On slow renderers keep the last print instead of queueing a
-      // partial composite that would delay rest. The timeline still ticks.
+      // Measure cadence before switching off the opening grid. Even the
+      // first full-size dissolve can block the next frame on a slow GPU.
+      if (openingFrame.flight) slowOpening = ++openingFrames * 25 < t * 1000;
       const now = performance.now();
       const interval = now-lastOpeningPaint;
       const lateBust = openingFrame.output && !openingFrame.flight && !frozenOpening &&
-        2*interval > (2.60-t)*1000;
-      if (!openingFrame.done && interval > 1000/30 && (openingFrame.skipped || lateBust)) {
+        interval > 1000/30 && 2*interval > (2.60-t)*1000;
+      // Don't queue a partial draw that would outlast the short Skip fade.
+      if (!openingFrame.done && (lateBust || (openingFrame.skipped && (slowOpening || interval > 1000/30)))) {
         schedule();
         return;
       }
@@ -361,10 +362,13 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     // scroll handoff, even as the Character's idle clock continues elsewhere.
     const tile = showCharacter && character ? {asset:character,index:seal || pass.frozenRest ? 0 : character.frameAt(time-characterStart,renderedYaw,mesh.yaw)} : undefined;
     const cartoon = openingFrame?.output && openingFrame.flight && openingFrame.model==='specimen';
+    // If the opening exceeded its 25 ms frame budget, keep printing the
+    // incoming mesh on the same 4 px grid until the full-resolution rest.
+    const gridBust = openingFrame?.output && !openingFrame.flight && slowOpening && !frozenOpening;
     const activeModel = tile || cartoon ? 'character' : 'specimen';
     if (root.dataset.print!==activeModel) root.dataset.print=activeModel;
     const rect = tile && docked ? characterRect(pose,mesh,tile.asset.info.headBox) : imageRect(pose,mesh);
-    const cellCss = cartoon ? 4 : tile ? (pose.clip && pose.clip.w < 160 ? 2 : tile.asset.info.cell) : cell;
+    const cellCss = cartoon || gridBust ? 4 : tile ? (pose.clip && pose.clip.w < 160 ? 2 : tile.asset.info.cell) : cell;
     let lens;
     if (!openingFrame && lensRequested && character && scanReady && !docked && p<.16 && fine.matches) {
       const head = character.info.headBox;
@@ -389,7 +393,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       backdrop ??= ghostPass(ghost);
       backdrop.draw(time);
     }
-    const flight = openingFrame?.flight
+    const flight = openingFrame && (openingFrame.flight || gridBust)
       ? {time:openingFrame.time,block,eye:eyeY,head:pose.headPx,keep:layout.passCopy} : undefined;
     const reveal = replayBust ? 1-modelDissolve : docked || p>=.08 ? 1 : intro;
     print.render({character:tile,cartoon,lens,pass:flight,intro:reveal,band,pose,view,rect,keep,
@@ -542,6 +546,8 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   heroDock.addEventListener('pointerenter',enterDock,opts);
   document.documentElement.addEventListener('pointerleave',()=>{pointerOverPage=false;},opts);
   function resetOpening() {
+    openingFrames = lastOpeningPaint = 0;
+    slowOpening = false;
     followYaw = spring(4.6); restYaw = spring(4.6,fixedPose ? 0 : REST.yaw);
     followPitch = spring(4.6); restPitch = spring(4.6,fixedPose ? 0 : REST.pitch);
     followRoll = spring(4.6,fixedPose ? 0 : REST.roll);
