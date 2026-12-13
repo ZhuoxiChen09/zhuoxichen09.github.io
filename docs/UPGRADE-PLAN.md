@@ -43,7 +43,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **P12b** | The instrument hero: dot-matrix name, model card, live readout with "let the model pick", cursor lens, ghost layer | Codex on the owner's PC; prompt below | **done with carry-over** (12 Dec 2026, reviewed on `e070c44`: the name, readout, pick, lens and seal accepted; the ghost reads as a box, and the model card pushes the still layout's portrait below the fold). Carry-over in P12b-fix |
 | **P12b-fix** | The ghost as a layer, not a box; the still layout's hero back in the first screen; the readout's two values; a cheaper lens and ghost; an intermittent reduced-motion reload | Codex on the owner's PC (no media needed); prompt below | **done with carry-over** (12 Dec 2026, reviewed on `9985b2f`: the ghost, the CPU ghost, the still fold, the Output lines, the reload and the checks accepted; the lens readout is cheap now, but it shows the wrong model while the print dissolves back in). Carry-over in P12b-fix-b |
 | **P12b-fix-b** | The lens readout through dissolves: an area average, not a few taps | Codex on the owner's PC (no media needed); prompt below | **done** (12 Dec 2026, reviewed on `e4b4ab4`: the box-filter reduction and its check accepted; the readout follows the shown print through the scroll return and the opening reveal, at no measurable frame cost) |
-| **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex | next; Claude writes the brief |
+| **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex on the owner's PC (no media needed); prompt below | ready (brief written 12 Dec 2026) |
 | P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
 | P9 | Identity clips: paint-back and Letter handoff | D1-approved still + Kling A and E; runs on the owner's PC | waiting for D1 and clips |
 | L | Launch: final QA, then deploy the full site | everything you want shipped + the owner's "launch" | last |
@@ -73,6 +73,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 - P12b: `src/components/DotWord.tsx`, `src/lib/dotfont.ts`, `src/components/HeroSlot.tsx`, `src/stage/**`, the `arrival`, `modelCard` and `readout` blocks of `src/content.ts`, stage checks
 - P12b-fix: `src/stage/engine/ghost.ts` and its hook-up in `src/stage/print.ts` and `src/stage/Stage.ts`, the lens share in `src/stage/print.ts`, `src/lib/landing-reload.ts` (item 6 only), the ghost markup in `src/components/HeroSlot.tsx`, the hero, model-card and ghost rules in `src/stage/stage.css` and `src/index.css`, `src/components/DotWord.tsx` (layout only), the `readout` block of `src/content.ts`, `scripts/verify-hero.mjs`
 - P12b-fix-b: the lens share in `src/stage/print.ts` (`characterShare` and its targets), `src/stage/Stage.ts` (only to keep the loop running while a read is pending), the debug hooks that expose the share, `scripts/verify-hero.mjs`
+- P12c: `src/stage/**` (new `src/stage/pass.ts` and passes in `src/stage/engine/`), the status line and Replay/Skip button in `src/components/HeroSlot.tsx`, a new `forwardPass` block and `arrival.replayLabel` in `src/content.ts`, the status-line rules in `src/stage/stage.css`, a new `scripts/verify-pass.mjs`, one new rule in `scripts/template-check.mjs`, and only the "pass seen" init script in the other check scripts
 - P12c: `src/stage/engine/forward.ts`, its hook-up in `src/stage/`, the Skip button and captions in `src/components/HeroSlot.tsx`, the `intro` block of `src/content.ts`, stage checks
 - P7: `scripts/scan/`, `scripts/pack-bust.mjs`, `public/media/bust.*`, `src/stage/sources.ts`, `src/stage/deform.ts`, `src/stage/anchors.ts`, `src/stage/Stage.ts`, `src/stage/print.ts`, and the bust checks it adds to `scripts/verify-landing.mjs`
 
@@ -507,6 +508,98 @@ ACCEPTANCE
 **Review of P12b-fix-b (`4c18efa` – `e4b4ab4`, pushed 12 Dec 2026; reviewed the same day on DC-Gaming): done.** Two commits, both with the noreply author, one per item. They touch only `src/stage/print.ts` and `scripts/verify-hero.mjs`; `Stage.ts` did not need to change. No new dependency. **GitHub is green on `e4b4ab4`** (14 min 4 s, inside the 15 min cap). Claude built locally (`check`, `lint` and `build` pass) and reran its P12b-fix tests on the Intel UHD GPU (ANGLE D3D11) and on SwiftShader, at 1440×900 and 1024×768 in both models. No page errors. Codex's P12b-fix-b report was not in front of Claude.
 - (1) Area average: accepted. A box-filter pass copies the composite into a texture and averages every drawing-buffer pixel of each of the 64×64 bins, with the lens circle tested per pixel. It keeps two bytes per mean for sparse ink and reads back 64×64 asynchronously, as before. With the lens parked: p(specimen) 0.93–0.94 at 1440 and 0.92 at 1024; p(character) 0.95 at 1440 and 0.93 at 1024. These are the same as `e070c44`. **Scroll return** (lens parked, 1,400 px down and back): the readout no longer names the hidden model. With the Character on the GPU it writes 0.00 only at 48 ms, while the Specimen is still the printed model at the handoff, then 0.99, 0.97, 0.94 and 0.95 by 611 ms. Without a GPU the shown model's value stays at 0.93–1.00 throughout. **Opening reveal** (pointer on the head at load): the shown model's value goes from 1.00 down to its parked value, in both models and on both renderers. **Cost** on the Intel GPU at 1440×900, 5 s: pointer off the figure 16.7 ms median, 16.7 ms 95th percentile, 0 reads; lens parked 16.7 and 16.8 ms, 38 reads of 64×64 (0.6 MB). The rest of the hero is unchanged: the lens looks the same, and the still layout's positions are the same as on `9985b2f`.
 - (2) Check: accepted. In `?debug` only, each asynchronous result is compared with a full-buffer share of the frame it was queued on, through the opening reveal and the scroll return, at both sizes and in both models. The check requires ±0.05 against that reference and that the shown model's value never drops below 0.5.
+
+## P12c — The forward pass
+
+The landing's opening becomes one pass through a small convolutional network, as decision 5 of "P12 — One person, two models" asks: the ghost goes in, its pixels rush at the viewer, three feature maps of the cartoon recede, they flatten into one column, and the column becomes the pixel cartoon and then the dithered bust. This brief quotes no licensed numbers. The builder reads the Scrolltide prompts through its own MCP and writes its own code. Claude's design decisions (12 Dec 2026) are marked; the owner can overrule any of them before or after the build.
+
+```text
+You are the builder. Phase: P12c — the forward pass.
+
+SETUP (do this first)
+- Work in C:\Users\chenz\OneDrive\Desktop\Github\zhuoxichen09.github.io on DC-Gaming, on main. (On DC-WORKING, use C:\Users\chenz\Desktop\Github\zhuoxichen09-post-p12h instead. Never use a pre-P12-H clone: `git cat-file -t ac78d13` must fail.)
+- Run: git status --short   (must be empty; if not, stop and ask)
+- Run: git pull --rebase   (main must contain Claude's commit "Brief P12c: the forward pass")
+- Run: npm ci
+- Read AGENTS.md first; it wins over this prompt. Then, in docs/UPGRADE-PLAN.md, "P12 — One person, two models" (decisions 1, 2 and 5), the P12b brief, and the reviews of P12b, P12b-fix and P12b-fix-b.
+- Read these Scrolltide prompts in full through the Scrolltide MCP (or from vendor/scrolltide/ after `npm run scrolltide:sync` if the MCP is not available to you): valente (points that assemble into a portrait), handfast (halftone dots that dissolve and pour), mull (one set of dots morphing between shapes). Take the mechanisms and their numbers. Write our own code. Never paste prompt text or template code into a tracked file.
+- git pull --rebase again before every push. Never force-push, never --no-verify. Stage files by name. You may push after each item if the gate passes; Claude reviews the phase once item 7 is pushed.
+
+Files you own: src/stage/** (new: src/stage/pass.ts for the timeline, and the passes it needs in src/stage/engine/); src/components/HeroSlot.tsx (the status line and the Replay/Skip button only); a new forwardPass block and the arrival.replayLabel string in src/content.ts; the status-line rules in src/stage/stage.css; a new scripts/verify-pass.mjs, run by scripts/verify.mjs in the "landing" shard; one new rule in scripts/template-check.mjs (item 7); and, in the other check scripts, only the one-line init script that marks the pass as seen (item 7). Touch nothing else. If something else must change, stop and ask.
+
+HOLDS (do not change): everything P12b, P12b-fix and P12b-fix-b hold and accepted; the four inks and the palette; the portrait alt text; "Measure always uses the Specimen"; the header switch and the saved choice in localStorage "portrait-model"; one WebGL context on the landing; one requestAnimationFrame loop; no new dependencies; per-frame work writes canvas, uniforms or styles, never React state; at most four lime elements per viewport; the still-layout rules in AGENTS.md §3; the ghost photo rule (item 2); every existing check, except the one change item 7 allows.
+
+THE PASS IN ONE PARAGRAPH (Claude's decision; the owner's decision 5 sets the order)
+About 2.6 s, once per visit, on the landing's first full load in the motion layout. It replaces today's poster-to-print reveal and the intro scan band on that load, and nothing else. The copy, the header, the CV link and the model card are on screen and usable from the first frame and never move; the pass draws only in the existing print canvas, under the copy, through the same text clearances the print uses. The status line under the dial names each beat as it plays. The pass ends on the visitor's chosen model at its rest place, exactly the frame today's reveal ends on. It never plays on phones, with reduced motion, in the still layout, on a deep entry or a restored scroll position, or after the visitor has seen it once in this tab.
+
+DO (one commit per item, in this order)
+
+1. Timeline, trigger, Skip and Replay.
+   - src/stage/pass.ts owns a timeline on wall-clock time (performance.now), not on frame count: on a slow renderer it drops frames and still ends on time. Beats, in seconds from the start (Claude's decision):
+       0.00–0.30  input      the ghost lights up in place
+       0.30–0.80  rush       its pixels lift off and fly at the viewer
+       0.80–1.50  conv       three feature maps appear in turn and recede
+       1.50–1.85  flatten    the last map collapses into one column of cells
+       1.85–2.25  output     the column opens into the pixel cartoon at its rest place
+       2.25–2.60  output     the cartoon dissolves into the dithered bust (Specimen visitors only)
+     A Character visitor's pass ends at 2.25 s, on the live Character print.
+   - It plays only if all of these hold: the motion layout (src/stage/query.ts motionQuery), WebGL ready, a full page load (not a client-side return and not a resumed stage), the page at the top with no hash and no restored scroll position, the document visible, and sessionStorage "forward-pass" unset. Write sessionStorage "forward-pass" = "seen" when the pass starts. If the stage is not ready to start within 3 s of navigation start, or a pass program has not finished compiling (use KHR_parallel_shader_compile where present; never block on a compile), do not play it, do not mark it seen, and run today's reveal instead.
+   - Never blocks anything: no scroll lock, no pointer-events on overlays, no focus moves, no inert. Every link and button in the header and the hero is hit-testable and works at every moment of the pass.
+   - Skip: while the pass plays, the existing Replay button reads "Skip" (aria-label "Skip the opening"). Pressing it, pressing Escape, any wheel or scroll, a pointerdown on the figure, the header switch or the pick all end the pass: within 200 ms the print reaches the rest frame through a short dissolve, with no flash of the poster. The control those inputs belong to then works as usual: the switch switches, the pick picks, the scroll scrolls.
+   - Replay: after the pass, or on any later load, the button reads "Replay" again. In the motion layout it now plays the forward pass (any time, ignoring sessionStorage). Its aria-label becomes "Replay the opening".
+   - The status line ([data-heading]) shows the beat while the pass plays, then returns to today's heading text. It is not a live region; nothing is announced.
+   - New copy, all in a forwardPass block in content.ts (Claude's decision): skip "Skip", skipLabel "Skip the opening", input "Input · 16×21", conv (n) "Conv " + n + " · 3×3", flatten "Flatten", output (model) "Output · " + models[model]. arrival.replayLabel becomes "Replay the opening". No other new copy. If you need any, stop and ask.
+   - ?debug hooks: ?debug&pass plays the pass on load whatever sessionStorage says; ?debug&pass=<seconds> freezes it at that time (for screenshot oracles); window.__stage.pass() returns {time, beat, skipped, done}. No hooks outside ?debug.
+
+2. Input and rush: the ghost leaves as particles (valente mechanism, run outward).
+   - Photo rule (AGENTS.md §3; Claude's decision on how it applies): the input is public/media/ghost.png as a 16×21 texture with NEAREST filtering, read with texelFetch only. One particle per source pixel: 336 particles, each a solid square block with one ink. Each block's ink is the source gray quantised to the four inks. Nothing in the pass ever shows the photo at more than 16×21 or with any in-between tone, and nothing samples it with filtering.
+   - 0.00–0.30: the ghost layer (today's two-green blocks behind the figure, in place) takes the four inks, block by block, in a quick sweep. The poster fades out under it over the same 0.3 s.
+   - 0.30–0.80: the blocks lift off the plane and fly toward the camera with perspective (they grow as they come), with a small radial spread and a stagger by distance from the face centre. Each block leaves the frame or passes the near plane by 0.80; none is left on screen. No motion blur, no glow, no lime.
+   - Text clearance: the print's existing keep rectangles mask the particles, so no ink ever sits under a counted text box.
+
+3. Feature maps and flatten: real convolutions of the cartoon.
+   - The maps are honest (Claude's decision, so the "Conv" labels are true): the source is one still of the Character, character/poster-540.webp, drawn into a texture. Conv 1 is a 3×3 kernel over the cartoon's luminance, followed by ReLU; conv 2 is 2×2 max-pool, then a second 3×3 kernel and ReLU; conv 3 is the same again. Pick three fixed kernels (for example a horizontal edge, a vertical edge and a centre-surround); write them in the code, with a comment naming each. Compute them on the GPU, once per pass, into three small targets (about 64, 32 and 16 cells across).
+   - Each map is drawn as a flat plane printed in the print's own cells and inks (activation → the four-ink ordered dither), centred on the figure's axis at the head's size. Conv 1 appears at 0.80, conv 2 at 1.00, conv 3 at 1.20. Each new map comes in at the front; the earlier ones recede (smaller, higher, a slight tilt, and stepping down to the two deeper inks), like looking down the network.
+   - 1.50–1.85 flatten (mull mechanism: the same cells, a new shape): the conv 3 cells slide, in raster order, into one vertical column on the figure's axis. Conv 1 and conv 2 fade out as it happens.
+
+4. Output: the cartoon, then the bust.
+   - 1.85–2.25: the column's cells fly out to the Character print's cells at its rest place, using the Character quantiser and palette, so the last frame of this beat is the Character's rest frame. Specimen visitors see it printed from poster-540.webp. Character visitors see their live Character print, and the idle loop starts from there.
+   - 2.25–2.60 (Specimen visitors only): the cartoon dissolves into the bust through the path the header switch already uses, ending on today's rest frame, head pose and light.
+   - The readout keeps its meaning (the share of the printed figure in each model): during input, rush, conv and flatten, neither model is printed, so it holds its starting value; while the cartoon is printed it reads p(character) 1.00; through the dissolve it moves to p(specimen) 1.00. Same write path, at most 10 writes a second.
+   - Nothing about the rest state changes: the head follows the pointer, the lens, the wake and the click ring all work as today once the pass ends or is skipped.
+
+5. Assets and first paint.
+   - A Specimen visitor's first load may now also fetch character/poster-540.webp (2.7 KB), once, after the chosen model's own files, and only when the pass will play. This replaces, for that one file, the P12a-fix rule that a page load fetches only the chosen model (Claude's decision). Nothing else new is fetched: no idle sheet, no turn sheet, no other model's mesh.
+   - The poster still paints first, exactly as today (P7-fix-e). The pass starts from the poster frame, never from an empty dock.
+   - Frame budget: on a hardware GPU at 1440×900, every frame of the pass has a median of at most 16.7 ms and a 95th percentile of at most 25 ms. Report both, with the GPU named, along with the time from navigation start to the pass's first frame.
+
+6. Fallbacks.
+   - Reduced motion, viewports under 900 px or under 560 px tall, the still layout, no WebGL, touch-only phones: no pass, and nothing fetched for it. The still layout is unchanged.
+   - Deep entry (/#specimens, /#education, …), a reload part-way down the page, a back/forward return and a client-side return from a case page: no pass, no flag written; the landing restores exactly as today.
+   - A lost WebGL context mid-pass: the stage's existing recovery runs and the pass is treated as skipped.
+   - With JavaScript off the page is today's.
+
+7. Checks. All existing checks stay green. The one allowed change to existing checks (say why in the commit): every page an existing check opens on the landing gets an init script that sets sessionStorage "forward-pass" = "seen", so those checks keep testing today's reveal and rest state. Add scripts/verify-pass.mjs (landing shard), and show that each check fails when its fix is undone (say how):
+   - once: at 1440×900 and 1024×768, both models, a fresh context plays the pass; window.__stage.pass() runs through the beats in order (Character: without the last); it ends within 2.75 s of starting by wall clock, also on SwiftShader; sessionStorage is "seen"; a reload in the same context does not play it.
+   - never: 390×844, 1440 with reduced motion, /#specimens, a reload at the Experience position, a return from /work/<slug> by the Back button: no pass, no flag, and no request for character/poster-540.webp.
+   - usable: at 0.5 s and 1.5 s into the pass, the header links, the CV link, the pick button and the Skip button are each the element at their own centre (elementFromPoint), and clicking the CV link navigates to /cv at once.
+   - skip: Skip, Escape and one wheel tick each reach the rest frame within 200 ms (the print equals a rest-frame reference within the tolerance the existing pose checks use), the flag stays "seen", and Replay plays the pass again.
+   - clearance: at ten times through the pass, no ink under any counted text box (reuse the existing clearance sampler).
+   - photo: frozen at 0.2 s and 0.5 s, every drawn input block is a single ink from the four, and the number of particles is 336. A code check in scripts/template-check.mjs: ghost.png is only ever sampled with texelFetch.
+   - honest maps: in ?debug, the three activation maps read back match a CPU computation of the documented kernels on poster-540.webp to within 1/255.
+   - output: the last frame of the output beat equals the Character's rest frame; the Specimen's pass ends on today's rest frame; the readout follows item 4 and always sums to 1.00.
+   - fetch: a Specimen first load requests character/poster-540.webp exactly once; a Character first load requests nothing new.
+   - lime: at most four lime elements per viewport at ten times through the pass.
+   - still one WebGL context and one requestAnimationFrame loop.
+   - the gate still finishes within 15 minutes on GitHub.
+
+ACCEPTANCE
+- npm run verify passes on a clean install; GitHub checks green on your last push.
+- Browser pass at 1440×900 and 1024×768 in both models: the whole pass (a frame per beat), a skip by each input, a Replay, and the rest frame after; then 390×844 and 1440 with reduced motion in both models (no pass). Scroll the whole page forward and back after the pass. Screenshots outside the repo, paths listed.
+- Commit messages say what changed and why (AGENTS.md §4), including the change to existing checks.
+- Do not deploy. Claude reviews.
+- Report per AGENTS.md §5, plus: the frame times from item 5 (with the GPU named), the time to the first frame of the pass, the three kernels you chose, and any copy you needed that is not in this brief (do not invent it: stop and ask).
+```
 
 ## P12b-fix-b — The lens readout through dissolves
 
