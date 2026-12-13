@@ -30,7 +30,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   let lastScan = 0, introStart: number | undefined;
   const replay = root.querySelector<HTMLButtonElement>('[data-replay]')!;
   const pass = passTimeline(replay,query,resuming);
-  if (fixedPose) pass.cancel();
+  if (fixedPose || root.dataset.resuming) pass.cancel();
   const canvas = root.querySelector<HTMLCanvasElement>('.print-stage')!;
   const sections = Array.from(
     root.querySelectorAll<HTMLElement>('[data-scene]')
@@ -426,9 +426,16 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   function schedule() {
     if (print && mesh && !frame && !document.hidden) frame = nextFrame(renderFrame);
   }
-  function stop() {
+  function leaveOpening() {
+    if (pass.active) {
+      reportPrint(Number(selectedModel()==='character'));
+      readout.textContent=selectedModel()==='character' ? models.idle : arrival.heading(Math.round(REST.yaw*180/Math.PI),true);
+    }
     pass.cancel();
     clearOpening();
+  }
+  function stop() {
+    leaveOpening();
     generation++;
     failedFrame = false;
     canvas.style.removeProperty('opacity');
@@ -591,10 +598,12 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   );
   canvas.addEventListener('webglcontextrestored', configure, opts);
   motion.addEventListener('change', configure, opts);
+  window.addEventListener('pagehide',leaveOpening,opts);
+  window.addEventListener('hashchange',pass.skip,opts);
   document.addEventListener(
     'visibilitychange',
     () => {
-      if (document.hidden) ending.pause();
+      if (document.hidden) { leaveOpening(); ending.pause(); }
       else schedule();
     },
     opts

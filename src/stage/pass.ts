@@ -1,6 +1,6 @@
 import { arrival, forwardPass } from '../content';
 import { selectedModel, type Model } from './model';
-import { motionQuery } from './query';
+import { enteredInMotion, motionQuery } from './query';
 
 const key = 'forward-pass';
 let mounted = false;
@@ -27,7 +27,8 @@ function label(t: number) {
 export function passTimeline(button: HTMLButtonElement, query: URLSearchParams, resuming: boolean) {
   const debug = query.has('debug') ? query.get('pass') : null;
   const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-  let automatic = !mounted && !resuming && atTop() && navigation?.type !== 'back_forward' &&
+  const touchOnly = matchMedia('(pointer:coarse) and (not (any-pointer:fine))');
+  let automatic = enteredInMotion && !touchOnly.matches && !mounted && !resuming && atTop() && navigation?.type !== 'back_forward' &&
     !!navigation && new URL(navigation.name).pathname === '/';
   mounted = true;
   try { automatic &&= debug !== null || sessionStorage.getItem(key) === null; }
@@ -58,6 +59,7 @@ export function passTimeline(button: HTMLButtonElement, query: URLSearchParams, 
     cancel() { skip(); finish(); },
     replay() {
       if (active) { skip(); return; }
+      if (touchOnly.matches || document.hidden || !matchMedia(motionQuery).matches) return;
       frozen = undefined;
       manual = true;
     },
@@ -65,7 +67,7 @@ export function passTimeline(button: HTMLButtonElement, query: URLSearchParams, 
     get frozenRest() { return !active && !skipped && frozen!==undefined && time===duration(); },
     get waiting() { return !active && (automatic || manual); },
     eligible() {
-      if (automatic && (!atTop() || performance.now() > 3000)) automatic = false;
+      if (automatic && (!atTop() || touchOnly.matches || performance.now() > 3000)) automatic = false;
       return automatic || manual;
     },
     // Only ask for the map after the selected model and programs are ready.
