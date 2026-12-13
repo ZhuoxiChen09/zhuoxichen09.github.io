@@ -64,6 +64,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   const ring = root.querySelector<HTMLElement>('.lens-ring')!;
   const ghost = heroDock.querySelector<HTMLElement>('.arrival-ghost')!;
   const input = ghost.querySelector('img')!;
+  const mapSource = new Image();
   const mount = heroDock.querySelector<HTMLElement>('#portrait-mount')!;
   const poster = mount.querySelector('img')!;
   let block = 0;
@@ -151,7 +152,10 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       const renderer = print.preparePass();
       if (!input.complete || !renderer.poll()) { schedule(); return; }
       if (input.naturalWidth===16 && input.naturalHeight===21) {
-        renderer.start(input);
+        if (!mapSource.src) mapSource.src = '/media/character/poster-540.webp';
+        if (!mapSource.complete) { schedule(); return; }
+        if (!mapSource.naturalWidth) { pass.cancel(); schedule(); return; }
+        renderer.start(input,mapSource);
         resetOpening();
         pass.begin();
       } else pass.cancel();
@@ -376,7 +380,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       backdrop ??= ghostPass(ghost);
       backdrop.draw(time);
     }
-    const flight = openingFrame && !openingFrame.skipped && openingFrame.time<.8
+    const flight = openingFrame && !openingFrame.skipped && openingFrame.time<1.85
       ? {time:openingFrame.time,block,eye:eyeY,head:pose.headPx,keep:layout.passCopy} : undefined;
     print.render({character:tile,lens,pass:flight,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect, keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light:seal ? sealLight : light, rings:rings.frame(time), dissolve:Math.max(dissolve,roomDissolve,modelDissolve,openingFrame?.fade ?? 0), cellCss, seal},time);
     reportPrint(print.characterShare());
@@ -574,9 +578,9 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   document.fonts.addEventListener('loadingdone', invalidate, opts);
   const resize = new ResizeObserver(invalidate);
   resize.observe(root);
-  const debugWindow = window as Window & { __stage?: { pass(): unknown; seekPass(t:number): void; probe(): unknown; placement(): unknown; difference(): unknown } };
+  const debugWindow = window as Window & { __stage?: { pass(): unknown; seekPass(t:number): void; maps():unknown; probe(): unknown; placement(): unknown; difference(): unknown } };
   if (query.has('debug'))
-    debugWindow.__stage = { pass:pass.snapshot, seekPass:pass.seek, placement: () => print?.placement(), difference: () => print?.difference(), probe: () => ({...(print?.probe() ?? {ready:false}),
+    debugWindow.__stage = { pass:pass.snapshot, seekPass:pass.seek, maps:()=>print?.preparePass().read(), placement: () => print?.placement(), difference: () => print?.difference(), probe: () => ({...(print?.probe() ?? {ready:false}),
       ringSerial:rings.serial, silhouetteHalf:layout?.half, nameGap:layout?.gap}) };
   void configure();
   return () => {

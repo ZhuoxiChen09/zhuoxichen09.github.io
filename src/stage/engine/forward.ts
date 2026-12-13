@@ -2,6 +2,7 @@ import {bindTexture, linkPass, texture} from './gl';
 import {INKS, PRINT, scalar} from './look';
 import {ink, screenRank} from './shaders';
 import type {Rect} from './camera';
+import {featureMaps} from './features';
 
 export interface PassView {
   time: number;
@@ -49,6 +50,41 @@ void main() {
   square(axis+spread*scale,block*scale);
 }`;
 
+const column = `
+uniform float head, eye;
+vec2 slot(float order) {
+  return vec2(.5*viewport.x,eye+head*(.13+1.30*(order-.5)));
+}`;
+
+const mapVS = `#version 300 es
+precision highp float;
+uniform highp sampler2D layer;
+uniform float depth;
+${squares}
+${column}
+void main() {
+  ivec2 size = textureSize(layer,0);
+  ivec2 site = ivec2(gl_InstanceID%size.x,gl_InstanceID/size.x);
+  float value = texelFetch(layer,site,0).r;
+  float order = (float(gl_InstanceID)+.5)/float(size.x*size.y);
+  float flatten = smoothstep(0.,1.,((seconds-1.5)/.35-.38*order)/.62);
+  if (depth>0.) flatten=0.;
+  float scale = head*.82/float(size.x);
+  vec2 local = (vec2(site)+.5-.5*vec2(size))*scale;
+  // Rotate each receding plane about its horizontal centre line.
+  float angle = depth*.28;
+  float distanceToCamera = 3.4*head;
+  float perspective = distanceToCamera/(distanceToCamera+depth*head-local.y*sin(angle));
+  vec2 axis = vec2(viewport.x*.5,eye+head*(.14-.27*depth));
+  vec2 plane = axis+vec2(local.x,local.y*cos(angle))*perspective;
+  vec2 pos = mix(plane,slot(order),flatten);
+  float arc = 4.*flatten*(1.-flatten);
+  pos.y -= .22*arc*length(plane-slot(order));
+  float edge = mix(scale*perspective,head*1.30/336.,flatten);
+  paint = vec4(value,depth,depth>0. ? smoothstep(1.50,1.78,seconds) : 0.,0.);
+  square(pos,edge);
+}`;
+
 // Keep the same padded, screened boundaries even when a single particle
 // grows wider than a whole paragraph. Mask at the destination pixel.
 const printFS = `#version 300 es
@@ -67,13 +103,22 @@ void main() {
     vec2 delta = max(blocked[k].xy-at,at-blocked[k].zw)-${scalar(PRINT.padding)};
     if (length(max(delta,0.))<rank*${scalar(PRINT.feather)}) discard;
   }
-  color=paint;
+  if (paint.a==1.) { color=paint; return; }
+  if (rank<paint.b) discard;
+  float back=smoothstep(0.,1.,paint.g);
+  float level=mix(.22+2.4*paint.r,.12+.88*paint.r,back);
+  float tone=floor(level)+float(fract(level)>rank);
+  vec3 ink=tone<.5 ? ${ink(INKS.deep)} : tone<1.5 ? ${ink(INKS.ink)} : ${ink(INKS.paper)};
+  if (tone>2.5 && rank<.07) ink=${ink(INKS.sun)};
+  color=vec4(ink,1.);
 }`;
 
 export function forwardRenderer(gl: WebGL2RenderingContext) {
   const parallel = gl.getExtension('KHR_parallel_shader_compile');
   const input = linkPass(gl,inputVS,printFS);
-  const programs = [input];
+  const maps = featureMaps(gl);
+  const plane = linkPass(gl,mapVS,printFS);
+  const programs = [input,maps.convolution,plane];
   const photo = texture(gl,gl.NEAREST);
   const mask = new Float32Array(24);
   let linked = false;
@@ -84,7 +129,8 @@ export function forwardRenderer(gl: WebGL2RenderingContext) {
     linked = true;
     return true;
   }
-  function start(image: HTMLImageElement) {
+  function start(image: HTMLImageElement, poster: HTMLImageElement) {
+    maps.compute(poster);
     bindTexture(gl,0,photo);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
   }
@@ -94,21 +140,37 @@ export function forwardRenderer(gl: WebGL2RenderingContext) {
     gl.viewport(0,0,w,h);
     gl.clear(gl.COLOR_BUFFER_BIT);
     view.keep.forEach((r,i)=>mask.set([r.x,r.y,r.x+r.w,r.y+r.h],4*i));
-    const u = input.uniforms;
-    gl.useProgram(input.program);
+    const program = view.time<.8 ? input : plane;
+    const u = program.uniforms;
+    gl.useProgram(program.program);
     gl.uniform2f(u.viewport,w,h);
     gl.uniform4fv(u.blocked,mask);
     gl.uniform1f(u.pitch,PRINT.cellCss);
     gl.uniform1f(u.seconds,view.time);
     gl.uniform1f(u.eye,view.eye);
+    if (program===plane) {
+      gl.uniform1f(u.head,view.head);
+      gl.uniform1i(u.layer,0);
+      maps.layers.forEach(({target,width,height},i)=>{
+        const start=[.8,1,1.2][i];
+        if (view.time<start || (i<2 && view.time>=1.78)) return;
+        const step = (at:number)=>Math.max(0,Math.min(1,(view.time-at)/.18));
+        const depth = (i<1 ? step(1) : 0) + (i<2 ? step(1.2) : 0);
+        bindTexture(gl,0,target.color);
+        gl.uniform1f(u.depth,depth);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,width*height);
+      });
+      return;
+    }
     gl.uniform1f(u.block,view.block);
     bindTexture(gl,0,photo);
     gl.uniform1i(u.uGhost,0);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,16*21);
   }
   function dispose() {
+    maps.dispose();
     gl.deleteTexture(photo);
     for (const p of programs) gl.deleteProgram(p.program);
   }
-  return {poll,start,draw,dispose};
+  return {poll,start,draw,dispose,read:maps.read};
 }
