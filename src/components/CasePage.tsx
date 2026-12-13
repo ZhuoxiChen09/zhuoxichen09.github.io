@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { glyph, specimens, ui } from '../content';
 import { ordinary, useArchive } from '../lib/archive';
 import NotFound from './NotFound';
-import { Cover, mediaFor } from './Specimens';
+import { CaseCover } from './case/CaseCover';
+import { bindCase, watchMotion, inMotion } from './case/scroll';
 import HelixMark from './HelixMark';
 import MethodStack from './MethodStack';
 import RegionPlate from './RegionPlate';
@@ -24,6 +25,11 @@ function Case({ slug }: { slug?: string }) {
   const [animateEntrance] = useState(clientMount);
   const index = specimens.findIndex((s) => s.slug === slug);
   const location = useLocation();
+  const article = useRef<HTMLElement>(null);
+  const motion = useSyncExternalStore(watchMotion, inMotion, serverSnapshot);
+  useLayoutEffect(() => {
+    if (article.current) return bindCase(article.current, motion);
+  }, [motion]);
   useEffect(() => {
     if (index < 0) return;
     function key(e: KeyboardEvent) {
@@ -39,6 +45,9 @@ function Case({ slug }: { slug?: string }) {
   const item = specimens[index],
     next = specimens[(index + 1) % specimens.length];
   const hasHelix = slug === 'th-intensity' || slug === 'allen-cell-types';
+  const split = item.title.indexOf(' ');
+  const context = <p className="eyebrow">{item.context} · {item.dates}</p>;
+  const cover = <CaseCover item={item} index={index} motion={motion} />;
   const methodList = (
     <ol>
       {item.method.map((text) => (
@@ -47,7 +56,8 @@ function Case({ slug }: { slug?: string }) {
     </ol>
   );
   return (
-    <article className={'frame case page' + (animateEntrance ? ' is-in' : '')}>
+    <article ref={article} className={'frame case page' + (animateEntrance ? ' is-in' : '')}
+      data-motion={motion || undefined}>
       <Link
         className="textlink"
         to="/#specimens"
@@ -60,13 +70,23 @@ function Case({ slug }: { slug?: string }) {
       >
         {glyph.back} {ui.allWork}
       </Link>
-      <div className="case-title">
-        <p className="eyebrow">
-          {item.context} · {item.dates}
-        </p>
-        <h1 className="mask-rise">
-          <span>{item.title}</span>
-        </h1>
+      {motion && (
+        <div className="case-title case-pin">
+          {context}
+          <div className="case-screen">
+            <h1 className="mask-rise">
+              <span>
+                <span>{item.title.slice(0, split)}</span>{' '}
+                <i aria-hidden="true" />
+                <span>{item.title.slice(split + 1)}</span>
+              </span>
+            </h1>
+            {cover}
+          </div>
+        </div>
+      )}
+      <div className={motion ? 'case-lede' : 'case-title'}>
+        {!motion && <>{context}<h1 className="mask-rise"><span>{item.title}</span></h1></>}
         <p className="rise">{item.question}</p>
         {slug === 'signalor-diagnostics' && (
           <Suspense fallback={null}><SignalReadout animateEntrance={animateEntrance} /></Suspense>
@@ -77,12 +97,7 @@ function Case({ slug }: { slug?: string }) {
           ))}
         </ul>
       </div>
-      <figure>
-        <Cover item={item} detail />
-        {!mediaFor(item).video && item.schematic && (
-          <figcaption>{ui.schematic}</figcaption>
-        )}
-      </figure>
+      {!motion && cover}
       <div className="case-body rise">
         <nav aria-label={ui.caseNav}>
           {ui.sections.map((s) => (

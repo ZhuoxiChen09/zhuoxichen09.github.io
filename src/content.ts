@@ -51,6 +51,8 @@ export const ui = {
   githubExternal: 'GitHub ' + glyph.outbound,
   shelfIntro: 'Six specimens. Each opens a case with Question, Method, Evidence and Limits.',
   specimenNumber: (index: number) => 'Specimen ' + String(index+1).padStart(2,'0'),
+  coverCaption: (index: number, item: Specimen): string =>
+    ui.specimenNumber(index) + ' · ' + item.evidence[0].join(' ') + (item.schematic ? ' · ' + ui.schematic : ''),
   indexNumber: (index: number, value: string) => String(index+1).padStart(2,'0') + ' · ' + value,
   also: 'Also',
   limitsHeading: 'Reading the evidence',

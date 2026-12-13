@@ -1377,12 +1377,119 @@ h3 {
   overflow: hidden;
   clip-path: inset(50%);
 }
-.sleeve,
-.case > figure .sleeve {
+.sleeve {
   aspect-ratio: 1;
 }
 .case > figure .sleeve {
   max-width: 560px;
+  aspect-ratio: 3 / 2;
+}
+.case.frame[data-motion] {
+  --gutter: max(2.5%, (100% - 76rem) / 2);
+  position: relative;
+  max-width: none;
+  padding: 0 0 64px;
+}
+.case[data-motion] > .textlink,
+.case-pin > .eyebrow {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--bar) + 32px);
+}
+.case[data-motion] > .textlink {
+  right: var(--gutter);
+}
+.case-pin > .eyebrow {
+  left: var(--gutter);
+  line-height: 1.55rem;
+}
+.case-pin {
+  height: 180svh;
+  margin: 0;
+  overflow-anchor: none;
+}
+.case-screen {
+  --band: 48px;
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  display: grid;
+  align-items: center;
+  overflow: clip;
+  container-type: inline-size;
+}
+.case-screen h1 {
+  font-size: clamp(48px, 6.2vw, 104px);
+  padding: 0;
+  text-align: center;
+}
+.case-screen h1 > span {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: .13em 3vw .1em;
+  gap: 16px;
+}
+.case-screen h1 i {
+  flex: 0 0 2.2em;
+  height: 1em;
+}
+.case-screen h1 span span {
+  flex: 0 1 auto;
+}
+.case-screen h1 span span:last-child {
+  text-align: left;
+}
+.case-screen .case-cover {
+  margin: 0;
+  position: absolute;
+  inset: 0 auto auto 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.case-screen .case-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1px solid var(--color-ink);
+  opacity: var(--rule-alpha);
+}
+.cover-window {
+  position: absolute;
+  inset: 0;
+}
+.cover-window :is(canvas, video) {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(100cqw, (100svh - var(--bar) - var(--band)) * 1.5);
+  max-width: none;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+  transform: translate(-50%, calc(-50% + var(--art-shift))) scale(var(--art-scale));
+}
+.case-screen figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--band);
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  padding-inline: clamp(24px, 3vw, 56px);
+  color: var(--color-paper);
+  background: var(--color-ink);
+}
+.case[data-motion] :is(.case-lede, .case-body, .case-footer) {
+  margin-inline: var(--gutter);
+}
+.case-lede {
+  padding-top: clamp(32px, 5svh, 64px);
+}
+.case-lede > p {
+  max-width: 62ch;
+  font-size: 1.12rem;
 }
 .stack {
   --d: 1;

@@ -1,11 +1,12 @@
 import type { Specimen } from '../content';
 
 // Illustrations are normalized to the same sleeve size for the archive handoff.
-export function drawCover(canvas: HTMLCanvasElement, item: Specimen) {
+export function drawCover(canvas: HTMLCanvasElement, item: Specimen, scale = 1) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  canvas.width = 840;
-  canvas.height = 560;
+  canvas.width = Math.round(840 * scale);
+  canvas.height = Math.round(560 * scale);
+  if (scale !== 1) ctx.scale(scale, scale);
   const [ground, ink] = item.color;
   ctx.fillStyle = ground;
   ctx.fillRect(0, 0, 840, 560);
