@@ -24,7 +24,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **S** | Scrolltide on every machine: MCP configs, manifest, `scrolltide:sync` | Codex on the owner's PC | **done** (1 Dec 2026, reviewed: both guards fail as they should, OAuth flow matches Scrolltide's server; owner's PC: all 20 prompts present, re-run skips all 20) |
 | **C** | QA pass (Lighthouse, keyboard, screen reader, contrast, budgets, bundle size) | Codex | after P7 (budgets then include the bust); before P11a (both touch the case page) |
 | **P11a** | Case pages: cover pill opens to full bleed, evidence rail, Question read-along; a test shard for the opening | Codex on the owner's PC (no media needed) | **done with carry-over** (13 Dec 2026, reviewed on `42487d3`: items 0–4 accepted, GitHub green on a rerun; the Skip timing flake and the caption separator go to the next brief) |
-| **P11b** | Letter: dot-matrix wordmark that lights under the cursor | Codex | next; the brief below is the 1 Dec sketch and is refreshed, with P11a's carry-over, before Codex starts |
+| **P11b** | Letter: the dotted wordmark (the hero's dot print, reused), plus P11a's carry-over (the Skip flake, the caption separator) | Codex on the owner's PC (no media needed); prompt below | ready (brief rewritten 13 Dec 2026) |
 | **P11c** | 404: dots that the pointer pushes aside | Codex | after P11b |
 | **P7** | Final bust → live dithered bust | `head-final-grey.glb` (private repo); Blender; runs where `npm run materials:sync` works | **failed review** (2 Dec 2026): the mesh and pack are kept; the renderer and layout are redone in P7-fix-a and P7-fix-b |
 | **P7-fix-a** | The print: Heliotrope-style four-pass renderer, ordered dither, figure out of its box | Codex; prompt supplied privately by Claude (it quotes licensed numbers) | **done** (2 Dec 2026, reviewed on `5b8ff95`; two defects, the lost lime rim and an unproven wake, carried into P7-fix-b) |
@@ -57,7 +57,8 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 - S: `.mcp.json`, `.cursor/mcp.json`, `vendor/scrolltide/README.md`, `vendor/scrolltide/manifest.json`, `scripts/scrolltide-sync.mjs`, `.gitignore`, the vendor rule in `scripts/template-check.mjs`
 - C: whatever it fixes, listed in its report; it must not touch files of a running P11 phase
 - P11a: `src/components/CasePage.tsx`, new `src/components/case/*`, the case rules in `src/index.css`, an optional scale argument in `src/lib/covers.ts`, new `ui` strings in `src/content.ts`, `scripts/verify-case.mjs`, and the shard list in `scripts/verify.mjs`
-- P11b / P11c: `src/lib/dotword.ts`, `src/components/Contact.tsx`, `src/components/NotFound.tsx`, letter and 404 CSS
+- P11b: `src/components/Contact.tsx`, `src/stage/letter.css`, an optional prop in `src/components/DotWord.tsx`, `ui.coverCaption` in `src/content.ts`, the Skip fix (in `src/stage/pass.ts`, `src/stage/Stage.ts` or `scripts/verify-pass.mjs`), new `scripts/verify-letter.mjs`, and the lists in `scripts/verify.mjs`
+- P11c: `src/components/NotFound.tsx`, the 404 CSS, and reuse of `src/lib/dotfont.ts` (its brief is refreshed after P11b)
 - P7-fix-a: `src/stage/**` (new `src/stage/engine/`), `src/components/HeroSlot.tsx`, `src/components/Proof.tsx` (markup), new fields in `public/media/bust.json`, `scripts/bust-meta.mjs`, `scripts/verify.mjs` (one line), the stage checks in `scripts/verify-landing.mjs`, renamed symbols in `scripts/template-check.mjs`, `docs/PRD-v3.md` §11
 - P7-fix-b: `src/stage/**`, `src/components/HeroSlot.tsx`, `src/components/Proof.tsx` (markup), new strings in the `arrival` block of `src/content.ts`, the stage checks in `scripts/verify-landing.mjs`, `vendor/scrolltide/manifest.json`
 - P12-0: `public/media/portrait-still.webp` (removed), `public/media/ghost.png`, `scripts/ghost.mjs`, `public/og.jpg`, `scripts/og.mjs`, `holding/`, `scripts/build-holding.mjs`, the preload in `scripts/build.mjs`, the poster recovery in `src/stage/Stage.ts`, fixtures in `scripts/verify-rooms.mjs`, the guard in `scripts/verify-public.mjs`, images in `docs/design-review/`, the privacy rule in `AGENTS.md` and `docs/PRD-v3.md`
@@ -341,24 +342,59 @@ ACCEPTANCE
 
 ## P11b — Letter: dot-matrix wordmark
 
+Rewritten 13 Dec 2026. It replaces the 1 Dec sketch. P12b has since built the dotted name for the hero (`src/lib/dotfont.ts` and `src/components/DotWord.tsx`), with the pointer swell, lime and wake this phase was going to invent. So the Letter reuses that code instead of a new `dotword.ts`, and the name at the end of the page is printed in the same language as the name at the start. The phase also clears P11a's two carry-over items first. No Scrolltide prompt is needed: the mechanism is already ours.
+
 ```text
-You are the builder. Read AGENTS.md and docs/PRD-v3.md §3.7. Work on main. Phase S must be done.
-Read the Scrolltide prompts umbra and particle-text in full first. Take the mechanism. Write our own code.
+You are the builder. Phase: P11b — the Letter's dotted wordmark, plus P11a's carry-over.
 
-DESIGN (Claude's brief)
-- The Letter's huge "Zhuoxi" and "Chen" (.letter-word) become a halftone dot matrix, in the same print language as the portrait: round paper dots on the bottle green, dot radius ∝ sqrt(glyph coverage) on a 6 CSS px cell at 1440 (scale with the type; never below 4px).
-- Build src/lib/dotword.ts: given text, font and box, it rasterises the glyphs (after document.fonts.ready) to an offscreen canvas, samples coverage per cell and draws dots on one 2D canvas. NOT WebGL: the landing keeps one WebGL context.
-- Under the pointer (radius 140px, soft falloff): dots swell up to 1.6× and the closest few turn lime; at most 6% of dots may be lime at once. Moving the pointer leaves a short wake that fades over 0.55s. Pointer leaves: everything settles back in 0.4s. No pointer movement: no rAF loop running.
-- The existing parting spring (P6) and the figure rising between the halves stay exactly as they are. The canvas sits under the figure dock and under any P9 cutout layer.
-- Progressive enhancement: the two text spans stay in the DOM and stay visible until the dot canvas has painted; then they become visually hidden (still aria-hidden as today). No JS: plain text as today.
-- Reduced motion and still layout: dots drawn once, no pointer effect.
-- Keep src/lib/dotword.ts reusable: P11c uses it for the 404.
+SETUP (do this first)
+- Work in C:\Users\chenz\OneDrive\Desktop\Github\zhuoxichen09.github.io on DC-Gaming, on main. (On DC-WORKING, use C:\Users\chenz\Desktop\Github\zhuoxichen09-post-p12h instead. Never use a pre-P12-H clone: `git cat-file -t ac78d13` must fail.)
+- Run: git status --short   (must be empty; if not, stop and ask)
+- Run: git pull --rebase   (main must contain Claude's commit "Brief P11b: the Letter's dotted wordmark")
+- Run: npm ci
+- Read AGENTS.md first; it wins over this prompt. Then docs/PRD-v3.md §3.7 and §7, and in docs/UPGRADE-PLAN.md the P12b brief (the dotted name) and the reviews of P12c and P11a.
+- Read src/lib/dotfont.ts, src/components/DotWord.tsx, src/components/Contact.tsx, src/stage/letter.css, and the dotted-name checks in scripts/verify-hero.mjs.
+- git pull --rebase again before every push. Never force-push, never --no-verify. Stage files by name. You may push after each item if the gate passes; Claude reviews the phase once item 3 is pushed.
 
-CHECKS
-- verify-landing: at 1440 the Letter shows the dot canvas, the parting still works, and the lime budget check still passes with the pointer parked over the wordmark.
+Files you own: src/components/Contact.tsx; src/stage/letter.css; src/components/DotWord.tsx and src/lib/dotfont.ts, only as item 2 allows; in src/content.ts only ui.coverCaption (item 1); for item 0 only the file that holds the cause (src/stage/pass.ts, src/stage/Stage.ts or scripts/verify-pass.mjs); a new scripts/verify-letter.mjs; and in scripts/verify.mjs only the step and shard lists. Touch nothing else: not the hero's layout, not src/stage/engine/**, not the case pages beyond the caption string. If something else must change, stop and ask.
+
+HOLDS (do not change): the hero's dotted name, its look, its checks and their numbers (scripts/verify-hero.mjs keeps passing unedited); the Letter's parting spring (--part), the figure rising between the halves, the dock and its z-order; the Letter's copy, links, caption and their positions; the archive constants (AGENTS.md §3); one WebGL context on the landing (the wordmark is 2D canvas); one requestAnimationFrame clock (src/stage/clock.ts), and no loop running while the pointer is still; at most four lime elements per viewport; the still layout rules in AGENTS.md §3; no new dependencies; every existing check.
+
+DO (one commit per item, in this order)
+
+0. P11a carry-over: the Skip timing flake.
+   - On GitHub the first run on 42487d3 failed in the "pass" shard: `skips` in scripts/verify-pass.mjs measured 242 ms from the Skip click to the rest frame, against its 200 ms limit. A rerun passed with no change. The pass shard now runs straight after the build, with nothing before it to warm the page, and Skip was the first action.
+   - Find the cause (a shader compiled or a buffer allocated on the first skip, a texture upload, a layout read, or the measurement itself) and fix it there. The 200 ms limit stays. Do not add retries, warm-ups that hide a real first-skip cost from visitors, or a longer timeout.
+   - Prove it: run the pass shard's verify-pass alone at least 10 times with 4× CPU throttling (CDP Emulation.setCPUThrottlingRate) before and after, and report the slowest Skip each time.
+
+1. P11a carry-over: the cover caption's separator.
+   - ui.coverCaption joins label and value with a space, which reads as one run-on phrase when the value is words ("Measurement workflow Place → adjust → export"). Join them with ": " instead: "Specimen 03 · Measurement workflow: Place → adjust → export · Schematic.", "Specimen 01 · Composer identification · holdout accuracy: 0.663 · Schematic.". Nothing else in the caption changes. The case check compares against ui.coverCaption, so it follows; confirm it passes.
+
+2. The Letter's wordmark, dotted.
+   - "Zhuoxi" and "Chen" in .letter-word become dot matrices drawn by the hero's code: rasterWord from src/lib/dotfont.ts and the DotWord component. Same print: paper dots on the bottle green, radius from the square root of coverage, the cell from the type's cap height (about 6 CSS px at 1440×900, never below 4). Same pointer behaviour as the hero: the swell, at most 6% of the word's dots lime and only the nearest ones, the wake that halves every 550 ms, everything settled when the pointer leaves.
+   - Sizes stay the Letter's: --letter-size in the motion layout, the .letter-word clamp in the still layout. The dotted words occupy exactly the boxes the plain words occupy today (within 1 px), so the parting, the figure and the copy do not move.
+   - DotWord may gain one optional prop so the Letter's words are not .name-type: give them a class of their own (for example letter-type, with the canvas and painted rules copied for it), so the hero's CSS and every hero check keep matching only the hero's two words. No other change to DotWord or dotfont.ts unless the Letter cannot work without it; if so, say why in the commit, and the hero must look and measure the same.
+   - Z-order: the wordmark stays under the figure dock and under any P9 cutout layer, as today.
+   - Lime: while the Letter's wordmark shows lime, the "Contact" heading (lime today) turns paper, the way the hero's eyebrow does while the name is lit. With the pointer parked on "Chen", the Letter's viewport has at most four lime elements.
+   - Fallbacks, as the hero: in the motion layout the plain spans stay visible until the canvas has painted, then become visually hidden (the block stays aria-hidden, as today). In the still layout (under 900 px, short screens, reduced motion) the dots are drawn once as a static impression, with no pointer effect and no canvas left in the DOM. With JavaScript off, plain text as today.
+   - Cost: the four dotted words on the landing (two in the hero, two in the Letter) draw only when the pointer moves over one of them or when their box or the fonts change. A pointer over the hero must not repaint the Letter's words, and the reverse.
+
+3. Checks, in a new scripts/verify-letter.mjs, run in the "pass" shard (it is the shortest). Show that each new check fails when its fix is undone (say how):
+   - caption: for all six cases, the full-bleed caption contains ": " between the first evidence label and value, and equals ui.coverCaption.
+   - wordmark: at 1440×900 and 1024×768 with the Letter in view, both words are canvases with at least 30 dots each and a cell of at least 4 px; their boxes match the plain words' boxes within 1 px (measure the plain words with the dotted ones disabled, for example by a debug flag, or on the base commit); the plain spans are visually hidden only after the canvas has painted.
+   - parting: the column gap between the words still follows --part, and the figure dock's horizontal span stays between the two words at rest.
+   - pointer: hovering "Chen" lights between 1 and 6% of its dots lime, the Contact heading's computed colour is paper while lit, and the viewport has at most four lime elements (count as the hero check does, plus the Letter's canvases); 1 s after the pointer stops, no canvas repaints for 200 ms.
+   - independence: hovering the hero's "Chen" leaves the Letter's canvases' draw counts unchanged, and the reverse.
+   - still layout: at 390×844 and at 1440×900 with reduced motion, the Letter shows the static impression (no canvas in .letter-word, the plain spans hidden, a background image present), and the hero's still checks are unchanged.
+   - no JavaScript: the Letter shows "Zhuoxi" and "Chen" as plain text.
+   - the gate still finishes within 15 minutes on GitHub, every shard; report the pass shard's time before and after.
 
 ACCEPTANCE
-- npm run verify passes. Screenshots: Letter at rest, pointer over "Chen", reduced motion, 390. Report per AGENTS.md §5.
+- npm run verify passes on a clean install; GitHub checks green on your last push (a rerun to get green does not count: if a shard fails once, find out why).
+- Browser pass at 1440×900 and 1024×768 (motion), and at 390×844 and 1440×900 with reduced motion: the Letter arriving (the parting and the figure rising), at rest, the pointer on "Chen" and leaving it, and the hero's name for comparison. Scroll the whole page forward and back. Screenshots outside the repo, paths listed.
+- Commit messages say what changed and why (AGENTS.md §4).
+- Do not deploy. Claude reviews.
+- Report per AGENTS.md §5, plus: item 0's cause and the before and after Skip times, the pass shard's GitHub time, the Letter's cell size and dot counts at both desktop sizes, and any copy you needed that is not in this brief (do not invent it: stop and ask).
 ```
 
 ## P11c — 404: dots the pointer pushes aside
@@ -368,7 +404,7 @@ You are the builder. Read AGENTS.md. Work on main. P11b must be done.
 Read the Scrolltide prompt particle-text in full first. Take the mechanism. Write our own code.
 
 DESIGN (Claude's brief)
-- The 404 page shows ui.code404 huge (about 34vw, Newsreader) as a dot matrix from src/lib/dotword.ts, paper dots on bottle green.
+- The 404 page shows ui.code404 huge (about 34vw, Newsreader) as a dot matrix from src/lib/dotfont.ts (rasterWord, as the hero and the Letter use it), paper dots on bottle green.
 - The pointer pushes dots away within 90px; each dot springs home (critically damped, ω about 9) and the moving ones brighten slightly. When every dot is home, the rAF loop stops.
 - The existing h1 (ui.missing), body text and "View work" link stay real DOM text beside or below it, readable at rest, in normal flow.
 - Reduced motion and phones: static dots.
