@@ -112,12 +112,13 @@ function Case({ slug }: { slug?: string }) {
           ))}
         </nav>
         <div className="reading">
+          <div className="evidence-rail" aria-hidden="true"><i /></div>
           <section id="question">
-            <h2>{ui.sections[0]}</h2>
+            <h2><i aria-hidden="true" />{ui.sections[0]}</h2>
             <p>{item.inquiry}</p>
           </section>
           <section id="method">
-            <h2>{ui.sections[1]}</h2>
+            <h2><i aria-hidden="true" />{ui.sections[1]}</h2>
             {slug === 'midi-composer' ? (
               <MethodStack method={item.method} />
             ) : hasHelix ? (
@@ -131,7 +132,7 @@ function Case({ slug }: { slug?: string }) {
             {slug === 'th-intensity' && <RegionPlate item={item} />}
           </section>
           <section id="evidence">
-            <h2>{ui.sections[2]}</h2>
+            <h2><i aria-hidden="true" />{ui.sections[2]}</h2>
             <dl>
               {item.evidence.map(([label, value]) => (
                 <div key={label}>
@@ -142,7 +143,7 @@ function Case({ slug }: { slug?: string }) {
             </dl>
           </section>
           <section id="limits">
-            <h2>{ui.sections[3]}</h2>
+            <h2><i aria-hidden="true" />{ui.sections[3]}</h2>
             {item.limits.map((s) => (
               <p key={s}>{s}</p>
             ))}

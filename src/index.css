@@ -642,7 +642,7 @@ h3 {
   flex-direction: column;
   gap: 8px;
   position: sticky;
-  top: 20px;
+  top: calc(var(--bar) + 20px);
   align-self: start;
 }
 .reading,
@@ -656,6 +656,61 @@ h3 {
 .cv h2 {
   font-size: clamp(28px, 2.6vw, 40px);
   margin-bottom: 12px;
+}
+.case-body nav a[aria-current] {
+  font-weight: 600;
+  text-decoration-thickness: 2px;
+}
+.evidence-rail, .reading h2 i {
+  display: none;
+}
+@media (min-width: 900px) {
+  .case .reading {
+    --heading: clamp(28px, 2.6vw, 40px);
+    --axis: clamp(-31px, -2.5vw, -20px);
+    display: grid;
+    grid-template-columns: 0 minmax(0, 1fr);
+    align-content: start;
+  }
+  .case .reading section {
+    grid-column: 2;
+  }
+  .case .reading h2 {
+    position: relative;
+    font-size: var(--heading);
+    line-height: 1.02;
+  }
+  /* Three complete grid rows run from the first heading to the fourth.
+     Moving the stroke by half a heading aligns both ends even before JS. */
+  .evidence-rail {
+    display: block;
+    position: relative;
+    grid-column: 1;
+    grid-row: 1 / 4;
+    top: calc(.51 * var(--heading));
+    left: var(--axis);
+    width: 1px;
+  }
+  .evidence-rail i {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background: repeating-linear-gradient(var(--color-ink) 0 7px, transparent 7px 14px);
+  }
+  .reading h2 i {
+    display: block;
+    position: absolute;
+    top: 50%;
+    left: calc(var(--axis) - 3px);
+    translate: 0 -50%;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    border: 1px solid var(--color-ink);
+    background: var(--color-ink);
+  }
+  .reading :where(#limits) h2 i { background: var(--color-sun); }
+  .case[data-motion] .reading h2 i:not(.passed) { background: var(--color-paper); }
 }
 .reading ol {
   list-style: decimal;

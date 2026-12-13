@@ -61,12 +61,40 @@ function opening(pin: HTMLElement) {
   };
 }
 
+function sectionGuide(article: HTMLElement, motion: boolean) {
+  const titles = Array.from(article.querySelectorAll<HTMLElement>('.reading section > h2'));
+  const links = article.querySelectorAll('.case-body nav a');
+  const dots = article.querySelectorAll('.reading h2 i');
+  const line = article.querySelector<HTMLElement>('.evidence-rail i')!;
+  let current = -1;
+  return () => {
+    const head = innerHeight * .6;
+    const levels = titles.map(title => {
+      const rect = title.getBoundingClientRect();
+      return rect.top + rect.height / 2;
+    });
+    const active = levels.filter(y => y <= head).length - 1;
+    if (motion) {
+      const end = levels[dots.length - 1];
+      line.style.height = Math.max(0, Math.min(head, end) - levels[0]) + 'px';
+      dots.forEach((dot, i) => dot.classList.toggle('passed', i <= active));
+    }
+    if (active !== current) {
+      links[current]?.removeAttribute('aria-current');
+      links[active]?.setAttribute('aria-current', 'location');
+      current = active;
+    }
+  };
+}
+
 export function bindCase(article: HTMLElement, motion: boolean) {
   const pin = article.querySelector<HTMLElement>('.case-pin');
   const reveal = pin && opening(pin);
+  const guide = sectionGuide(article, motion);
   let frame = 0, resized = true;
   function update() {
     frame = 0;
+    guide();
     reveal?.(resized);
     resized = false;
   }
@@ -79,6 +107,7 @@ export function bindCase(article: HTMLElement, motion: boolean) {
   }
   const layout = new ResizeObserver(measure);
   layout.observe(article);
+  for (const section of article.querySelectorAll('.reading section')) layout.observe(section);
   if (pin) layout.observe(pin.querySelector('h1 i')!);
   window.addEventListener('scroll', schedule, {passive:true});
   window.addEventListener('resize', measure);
@@ -91,6 +120,8 @@ export function bindCase(article: HTMLElement, motion: boolean) {
   update();
   return () => {
     cancelAnimationFrame(frame);
+    article.querySelector('.case-body nav [aria-current]')?.removeAttribute('aria-current');
+    article.querySelector<HTMLElement>('.evidence-rail i')?.style.removeProperty('height');
     layout.disconnect();
     window.removeEventListener('scroll', schedule);
     window.removeEventListener('resize', measure);
