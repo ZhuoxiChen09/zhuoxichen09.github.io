@@ -64,7 +64,6 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   const ring = root.querySelector<HTMLElement>('.lens-ring')!;
   const ghost = heroDock.querySelector<HTMLElement>('.arrival-ghost')!;
   const input = ghost.querySelector('img')!;
-  const mapSource = new Image();
   const mount = heroDock.querySelector<HTMLElement>('#portrait-mount')!;
   const poster = mount.querySelector('img')!;
   let block = 0;
@@ -148,20 +147,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     }
     if (!print.poll()) { schedule(); return; }
     if (selectedModel()==='character' && !character && root.dataset.source!=='mesh') return;
-    if (pass.waiting && pass.eligible()) {
-      const renderer = print.preparePass();
-      if (!input.complete || !renderer.poll()) { schedule(); return; }
-      if (input.naturalWidth===16 && input.naturalHeight===21) {
-        if (!mapSource.src) mapSource.src = '/media/character/poster-540.webp';
-        if (!mapSource.complete) { schedule(); return; }
-        if (!mapSource.naturalWidth) { pass.cancel(); schedule(); return; }
-        renderer.start(input,mapSource);
-        print.resetTrail();
-        modelMix = Number(selectedModel()==='character');
-        resetOpening();
-        pass.begin();
-      } else pass.cancel();
-    }
+    if (pass.waiting && pass.eligible() && !prepareOpening()) { schedule(); return; }
     const openingFrame = pass.tick();
     if (openingFrame) {
       const t = openingFrame.time;
@@ -169,7 +155,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       else {
         mount.style.opacity = String(Math.max(0,1-t/.30));
         if (openingFrame.model==='specimen') poster.style.opacity = '1';
-        else mount.style.background = 'var(--first-portrait) center / 100% 100% no-repeat';
+        else mount.style.background = 'url("/media/character/poster-540.webp") center / 100% 100% no-repeat';
         ghost.style.opacity = String(1-beat(t,.22,.30)+beat(t,1.85,2.25));
         canvas.style.imageRendering = 'pixelated';
       }
@@ -212,7 +198,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       introStart = undefined;
       if (p<.08) { scanner.start(time,1200,'intro'); lastScan=time; }
     }
-    const hold = pass.active || (p<.08 && (intro<1 || scanner.introducing(time)));
+    const hold = pass.active || pass.frozenRest || (p<.08 && (intro<1 || scanner.introducing(time)));
     if (wasHolding && !hold && Number.isFinite(lastMove)) lastMove = time;
     wasHolding = hold;
     const idle = !fixedPose && (hold || time-lastMove>=3400);
@@ -359,7 +345,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const band = scanner.frame(time,project([0,mesh.crown,0],view).y,project([0,mesh.bottom,0],view).y);
     // Education is an impression on a seal. Its ink stays fixed after the
     // scroll handoff, even as the Character's idle clock continues elsewhere.
-    const tile = showCharacter && character ? {asset:character,index:seal ? 0 : character.frameAt(time-characterStart,renderedYaw,mesh.yaw)} : undefined;
+    const tile = showCharacter && character ? {asset:character,index:seal || pass.frozenRest ? 0 : character.frameAt(time-characterStart,renderedYaw,mesh.yaw)} : undefined;
     const cartoon = openingFrame?.output && openingFrame.flight && openingFrame.model==='specimen';
     const activeModel = tile || cartoon ? 'character' : 'specimen';
     if (root.dataset.print!==activeModel) root.dataset.print=activeModel;
@@ -402,6 +388,29 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const heading = openingFrame?.heading ?? (tile ? (tile.asset.yaw ? models.follow : models.idle) : arrival.heading(degrees, idle));
     if (readout.textContent !== heading) readout.textContent = heading;
     frame = nextFrame(renderFrame);
+  }
+  function prepareOpening() {
+    if (!print) return false;
+    try {
+      const renderer = print.preparePass();
+      const specimen = selectedModel()==='specimen';
+      if (!input.complete || (specimen && !poster.complete) || !renderer.poll()) return false;
+      if (input.naturalWidth!==16 || input.naturalHeight!==21 || (specimen && !poster.naturalWidth)) {
+        pass.cancel();
+        return true;
+      }
+      const source = pass.poster();
+      if (!source) return false;
+      renderer.start(input,source);
+      print.resetTrail();
+      modelMix = Number(!specimen);
+      resetOpening();
+      if (pass.eligible()) pass.begin();
+    } catch {
+      // A failed optional program or texture must not take down the live print.
+      pass.cancel();
+    }
+    return true;
   }
   function renderFrame(time: number) {
     try {
@@ -473,7 +482,9 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       if (generation !== token) return;
       print = makePrint(canvas, source);
       if (!print) { stop(); return; }
-      if (pass.waiting && pass.eligible()) print.preparePass();
+      if (pass.waiting && pass.eligible()) {
+        try { print.preparePass(); } catch { pass.cancel(); }
+      }
       const loading = (fraction: number) => {
         root.dataset.meshProgress = String(fraction);
         readout.textContent = selectedModel()==='character' ? models.idle : arrival.loading(Math.round(100*Number(root.dataset.meshProgress)));
@@ -487,7 +498,9 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
         await prepareScan();
         if (generation!==token || !scanReady) return;
       }
-      renderFrame(performance.now());
+      // Leave the selected poster up for a paint before the first sweep.
+      if (pass.waiting) schedule();
+      else renderFrame(performance.now());
     } catch {
       if (generation === token) stop();
     }

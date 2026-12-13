@@ -74,6 +74,14 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     cellHeight = Math.ceil(h/cellPx);
     gl.disable(gl.SCISSOR_TEST);
     if (frame.pass && forward && frame.pass.time<1.85) {
+      // Cache the stationary scan while the small input blocks are on
+      // screen. A skip then needs only the final composite.
+      if (mesh && !frame.character) {
+        const ratio = Math.min(PRINT.maxDpr,devicePixelRatio);
+        const step = Math.max(1,Math.round(cellCss*ratio));
+        mesh.render(Math.ceil(Math.round(width*ratio)/step),Math.ceil(Math.round(height*ratio)/step),
+          yaw,frame.pitch,frame.roll,frame.chestYaw,frame.light,view,false);
+      }
       forward.draw(frame.pass);
       return;
     }

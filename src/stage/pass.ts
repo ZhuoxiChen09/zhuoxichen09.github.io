@@ -33,6 +33,8 @@ export function passTimeline(button: HTMLButtonElement, query: URLSearchParams, 
   try { automatic &&= debug !== null || sessionStorage.getItem(key) === null; }
   catch { automatic = false; }
   let manual = false, active = false, skipped = false;
+  const cartoon = new Image();
+  let decoded = false, failed = false;
   let began = 0, time = 0, skipAt = 0;
   let model: Model = selectedModel();
   let frozen = debug && Number.isFinite(+debug) ? Math.max(0,+debug) : undefined;
@@ -60,10 +62,21 @@ export function passTimeline(button: HTMLButtonElement, query: URLSearchParams, 
       manual = true;
     },
     get active() { return active; },
+    get frozenRest() { return !active && !skipped && frozen!==undefined && time===duration(); },
     get waiting() { return !active && (automatic || manual); },
     eligible() {
       if (automatic && (!atTop() || performance.now() > 3000)) automatic = false;
       return automatic || manual;
+    },
+    // Only ask for the map after the selected model and programs are ready.
+    // On Character visits the prerender already loaded this exact image.
+    poster() {
+      if (!cartoon.src) {
+        cartoon.src = '/media/character/poster-540.webp';
+        void cartoon.decode().then(()=>{ decoded = true; },()=>{ failed = true; });
+      }
+      if (failed) finish();
+      return decoded ? cartoon : undefined;
     },
     begin() {
       model = selectedModel();
