@@ -22,7 +22,7 @@ const steps = [
 // The same plan drives the Actions matrix and validates a requested shard.
 const clearanceWorkers = 6;
 const clearance = Array.from({length:clearanceWorkers}, (_,i) => 'clearance-' + (i+1));
-const shards = ['site', 'landing', 'room-layouts', ...clearance];
+const shards = ['site', 'landing', 'pass', 'room-layouts', ...clearance];
 const args = process.argv.slice(2);
 if (args.length === 1 && args[0] === '--list-shards') {
   console.log(JSON.stringify(shards));
@@ -34,7 +34,8 @@ if (args.length && (args.length !== 2 || args[0] !== '--shard' || !shards.includ
 
 function belongsToShard(name) {
   if (!shard || name === 'build') return true;
-  if (name === 'verify-landing' || name === 'verify-hero' || name === 'verify-pass') return shard === 'landing';
+  if (name === 'verify-landing' || name === 'verify-hero') return shard === 'landing';
+  if (name === 'verify-pass') return shard === 'pass';
   if (name === 'verify-rooms') return shard === 'room-layouts' || clearance.includes(shard);
   return shard === 'site';
 }
