@@ -30,6 +30,8 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   let lastScan = 0, introStart: number | undefined;
   const replay = root.querySelector<HTMLButtonElement>('[data-replay]')!;
   const pass = passTimeline(replay,query,resuming);
+  let lastOpeningPaint = 0;
+  let frozenOpening = query.has('debug') && !!query.get('pass') && Number.isFinite(Number(query.get('pass')));
   if (fixedPose || root.dataset.resuming) pass.cancel();
   const canvas = root.querySelector<HTMLCanvasElement>('.print-stage')!;
   const sections = Array.from(
@@ -151,6 +153,18 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const openingFrame = pass.tick();
     if (openingFrame) {
       const t = openingFrame.time;
+      // Switching from small cells to a full-size bust can stall the next
+      // frame. On slow renderers keep the last print instead of queueing a
+      // partial composite that would delay rest. The timeline still ticks.
+      const now = performance.now();
+      const interval = now-lastOpeningPaint;
+      const lateBust = openingFrame.output && !openingFrame.flight && !frozenOpening &&
+        2*interval > (2.60-t)*1000;
+      if (!openingFrame.done && interval > 1000/30 && (openingFrame.skipped || lateBust)) {
+        schedule();
+        return;
+      }
+      lastOpeningPaint = now;
       if (openingFrame.skipped || openingFrame.done) clearOpening();
       else {
         mount.style.opacity = String(Math.max(0,1-t/.30));
@@ -540,7 +554,10 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     if (root.dataset.stage !== 'on') return;
     // The isolated reveal is still available for inspecting the scan band.
     if (fixedPose) { resetOpening(); introStart = performance.now(); }
-    else pass.replay();
+    else {
+      if (!pass.active) frozenOpening = false;
+      pass.replay();
+    }
   },opts);
   window.addEventListener('keydown',e => { if (e.key==='Escape') pass.skip(); },opts);
   window.addEventListener('wheel',pass.skip,{...opts,passive:true});
@@ -614,7 +631,8 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   resize.observe(root);
   const debugWindow = window as Window & { __stage?: { pass(): unknown; seekPass(t:number): void; maps():unknown; probe(): unknown; placement(): unknown; difference(): unknown } };
   if (query.has('debug'))
-    debugWindow.__stage = { pass:pass.snapshot, seekPass:pass.seek, maps:()=>print?.preparePass().read(), placement: () => print?.placement(), difference: () => print?.difference(), probe: () => ({...(print?.probe() ?? {ready:false}),
+    debugWindow.__stage = { pass:pass.snapshot, seekPass(t) { frozenOpening=true; pass.seek(t); },
+      maps:()=>print?.preparePass().read(), placement: () => print?.placement(), difference: () => print?.difference(), probe: () => ({...(print?.probe() ?? {ready:false}),
       ringSerial:rings.serial, silhouetteHalf:layout?.half, nameGap:layout?.gap}) };
   void configure();
   return () => {
