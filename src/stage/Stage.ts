@@ -151,6 +151,10 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     if (selectedModel()==='character' && !character && root.dataset.source!=='mesh') return;
     if (pass.waiting && pass.eligible() && !prepareOpening()) { schedule(); return; }
     const openingFrame = pass.tick();
+    // Replay adds a scan on the live print. Its first reveal must reach
+    // the screen even when there is only time for one frame of the band.
+    const replayBust = openingFrame?.manual && openingFrame.output && !openingFrame.flight;
+    const startReplayScan = replayBust && !scanner.frame(time,0,1).active;
     if (openingFrame) {
       const t = openingFrame.time;
       // Measure cadence before switching off the opening grid. Even the
@@ -158,7 +162,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       if (openingFrame.flight) slowOpening = ++openingFrames * 25 < t * 1000;
       const now = performance.now();
       const interval = now-lastOpeningPaint;
-      const lateBust = openingFrame.output && !openingFrame.flight && !frozenOpening &&
+      const lateBust = openingFrame.output && !openingFrame.flight && !frozenOpening && !startReplayScan &&
         interval > 1000/30 && 2*interval > (2.60-t)*1000;
       // Don't queue a partial draw that would outlast the short Skip fade.
       if (!openingFrame.done && (lateBust || (openingFrame.skipped && (slowOpening || interval > 1000/30)))) {
@@ -354,17 +358,16 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     }
     // A requested Replay keeps the dial's scan sweep, compressed into the
     // incoming half of the switch. The automatic opening has no scan band.
-    const replayBust = openingFrame?.manual && openingFrame.output && !openingFrame.flight;
-    if (replayBust && !scanner.frame(time,0,1).active)
+    if (startReplayScan)
       scanner.start(time-(openingFrame.time-2.425)*1000,175,'replay');
     const band = scanner.frame(time,project([0,mesh.crown,0],view).y,project([0,mesh.bottom,0],view).y);
     // Education is an impression on a seal. Its ink stays fixed after the
     // scroll handoff, even as the Character's idle clock continues elsewhere.
     const tile = showCharacter && character ? {asset:character,index:seal || pass.frozenRest ? 0 : character.frameAt(time-characterStart,renderedYaw,mesh.yaw)} : undefined;
     const cartoon = openingFrame?.output && openingFrame.flight && openingFrame.model==='specimen';
-    // If the opening exceeded its 25 ms frame budget, keep printing the
-    // incoming mesh on the same 4 px grid until the full-resolution rest.
-    const gridBust = openingFrame?.output && !openingFrame.flight && slowOpening && !frozenOpening;
+    // Only the automatic opening can keep the incoming mesh on the 4 px
+    // grid until rest when frames exceed 25 ms. Replay scans at full size.
+    const gridBust = openingFrame?.output && !openingFrame.flight && !replayBust && slowOpening && !frozenOpening;
     const activeModel = tile || cartoon ? 'character' : 'specimen';
     if (root.dataset.print!==activeModel) root.dataset.print=activeModel;
     const rect = tile && docked ? characterRect(pose,mesh,tile.asset.info.headBox) : imageRect(pose,mesh);
