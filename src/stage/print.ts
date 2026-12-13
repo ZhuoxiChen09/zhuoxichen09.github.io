@@ -7,11 +7,13 @@ import { meshPasses } from './engine/mesh';
 import { printStats } from './engine/probe';
 import { screenVS, compFS } from './engine/shaders';
 import { cursorTrail } from './engine/trail';
+import { forwardRenderer, type PassView } from './engine/forward';
 
 import type { Character } from './character';
 
 type Tile = {asset:Character; index:number};
 interface Frame {
+  pass?: PassView;
   character?: Tile;
   lens?: {x:number;y:number;radius:number;rect:Rect;meshView:Camera;tile:Tile};
   view: Camera; pose: Placement; rect: Rect; keep: Rect[];
@@ -26,6 +28,8 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
   if (!context) return;
   const gl = context;
   const parallel = gl.getExtension('KHR_parallel_shader_compile');
+  let forward: ReturnType<typeof forwardRenderer> | undefined;
+  const preparePass = () => forward ??= forwardRenderer(gl);
   const composite = linkPass(gl,screenVS,compFS);
   const image = texture(gl);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
@@ -60,7 +64,7 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     const { width, height } = view;
     // The Character is screened at its dock’s CSS cell size. Its native
     // CSS-pixel buffer expands by an integer at DPR 1, 2 and 3.
-    dpr = frame.character ? 1 : Math.min(PRINT.maxDpr,devicePixelRatio);
+    dpr = frame.character || frame.pass ? 1 : Math.min(PRINT.maxDpr,devicePixelRatio);
     const w = Math.round(width*dpr), h = Math.round(height*dpr);
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
@@ -68,6 +72,10 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     cellWidth = Math.ceil(w/cellPx);
     cellHeight = Math.ceil(h/cellPx);
     gl.disable(gl.SCISSOR_TEST);
+    if (frame.pass && forward) {
+      forward.draw(frame.pass);
+      return;
+    }
     const tile = frame.character;
     const lens = frame.lens;
     const activeTile = tile ?? lens?.tile;
@@ -335,7 +343,7 @@ void main() {
     return value;
   }
   return {
-    cellCss, poll, render, difference,
+    cellCss, poll, render, difference, preparePass,
     characterShare: new URLSearchParams(location.search).has('debug') ? debugShare : characterShare,
     useMesh(data: MeshData) {
       mesh = meshPasses(gl,data);
@@ -367,6 +375,7 @@ void main() {
         ...printStats(gl,lastFrame.view,lastFrame.pose,dpr,lastFrame.keep), wakeMax:trail?.maximum() ?? 0};
     },
     dispose() {
+      forward?.dispose();
       mesh?.dispose(); trail?.dispose(); comparison?.dispose(); coverage?.dispose();
       if (snapshot) gl.deleteTexture(snapshot);
       if (reduction) gl.deleteProgram(reduction.program);

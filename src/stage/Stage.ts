@@ -63,6 +63,17 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   let pointerOverPage = false;
   const ring = root.querySelector<HTMLElement>('.lens-ring')!;
   const ghost = heroDock.querySelector<HTMLElement>('.arrival-ghost')!;
+  const input = ghost.querySelector('img')!;
+  const mount = heroDock.querySelector<HTMLElement>('#portrait-mount')!;
+  const poster = mount.querySelector('img')!;
+  let block = 0;
+  function clearOpening() {
+    ghost.style.removeProperty('opacity');
+    mount.style.removeProperty('background');
+    mount.style.removeProperty('opacity');
+    poster.style.removeProperty('opacity');
+    canvas.style.removeProperty('image-rendering');
+  }
   let backdrop: ReturnType<typeof ghostPass> | undefined;
   let last = 0,
     lastMove = openingPointer?.timeStamp ?? -Infinity;
@@ -137,11 +148,25 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     if (!print.poll()) { schedule(); return; }
     if (selectedModel()==='character' && !character && root.dataset.source!=='mesh') return;
     if (pass.waiting && pass.eligible()) {
-      resetOpening();
-      pass.begin();
+      const renderer = print.preparePass();
+      if (!input.complete || !renderer.poll()) { schedule(); return; }
+      if (input.naturalWidth===16 && input.naturalHeight===21) {
+        renderer.start(input);
+        resetOpening();
+        pass.begin();
+      } else pass.cancel();
     }
     const openingFrame = pass.tick();
     if (openingFrame) {
+      const t = openingFrame.time;
+      if (openingFrame.skipped || openingFrame.done) clearOpening();
+      else {
+        mount.style.opacity = String(Math.max(0,1-t/.30));
+        if (openingFrame.model==='specimen') poster.style.opacity = '1';
+        else mount.style.background = 'var(--first-portrait) center / 100% 100% no-repeat';
+        ghost.style.opacity = String(1-beat(t,.22,.30)+beat(t,1.85,2.25));
+        canvas.style.imageRendering = 'pixelated';
+      }
       characterStart = lastScan = time;
       if (openingFrame.done) last = time;
     }
@@ -166,7 +191,8 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       const {eyeY,headPx,cx} = layout.hero;
       const crown = eyeY - mesh.crown * headPx;
       const dock = box(heroDock), pin = box(openingPin);
-      ghost.style.setProperty('--live-block', Math.ceil(Math.max(dock.h,height-crown)/21)+'px');
+      block = Math.ceil(Math.max(dock.h,height-crown)/21);
+      ghost.style.setProperty('--live-block', block+'px');
       ghost.style.setProperty('--live-foot', (dock.y+dock.h-pin.y-height)+'px');
       ghost.style.setProperty('--live-center', (pin.x+cx-dock.x)+'px');
       layoutWidth = width; layoutHeight = height;
@@ -350,7 +376,9 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       backdrop ??= ghostPass(ghost);
       backdrop.draw(time);
     }
-    print.render({character:tile,lens,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect, keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light:seal ? sealLight : light, rings:rings.frame(time), dissolve:Math.max(dissolve,roomDissolve,modelDissolve,openingFrame?.fade ?? 0), cellCss, seal},time);
+    const flight = openingFrame && !openingFrame.skipped && openingFrame.time<.8
+      ? {time:openingFrame.time,block,eye:eyeY,head:pose.headPx,keep:layout.passCopy} : undefined;
+    print.render({character:tile,lens,pass:flight,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect, keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light:seal ? sealLight : light, rings:rings.frame(time), dissolve:Math.max(dissolve,roomDissolve,modelDissolve,openingFrame?.fade ?? 0), cellCss, seal},time);
     reportPrint(print.characterShare());
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
@@ -375,6 +403,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   }
   function stop() {
     pass.cancel();
+    clearOpening();
     generation++;
     failedFrame = false;
     canvas.style.removeProperty('opacity');
@@ -428,6 +457,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       if (generation !== token) return;
       print = makePrint(canvas, source);
       if (!print) { stop(); return; }
+      if (pass.waiting && pass.eligible()) print.preparePass();
       const loading = (fraction: number) => {
         root.dataset.meshProgress = String(fraction);
         readout.textContent = selectedModel()==='character' ? models.idle : arrival.loading(Math.round(100*Number(root.dataset.meshProgress)));

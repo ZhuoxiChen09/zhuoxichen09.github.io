@@ -110,7 +110,16 @@ void main() {
   pixel = vec4(remaining+(1.-remaining)*deposit,direction,1.);
 }`;
 
-const ink = (value: readonly number[]) => v(value.map(channel => channel/255));
+export const ink = (value: readonly number[]) => v(value.map(channel => channel/255));
+
+export const screenRank = `
+float rank4(ivec2 p) {
+  // Interleave two base-four digits to build the ordered threshold.
+  ivec2 q = p & 3;
+  int swapBits = q.x ^ q.y;
+  int rank = (swapBits & 1)*8 + (q.y & 1)*4 + (swapBits & 2) + (q.y >> 1);
+  return (float(rank)+.5)*.0625;
+}`;
 
 export const compFS = `#version 300 es
 precision highp float;
@@ -129,14 +138,7 @@ uniform vec3 uRings[3];
 uniform vec2 uViewport;
 uniform float uIntro, uScan, uCellPx, uDpr, uTime, uDissolve, uTravelScale, uSeal, uAngle;
 out vec4 pixel;
-
-float rank4(ivec2 p) {
-  // Interleave two base-four digits to build the ordered threshold.
-  ivec2 q = p & 3;
-  int swapBits = q.x ^ q.y;
-  int rank = (swapBits & 1)*8 + (q.y & 1)*4 + (swapBits & 2) + (q.y >> 1);
-  return (float(rank)+.5)*.0625;
-}
+${screenRank}
 float noise(uint seed) {
   seed ^= seed >> 16;
   seed *= 0x7feb352du;

@@ -95,9 +95,11 @@ export function heroLayout(root: HTMLElement, info:BustInfo, data?:MeshData) {
       });
     }
     const arrivalCopy = localRects(opening,'.arrival-lede,.figure-caption');
+    const passCopy = [...arrivalCopy, ...localRects(opening,'.definition,.name-left,.name-right'),
+      {x:0,y:0,w:width,h:top}];
     const proofCopy = localRects(opening,'.proof-readout');
     const contactCopy = localRects(ending,'.letter-copy,.letter-caption');
-    return {hero, half, gap, arrivalCopy, proofCopy, contactCopy};
+    return {hero, half, gap, arrivalCopy, passCopy, proofCopy, contactCopy};
   };
 }
 
