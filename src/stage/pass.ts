@@ -82,7 +82,11 @@ export function passTimeline(button: HTMLButtonElement, query: URLSearchParams, 
       if (!skipped) time = Math.min(duration(),frozen ?? (now-began)/1000);
       const fade = skipped ? Math.max(0,1-(now-skipAt)/65) : 0;
       const done = skipped ? fade === 0 : time >= duration();
-      const frame = {time,model,manual,skipped,fade,done,heading:done ? undefined : label(time)};
+      const output = !skipped && !done && time>=1.85;
+      const share = model==='character' ? 1 : output ? Math.min(1,(2.60-time)/.35) : 0;
+      const flight = !skipped && !done && (!output || share>=.5);
+      const frame = {time,model,manual,skipped,fade,done,output,share,flight,
+        heading:done ? undefined : label(time)};
       if (done) finish();
       return frame;
     },

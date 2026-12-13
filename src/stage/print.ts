@@ -14,6 +14,7 @@ import type { Character } from './character';
 type Tile = {asset:Character; index:number};
 interface Frame {
   pass?: PassView;
+  cartoon?: boolean;
   character?: Tile;
   lens?: {x:number;y:number;radius:number;rect:Rect;meshView:Camera;tile:Tile};
   view: Camera; pose: Placement; rect: Rect; keep: Rect[];
@@ -72,14 +73,15 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     cellWidth = Math.ceil(w/cellPx);
     cellHeight = Math.ceil(h/cellPx);
     gl.disable(gl.SCISSOR_TEST);
-    if (frame.pass && forward) {
+    if (frame.pass && forward && frame.pass.time<1.85) {
       forward.draw(frame.pass);
       return;
     }
+    const flight = frame.pass && forward;
     const tile = frame.character;
     const lens = frame.lens;
     const activeTile = tile ?? lens?.tile;
-    const live = mesh && current === source && (!tile || lens);
+    const live = mesh && current === source && !frame.cartoon && (!tile || lens);
     scene = image;
     if (activeTile) {
       if (!atlas) {
@@ -93,8 +95,11 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
       scene = mesh.render(Math.ceil(w/step),Math.ceil(h/step),yaw,frame.pitch,frame.roll,frame.chestYaw,frame.light,lens?.meshView ?? view,inspect);
     }
     if (!inspect) wake = trail.draw(width,height,now);
-    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-    gl.viewport(0,0,w,h);
+    // During unfolding, print one texel per destination cell. Its centre
+    // and footprint in CSS pixels are identical to the full-size composite.
+    if (flight) flight.grid.size(cellWidth,cellHeight);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,flight?.grid.buffer ?? null);
+    gl.viewport(0,0,flight ? cellWidth : w,flight ? cellHeight : h);
     gl.clear(gl.COLOR_BUFFER_BIT);
     if (!rect.w || !rect.h) return;
     if (pose.clip) {
@@ -108,7 +113,7 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     const u = composite.uniforms;
     bindTexture(gl,0,scene);
     bindTexture(gl,1,wake);
-    bindTexture(gl,2,atlas ?? image);
+    bindTexture(gl,2,frame.cartoon ? forward!.poster : atlas ?? image);
     gl.uniform1i(u.uAtlas,2);
     gl.uniform3f(u.uLens,lens?.x ?? 0,lens?.y ?? 0,lens?.radius ?? 0);
     gl.uniform1f(u.uAltStep,(tile ? cellCss : activeTile?.asset.info.cell ?? cellCss)*dpr);
@@ -117,8 +122,9 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     gl.uniform1i(u.uSource,0);
     gl.uniform1i(u.uTrail,1);
     gl.uniform1i(u.uImage,live ? 0 : 1);
-    gl.uniform1i(u.uCharacter,tile ? 1 : 0);
-    if (activeTile) {
+    gl.uniform1i(u.uCharacter,tile || frame.cartoon ? 1 : 0);
+    if (frame.cartoon) gl.uniform4i(u.uTile,0,0,540,700);
+    else if (activeTile) {
       const {columns,frame:size} = activeTile.asset.info;
       gl.uniform4i(u.uTile,(activeTile.index%columns)*size.width,Math.floor(activeTile.index/columns)*size.height,size.width,size.height);
     }
@@ -132,16 +138,17 @@ export function makePrint(canvas: HTMLCanvasElement, source: TexImageSource) {
     gl.uniform1f(u.uTravelScale,pose.clip ? Math.min(1,pose.clip.h / height) : 1);
     gl.uniform1f(u.uTime,now/1000);
     gl.uniform1f(u.uIntro,frame.intro ?? 1);
-    gl.uniform1f(u.uScan,!seal && dissolve===0 && frame.band?.active ? frame.band.row : -10000);
+    gl.uniform1f(u.uScan,!seal && frame.band?.active && (!dissolve || frame.band.reason==='replay') ? frame.band.row : -10000);
     gl.uniform1i(u.uRingCount,frame.rings?.count ?? 0);
     if (frame.rings?.count) gl.uniform3fv(u.uRings,frame.rings.uniforms);
-    gl.uniform1f(u.uDpr,dpr);
-    gl.uniform1f(u.uCellPx,cellPx);
+    gl.uniform1f(u.uDpr,flight ? dpr/cellPx : dpr);
+    gl.uniform1f(u.uCellPx,flight ? 1 : cellPx);
     keep.forEach((r,i) => rectangles.set([r.x,r.y,r.x+r.w,r.y+r.h],4*i));
     gl.uniform4fv(u.uKeep,rectangles);
     gl.uniform1i(u.uCount,keep.length);
     gl.drawArrays(gl.TRIANGLES,0,3);
     gl.disable(gl.SCISSOR_TEST);
+    if (flight) flight.draw(frame.pass!,cellPx);
   }
   // Composite the resident scene twice. Neither draw advances the mesh, trail, ring or clock.
   function difference() {
@@ -344,6 +351,7 @@ void main() {
   }
   return {
     cellCss, poll, render, difference, preparePass,
+    resetTrail:trail.reset,
     characterShare: new URLSearchParams(location.search).has('debug') ? debugShare : characterShare,
     useMesh(data: MeshData) {
       mesh = meshPasses(gl,data);

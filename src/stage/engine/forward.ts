@@ -1,4 +1,4 @@
-import {bindTexture, linkPass, texture} from './gl';
+import {bindTexture, colorTarget, linkPass, texture} from './gl';
 import {INKS, PRINT, scalar} from './look';
 import {ink, screenRank} from './shaders';
 import type {Rect} from './camera';
@@ -64,9 +64,9 @@ ${squares}
 ${column}
 void main() {
   ivec2 size = textureSize(layer,0);
-  ivec2 site = ivec2(gl_InstanceID%size.x,gl_InstanceID/size.x);
+  ivec2 site = ivec2(gl_VertexID,gl_InstanceID);
   float value = texelFetch(layer,site,0).r;
-  float order = (float(gl_InstanceID)+.5)/float(size.x*size.y);
+  float order = (float(site.y*size.x+site.x)+.5)/float(size.x*size.y);
   float flatten = smoothstep(0.,1.,((seconds-1.5)/.35-.38*order)/.62);
   if (depth>0.) flatten=0.;
   float scale = head*.82/float(size.x);
@@ -82,7 +82,36 @@ void main() {
   pos.y -= .22*arc*length(plane-slot(order));
   float edge = mix(scale*perspective,head*1.30/336.,flatten);
   paint = vec4(value,depth,depth>0. ? smoothstep(1.50,1.78,seconds) : 0.,0.);
-  square(pos,edge);
+  gl_PointSize=edge;
+  gl_Position=vec4(pos/viewport*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
+}`;
+
+// Each column entry fans out into the corresponding patch of screened
+// Character cells. The endpoints come from the normal print compositor.
+const unfoldVS = `#version 300 es
+precision highp float;
+uniform highp sampler2D grid;
+uniform float cell;
+${squares}
+${column}
+void main() {
+  ivec2 site=ivec2(gl_VertexID,gl_InstanceID);
+  paint=texelFetch(grid,site,0);
+  if (paint.a<.5) {gl_Position=vec4(2.,2.,0.,1.); return;}
+  vec2 dest=(vec2(site)+.5)*cell;
+  dest.y=viewport.y-dest.y;
+  vec2 relative = (dest-vec2(.5*viewport.x,eye))/head;
+  vec2 region = clamp(floor(16.*relative+vec2(8.,9.)),vec2(0.),vec2(15.,20.));
+  float order=(region.y*16.+region.x+.5)/336.;
+  vec2 start=slot(order);
+  float delay=.36*clamp(length(relative)+.14*fract(dot(vec2(site),vec2(.37,.61))),0.,1.);
+  float t=smoothstep(0.,1.,((seconds-1.85)/.39-delay)/.64);
+  vec2 pos=mix(start,dest,t);
+  float arch=t*(1.-t)*4.;
+  pos.y-=arch*(.22*length(dest-start)+.04*head);
+  pos.x+=arch*head*.13*(fract(order*79.)-.5);
+  gl_PointSize=mix(head*1.30/336.,cell,t);
+  gl_Position=vec4(pos/viewport*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
 }`;
 
 // Keep the same padded, screened boundaries even when a single particle
@@ -92,14 +121,15 @@ precision highp float;
 precision highp int;
 uniform vec2 viewport;
 uniform vec4 blocked[6];
-uniform float pitch;
+uniform float pitch, seconds;
 flat in vec4 paint;
 out vec4 color;
 ${screenRank}
 void main() {
   vec2 at = vec2(gl_FragCoord.x,viewport.y-gl_FragCoord.y);
   float rank = rank4(ivec2(gl_FragCoord.xy/pitch));
-  for (int k=0;k<6;k++) {
+  // Once seated, inherit the compositor's exact cell-centred clearance.
+  for (int k=0;k<6 && seconds<2.24;k++) {
     vec2 delta = max(blocked[k].xy-at,at-blocked[k].zw)-${scalar(PRINT.padding)};
     if (length(max(delta,0.))<rank*${scalar(PRINT.feather)}) discard;
   }
@@ -118,7 +148,9 @@ export function forwardRenderer(gl: WebGL2RenderingContext) {
   const input = linkPass(gl,inputVS,printFS);
   const maps = featureMaps(gl);
   const plane = linkPass(gl,mapVS,printFS);
-  const programs = [input,maps.convolution,plane];
+  const unfold = linkPass(gl,unfoldVS,printFS);
+  const grid = colorTarget(gl,false);
+  const programs = [input,maps.convolution,plane,unfold];
   const photo = texture(gl,gl.NEAREST);
   const mask = new Float32Array(24);
   let linked = false;
@@ -134,13 +166,13 @@ export function forwardRenderer(gl: WebGL2RenderingContext) {
     bindTexture(gl,0,photo);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
   }
-  function draw(view: PassView) {
+  function draw(view: PassView, cell=4) {
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     gl.viewport(0,0,w,h);
     gl.clear(gl.COLOR_BUFFER_BIT);
     view.keep.forEach((r,i)=>mask.set([r.x,r.y,r.x+r.w,r.y+r.h],4*i));
-    const program = view.time<.8 ? input : plane;
+    const program = view.time<.8 ? input : view.time<1.85 ? plane : unfold;
     const u = program.uniforms;
     gl.useProgram(program.program);
     gl.uniform2f(u.viewport,w,h);
@@ -148,6 +180,14 @@ export function forwardRenderer(gl: WebGL2RenderingContext) {
     gl.uniform1f(u.pitch,PRINT.cellCss);
     gl.uniform1f(u.seconds,view.time);
     gl.uniform1f(u.eye,view.eye);
+    if (program===unfold) {
+      gl.uniform1f(u.head,view.head);
+      gl.uniform1f(u.cell,cell);
+      gl.uniform1i(u.grid,0);
+      bindTexture(gl,0,grid.color);
+      gl.drawArraysInstanced(gl.POINTS,0,Math.ceil(w/cell),Math.ceil(h/cell));
+      return;
+    }
     if (program===plane) {
       gl.uniform1f(u.head,view.head);
       gl.uniform1i(u.layer,0);
@@ -158,7 +198,7 @@ export function forwardRenderer(gl: WebGL2RenderingContext) {
         const depth = (i<1 ? step(1) : 0) + (i<2 ? step(1.2) : 0);
         bindTexture(gl,0,target.color);
         gl.uniform1f(u.depth,depth);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,width*height);
+        gl.drawArraysInstanced(gl.POINTS,0,width,height);
       });
       return;
     }
@@ -169,8 +209,9 @@ export function forwardRenderer(gl: WebGL2RenderingContext) {
   }
   function dispose() {
     maps.dispose();
+    grid.dispose();
     gl.deleteTexture(photo);
     for (const p of programs) gl.deleteProgram(p.program);
   }
-  return {poll,start,draw,dispose,read:maps.read};
+  return {poll,start,draw,dispose,read:maps.read,grid,poster:maps.cartoon};
 }

@@ -24,7 +24,7 @@ export function clickRings() {
 export function scanBand() {
   let start = -Infinity, duration = 1200, serial = 0, reason = '';
   return {
-    start(now: number, length: number, trigger: 'intro'|'idle'|'role') {
+    start(now: number, length: number, trigger: 'intro'|'idle'|'role'|'replay') {
       start = now; duration = length; reason = trigger; serial++;
     },
     introducing(now: number) { return reason==='intro' && now>=start && now-start<duration; },

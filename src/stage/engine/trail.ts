@@ -10,6 +10,15 @@ export function cursorTrail(gl: WebGL2RenderingContext) {
   let x = 0, y = 0, fromX = 0, fromY = 0, movedAt = -Infinity, strength = 0;
   return {
     pass,
+    reset() {
+      movedAt = -Infinity;
+      strength = 0;
+      if (width && height) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER,fields[front].buffer);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      }
+    },
     move(nextX: number, nextY: number, now: number) {
       if (!Number.isFinite(movedAt)) { fromX = nextX; fromY = nextY; }
       const dt = Math.max(.001, (now-movedAt)/1000);

@@ -156,6 +156,8 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
         if (!mapSource.complete) { schedule(); return; }
         if (!mapSource.naturalWidth) { pass.cancel(); schedule(); return; }
         renderer.start(input,mapSource);
+        print.resetTrail();
+        modelMix = Number(selectedModel()==='character');
         resetOpening();
         pass.begin();
       } else pass.cancel();
@@ -172,7 +174,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
         canvas.style.imageRendering = 'pixelated';
       }
       characterStart = lastScan = time;
-      if (openingFrame.done) last = time;
+      if (openingFrame.done) { last = time; scanner.reset(); }
     }
     if (root.dataset.source !== 'mesh') {
       characterStart = time;
@@ -251,7 +253,8 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     modelMix ??= target;
     modelMix += Math.sign(target-modelMix)*Math.min(Math.abs(target-modelMix),elapsed/.45);
     const showCharacter = modelMix>=.5;
-    const modelDissolve = 1-Math.abs(2*modelMix-1);
+    const mix = openingFrame?.output ? openingFrame.share : modelMix;
+    const modelDissolve = 1-Math.abs(2*mix-1);
     const seam = beat(p, 0.7, 1);
     const docked = bounds[2].top <= 0;
     const dissolve = docked
@@ -348,14 +351,20 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       scanner.start(time,1200,'idle');
       lastScan = time;
     }
+    // A requested Replay keeps the dial's scan sweep, compressed into the
+    // incoming half of the switch. The automatic opening has no scan band.
+    const replayBust = openingFrame?.manual && openingFrame.output && !openingFrame.flight;
+    if (replayBust && !scanner.frame(time,0,1).active)
+      scanner.start(time-(openingFrame.time-2.425)*1000,175,'replay');
     const band = scanner.frame(time,project([0,mesh.crown,0],view).y,project([0,mesh.bottom,0],view).y);
     // Education is an impression on a seal. Its ink stays fixed after the
     // scroll handoff, even as the Character's idle clock continues elsewhere.
     const tile = showCharacter && character ? {asset:character,index:seal ? 0 : character.frameAt(time-characterStart,renderedYaw,mesh.yaw)} : undefined;
-    const activeModel = tile ? 'character' : 'specimen';
+    const cartoon = openingFrame?.output && openingFrame.flight && openingFrame.model==='specimen';
+    const activeModel = tile || cartoon ? 'character' : 'specimen';
     if (root.dataset.print!==activeModel) root.dataset.print=activeModel;
     const rect = tile && docked ? characterRect(pose,mesh,tile.asset.info.headBox) : imageRect(pose,mesh);
-    const cellCss = tile ? (pose.clip && pose.clip.w < 160 ? 2 : tile.asset.info.cell) : cell;
+    const cellCss = cartoon ? 4 : tile ? (pose.clip && pose.clip.w < 160 ? 2 : tile.asset.info.cell) : cell;
     let lens;
     if (!openingFrame && lensRequested && character && scanReady && !docked && p<.16 && fine.matches) {
       const head = character.info.headBox;
@@ -380,10 +389,13 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       backdrop ??= ghostPass(ghost);
       backdrop.draw(time);
     }
-    const flight = openingFrame && !openingFrame.skipped && openingFrame.time<1.85
+    const flight = openingFrame?.flight
       ? {time:openingFrame.time,block,eye:eyeY,head:pose.headPx,keep:layout.passCopy} : undefined;
-    print.render({character:tile,lens,pass:flight,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect, keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light:seal ? sealLight : light, rings:rings.frame(time), dissolve:Math.max(dissolve,roomDissolve,modelDissolve,openingFrame?.fade ?? 0), cellCss, seal},time);
-    reportPrint(print.characterShare());
+    const reveal = replayBust ? 1-modelDissolve : docked || p>=.08 ? 1 : intro;
+    print.render({character:tile,cartoon,lens,pass:flight,intro:reveal,band,pose,view,rect,keep,
+      yaw:renderedYaw,pitch:renderedPitch,roll:renderedRoll,chestYaw,light:seal ? sealLight : light,
+      rings:rings.frame(time),dissolve:Math.max(dissolve,roomDissolve,modelDissolve,openingFrame?.fade ?? 0),cellCss,seal},time);
+    reportPrint(openingFrame && !openingFrame.skipped ? openingFrame.share : print.characterShare());
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
     nodIndicator.style.transform = 'translateY('+(-Math.sign(nod)*Math.round(Math.abs(nod)*8/.16))+'px)';
