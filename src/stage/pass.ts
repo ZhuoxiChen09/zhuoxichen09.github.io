@@ -1,0 +1,92 @@
+import { arrival, forwardPass } from '../content';
+import { selectedModel, type Model } from './model';
+import { motionQuery } from './query';
+
+const key = 'forward-pass';
+let mounted = false;
+
+function atTop() {
+  return !location.hash && scrollY === 0 && !document.hidden && matchMedia(motionQuery).matches;
+}
+
+function beatAt(t: number) {
+  if (t < .30) return 'input';
+  if (t < .80) return 'rush';
+  if (t < 1.50) return 'conv';
+  if (t < 1.85) return 'flatten';
+  return 'output';
+}
+
+function label(t: number) {
+  if (t < .80) return forwardPass.input;
+  if (t < 1.50) return forwardPass.conv(t < 1 ? 1 : t < 1.2 ? 2 : 3);
+  if (t < 1.85) return forwardPass.flatten;
+  return forwardPass.output(t < 2.25 ? 'character' : 'specimen');
+}
+
+export function passTimeline(button: HTMLButtonElement, query: URLSearchParams, resuming: boolean) {
+  const debug = query.has('debug') ? query.get('pass') : null;
+  const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  let automatic = !mounted && !resuming && atTop() && navigation?.type !== 'back_forward' &&
+    !!navigation && new URL(navigation.name).pathname === '/';
+  mounted = true;
+  try { automatic &&= debug !== null || sessionStorage.getItem(key) === null; }
+  catch { automatic = false; }
+  let manual = false, active = false, skipped = false;
+  let began = 0, time = 0, skipAt = 0;
+  let model: Model = selectedModel();
+  let frozen = debug && Number.isFinite(+debug) ? Math.max(0,+debug) : undefined;
+  const duration = () => model === 'character' ? 2.25 : 2.60;
+
+  function finish() {
+    if (active) {
+      button.textContent = arrival.replay;
+      button.setAttribute('aria-label',arrival.replayLabel);
+    }
+    active = automatic = manual = false;
+  }
+
+  function skip() {
+    if (!active) { automatic = manual = false; return; }
+    if (!skipped) { skipped = true; skipAt = performance.now(); }
+  }
+
+  return {
+    skip,
+    cancel() { skip(); finish(); },
+    replay() {
+      if (active) { skip(); return; }
+      frozen = undefined;
+      manual = true;
+    },
+    get active() { return active; },
+    get waiting() { return !active && (automatic || manual); },
+    eligible() {
+      if (automatic && (!atTop() || performance.now() > 3000)) automatic = false;
+      return automatic || manual;
+    },
+    begin() {
+      model = selectedModel();
+      time = 0;
+      skipped = false;
+      began = performance.now();
+      active = true;
+      try { sessionStorage.setItem(key,'seen'); } catch { /* Replay also works without storage. */ }
+      button.textContent = forwardPass.skip;
+      button.setAttribute('aria-label',forwardPass.skipLabel);
+    },
+    // Measure from navigation's monotonic clock even if the renderer misses frames.
+    tick() {
+      if (!active) return;
+      const now = performance.now();
+      if (!skipped) time = Math.min(duration(),frozen ?? (now-began)/1000);
+      const fade = skipped ? Math.max(0,1-(now-skipAt)/65) : 0;
+      const done = skipped ? fade === 0 : time >= duration();
+      const frame = {time,model,manual,skipped,fade,done,heading:done ? undefined : label(time)};
+      if (done) finish();
+      return frame;
+    },
+    snapshot: () => ({time,beat:active ? beatAt(time) : 'rest',skipped,done:!active}),
+    seek(seconds: number) { frozen = Math.max(0,seconds); },
+  };
+}

@@ -16,6 +16,7 @@ import { measurePins } from './anchors';
 import { progress, beat } from './scenes';
 import { nextFrame, cancelFrame } from './clock';
 import { motionQuery } from './query';
+import { passTimeline } from './pass';
 
 // A client-side return, context restore, or motion preference change keeps the
 // visit in the same document. A browser reload starts a new intro.
@@ -28,6 +29,8 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   const rings = clickRings(), scanner = scanBand();
   let lastScan = 0, introStart: number | undefined;
   const replay = root.querySelector<HTMLButtonElement>('[data-replay]')!;
+  const pass = passTimeline(replay,query,resuming);
+  if (fixedPose) pass.cancel();
   const canvas = root.querySelector<HTMLCanvasElement>('.print-stage')!;
   const sections = Array.from(
     root.querySelectorAll<HTMLElement>('[data-scene]')
@@ -68,7 +71,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   let followYaw = spring(4.6), restYaw = spring(4.6,REST.yaw);
   let followPitch = spring(4.6), restPitch = spring(4.6,REST.pitch), followRoll = spring(4.6,REST.roll);
   const followRole = spring(4.6);
-  const lampX = spring(6), lampY = spring(6);
+  let lampX = spring(6), lampY = spring(6);
   const pointer = [openingPointer?.clientX ?? -1000, openingPointer?.clientY ?? -1000];
   const ledger = root.querySelector<HTMLElement>('#experience')!;
   let previousRole = -1;
@@ -133,12 +136,21 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     }
     if (!print.poll()) { schedule(); return; }
     if (selectedModel()==='character' && !character && root.dataset.source!=='mesh') return;
+    if (pass.waiting && pass.eligible()) {
+      resetOpening();
+      pass.begin();
+    }
+    const openingFrame = pass.tick();
+    if (openingFrame) {
+      characterStart = lastScan = time;
+      if (openingFrame.done) last = time;
+    }
     if (root.dataset.source !== 'mesh') {
       characterStart = time;
       if (fixedPose) {
         restYaw = spring(4.6); restPitch = spring(4.6); followRoll = spring(4.6);
       }
-      if (!openingPrinted && (!fixedPose || query.get('isolate')==='intro')) introStart = time;
+      if (!openingFrame && !openingPrinted && (!fixedPose || query.get('isolate')==='intro')) introStart = time;
       openingPrinted = true;
       root.dataset.source = 'mesh';
       root.dataset.stage = 'on';
@@ -168,7 +180,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       introStart = undefined;
       if (p<.08) { scanner.start(time,1200,'intro'); lastScan=time; }
     }
-    const hold = p<.08 && (intro<1 || scanner.introducing(time));
+    const hold = pass.active || (p<.08 && (intro<1 || scanner.introducing(time)));
     if (wasHolding && !hold && Number.isFinite(lastMove)) lastMove = time;
     wasHolding = hold;
     const idle = !fixedPose && (hold || time-lastMove>=3400);
@@ -315,7 +327,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const rect = tile && docked ? characterRect(pose,mesh,tile.asset.info.headBox) : imageRect(pose,mesh);
     const cellCss = tile ? (pose.clip && pose.clip.w < 160 ? 2 : tile.asset.info.cell) : cell;
     let lens;
-    if (lensRequested && character && scanReady && !docked && p<.16 && fine.matches) {
+    if (!openingFrame && lensRequested && character && scanReady && !docked && p<.16 && fine.matches) {
       const head = character.info.headBox;
       const characterBox = tile ? rect : characterRect(pose,mesh,head);
       const scaleX = characterBox.w/head.referenceWidth, scaleY = characterBox.h/(head.referenceWidth*700/540);
@@ -338,12 +350,12 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       backdrop ??= ghostPass(ghost);
       backdrop.draw(time);
     }
-    print.render({character:tile,lens,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect, keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light:seal ? sealLight : light, rings:rings.frame(time), dissolve:Math.max(dissolve,roomDissolve,modelDissolve), cellCss, seal},time);
+    print.render({character:tile,lens,intro:docked || p>=.08 ? 1 : intro, band, pose, view, rect, keep, yaw:renderedYaw, pitch:renderedPitch, roll:renderedRoll, chestYaw, light:seal ? sealLight : light, rings:rings.frame(time), dissolve:Math.max(dissolve,roomDissolve,modelDissolve,openingFrame?.fade ?? 0), cellCss, seal},time);
     reportPrint(print.characterShare());
     const degrees = Math.round(renderedYaw * 180 / Math.PI);
     needle.style.transform = 'rotate(' + degrees + 'deg)';
     nodIndicator.style.transform = 'translateY('+(-Math.sign(nod)*Math.round(Math.abs(nod)*8/.16))+'px)';
-    const heading = tile ? (tile.asset.yaw ? models.follow : models.idle) : arrival.heading(degrees, idle);
+    const heading = openingFrame?.heading ?? (tile ? (tile.asset.yaw ? models.follow : models.idle) : arrival.heading(degrees, idle));
     if (readout.textContent !== heading) readout.textContent = heading;
     frame = nextFrame(renderFrame);
   }
@@ -362,6 +374,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     if (print && mesh && !frame && !document.hidden) frame = nextFrame(renderFrame);
   }
   function stop() {
+    pass.cancel();
     generation++;
     failedFrame = false;
     canvas.style.removeProperty('opacity');
@@ -434,6 +447,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     }
   }
   window.addEventListener(modelEvent, () => {
+    pass.skip();
     if (scanUnavailable && selectedModel()==='specimen') { scanUnavailable=false; void configure(); }
     if (characterFailed) { characterFailed=false; void configure(); }
     prepareCharacter();
@@ -447,18 +461,33 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   }
   heroDock.addEventListener('pointerenter',enterDock,opts);
   document.documentElement.addEventListener('pointerleave',()=>{pointerOverPage=false;},opts);
-  replay.addEventListener('click',() => {
-    if (root.dataset.stage !== 'on') return;
+  function resetOpening() {
     followYaw = spring(4.6); restYaw = spring(4.6,fixedPose ? 0 : REST.yaw);
     followPitch = spring(4.6); restPitch = spring(4.6,fixedPose ? 0 : REST.pitch);
     followRoll = spring(4.6,fixedPose ? 0 : REST.roll);
-    introStart = performance.now();
-    scanner.reset();
-    lastScan = introStart;
+    lampX = spring(6); lampY = spring(6);
+    introStart = undefined;
+    scanner.reset(); rings.reset();
+    lastScan = performance.now();
+  }
+  replay.addEventListener('click',() => {
+    if (root.dataset.stage !== 'on') return;
+    // The isolated reveal is still available for inspecting the scan band.
+    if (fixedPose) { resetOpening(); introStart = performance.now(); }
+    else pass.replay();
   },opts);
+  window.addEventListener('keydown',e => { if (e.key==='Escape') pass.skip(); },opts);
+  window.addEventListener('wheel',pass.skip,{...opts,passive:true});
+  window.addEventListener('scroll',pass.skip,opts);
+  const skipControl = (e: Event) => {
+    if (e.target instanceof Element && e.target.closest('.model-switch,.model-output button')) pass.skip();
+  };
+  window.addEventListener('click',skipControl,{...opts,capture:true});
+  window.addEventListener('pointerdown',skipControl,opts);
   opening.addEventListener('pointerdown', e => {
     if (!(e.target instanceof Element)) return;
     const control = e.target.closest('a,button,input,select,textarea,label,summary,[contenteditable],[role=button],[role=link],[tabindex]');
+    if (pass.active && (!control || !opening.contains(control))) { pass.skip(); return; }
     if (isolateWake || root.dataset.stage !== 'on' || !e.isPrimary || e.button !== 0 ||
         (e.pointerType !== 'mouse' && e.pointerType !== 'pen') || (control && opening.contains(control))) return;
     rings.start(e.clientX,e.clientY,canvas.clientWidth,canvas.clientHeight,performance.now());
@@ -485,7 +514,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       pointer[0] = e.clientX;
       pointer[1] = e.clientY;
       lastMove = performance.now();
-      if (e.pointerType !== 'touch' && (!fixedPose || isolateWake)) {
+      if (!pass.active && e.pointerType !== 'touch' && (!fixedPose || isolateWake)) {
         const samples = e.getCoalescedEvents?.();
         for (const sample of samples?.length ? samples : [e])
           print?.move(sample.clientX,sample.clientY,sample.timeStamp);
@@ -515,9 +544,9 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   document.fonts.addEventListener('loadingdone', invalidate, opts);
   const resize = new ResizeObserver(invalidate);
   resize.observe(root);
-  const debugWindow = window as Window & { __stage?: { probe(): unknown; placement(): unknown; difference(): unknown } };
+  const debugWindow = window as Window & { __stage?: { pass(): unknown; seekPass(t:number): void; probe(): unknown; placement(): unknown; difference(): unknown } };
   if (query.has('debug'))
-    debugWindow.__stage = { placement: () => print?.placement(), difference: () => print?.difference(), probe: () => ({...(print?.probe() ?? {ready:false}),
+    debugWindow.__stage = { pass:pass.snapshot, seekPass:pass.seek, placement: () => print?.placement(), difference: () => print?.difference(), probe: () => ({...(print?.probe() ?? {ready:false}),
       ringSerial:rings.serial, silhouetteHalf:layout?.half, nameGap:layout?.gap}) };
   void configure();
   return () => {

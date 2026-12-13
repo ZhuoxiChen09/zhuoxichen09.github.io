@@ -87,6 +87,14 @@ export const models = {
   alt: 'Pixel-printed cartoon portrait of Zhuoxi Chen',
 } as const;
 
+export const forwardPass = {
+  skip: 'Skip', skipLabel: 'Skip the opening',
+  input: 'Input · 16×21',
+  conv: (n: number) => 'Conv ' + n + ' · 3×3',
+  flatten: 'Flatten',
+  output: (model: 'specimen' | 'character') => 'Output · ' + models[model],
+};
+
 export const arrival = {
   first: 'Zhuoxi', last: 'Chen', field: 'Machine learning', measurement: 'and measurement.',
   word: 'meas·ure·ment', part: 'N.',
@@ -94,7 +102,7 @@ export const arrival = {
   caption: 'Fig. 1 — Zhuoxi Chen, head study', source: 'Halftone print · final bust',
   workLink: ui.viewWork + ' ' + glyph.download,
   loading: (percent: number) => 'Loading scan · '+percent+'%',
-  replay: 'Replay', replayLabel: 'Replay the print',
+  replay: 'Replay', replayLabel: 'Replay the opening',
   heading: (degrees: number, idle: boolean) =>
     'Heading ' + (degrees < 0 ? '−' : '') + String(Math.abs(degrees)).padStart(3,'0') + '° · ' + (idle ? 'at rest' : 'following you'),
 };

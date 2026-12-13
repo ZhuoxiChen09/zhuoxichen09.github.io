@@ -54,6 +54,7 @@ html[data-model=character] .film[data-stage=loading] .heading-dial { display:non
 html[data-model=character] .film[data-stage=loading] .print-controls .character-loading { display:block; }
 .print-controls button { display:none; }
 .film[data-stage=on] .print-controls button {
+  min-width:6ch; text-align:center;
   display:block; pointer-events:var(--intro-hit,auto); border-bottom:1px solid currentColor;
   font:500 11px/1.55 var(--font-mono); color:var(--color-paper); cursor:pointer;
 }
@@ -173,7 +174,7 @@ html[data-model=character] .film[data-stage=on] [data-portrait=specimen] { displ
 .dial-tick.limit-right { transform:rotate(72deg); }
 .nod-indicator { position:absolute; top:50%; left:12%; width:5px; height:2px; background:var(--color-paper); }
 .heading-needle { position:absolute; bottom:50%; left:50%; width:1px; height:40%; background:var(--color-paper); transform-origin:50% 100%; }
-.film:is([data-stage=on],[data-stage=loading]) .figure-caption [data-heading] { display:block; }
+.film:is([data-stage=on],[data-stage=loading]) .figure-caption [data-heading] { display:block; white-space:nowrap; }
 .film:not([data-stage=on],[data-stage=loading]) .arrival { grid-template-columns:auto 1fr; align-items:end; gap:10px 12px; }
 .film:not([data-stage=on],[data-stage=loading]) .arrival > :is(.definition,.dock,.arrival-lede,.figure-caption) { grid-column:1/-1; }
 .film:not([data-stage=on],[data-stage=loading]) .definition { margin-bottom:12px; }
