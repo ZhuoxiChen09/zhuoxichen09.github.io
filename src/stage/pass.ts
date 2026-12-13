@@ -3,6 +3,7 @@ import { selectedModel, type Model } from './model';
 import { enteredInMotion, motionQuery } from './query';
 
 const key = 'forward-pass';
+const skipFadeMs = 65;
 let mounted = false;
 
 function atTop() {
@@ -36,7 +37,7 @@ export function passTimeline(button: HTMLButtonElement, query: URLSearchParams, 
   let manual = false, active = false, skipped = false;
   const cartoon = new Image();
   let decoded = false, failed = false;
-  let began = 0, time = 0, skipAt = 0;
+  let began = 0, time = 0, skipAt = 0, lastTick = 0;
   let model: Model = selectedModel();
   let frozen = debug && Number.isFinite(+debug) ? Math.max(0,+debug) : undefined;
   const duration = () => model === 'character' ? 2.25 : 2.60;
@@ -84,7 +85,7 @@ export function passTimeline(button: HTMLButtonElement, query: URLSearchParams, 
       model = selectedModel();
       time = 0;
       skipped = false;
-      began = performance.now();
+      lastTick = began = performance.now();
       active = true;
       try { sessionStorage.setItem(key,'seen'); } catch { /* Replay also works without storage. */ }
       button.textContent = forwardPass.skip;
@@ -95,7 +96,11 @@ export function passTimeline(button: HTMLButtonElement, query: URLSearchParams, 
       if (!active) return;
       const now = performance.now();
       if (!skipped) time = Math.min(duration(),frozen ?? (now-began)/1000);
-      const fade = skipped ? Math.max(0,1-(now-skipAt)/65) : 0;
+      // A partial print costs another full composite before rest. If the
+      // current cadence can't fit both in the dissolve, submit rest now.
+      const canFade = 2*(now-lastTick) <= skipFadeMs;
+      lastTick = now;
+      const fade = skipped && canFade ? Math.max(0,1-(now-skipAt)/skipFadeMs) : 0;
       const done = skipped ? fade === 0 : time >= duration();
       const output = !skipped && !done && time>=1.85;
       const share = model==='character' ? 1 : output ? Math.min(1,(2.60-time)/.35) : 0;
