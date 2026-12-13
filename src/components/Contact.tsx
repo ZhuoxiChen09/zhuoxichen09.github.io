@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { glyph, arrival, letter, person, socials, ui } from '../content';
+import DotWord from './DotWord';
 import { FilmStill } from './HeroSlot';
 
 const clip = '/media/contact.mp4';
@@ -11,8 +12,8 @@ export default function Contact() {
   return (
     <section id="contact" className="letter" aria-labelledby="letter-title">
       <div className="letter-word" aria-hidden="true">
-        <span>{arrival.first}</span>
-        <span>{arrival.last}</span>
+        <span><DotWord letter word={arrival.first} /></span>
+        <span><DotWord letter word={arrival.last} /></span>
       </div>
       <div className="dock" data-dock="letter">
         <FilmStill />

@@ -1,7 +1,7 @@
 export type PaperDot = {x:number; y:number; radius:number};
 
 // Sample the area of each cell. Halving coverage halves the area of its dot.
-export function rasterWord(text:string, style:CSSStyleDeclaration, width:number, height:number) {
+export function rasterWord(text:string, style:CSSStyleDeclaration, width:number, height:number, centerCaps=false) {
   const mask = document.createElement('canvas');
   mask.width = Math.ceil(width);
   mask.height = Math.ceil(height);
@@ -10,8 +10,11 @@ export function rasterWord(text:string, style:CSSStyleDeclaration, width:number,
   ctx.font = style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
   ctx.letterSpacing = style.letterSpacing;
   const metrics = ctx.measureText(text);
-  const cell = Math.max(4,Math.round(ctx.measureText('H').actualBoundingBoxAscent/14));
-  const baseline = (height + metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent)/2;
+  const capHeight = ctx.measureText('H').actualBoundingBoxAscent;
+  const cell = Math.max(4,Math.round(capHeight/14));
+  // The Letter's .87em line clips the top strokes on the normal font baseline.
+  const baseline = centerCaps ? (height + capHeight)/2 :
+    (height + metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent)/2;
   ctx.fillText(text,0,baseline);
   const pixels = ctx.getImageData(0,0,mask.width,mask.height).data;
   const dots:PaperDot[] = [];

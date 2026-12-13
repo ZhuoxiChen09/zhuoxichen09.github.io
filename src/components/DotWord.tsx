@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { rasterWord } from '../lib/dotfont';
 import { nextFrame, cancelFrame } from '../stage/clock';
 
-export default function DotWord({word}:{word:string}) {
+export default function DotWord({word,letter=false}:{word:string;letter?:boolean}) {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const host = ref.current!;
@@ -64,7 +64,7 @@ export default function DotWord({word}:{word:string}) {
       const key = [rect.width,rect.height,css.fontSize,devicePixelRatio,active].join('/');
       if (!rect.width || !rect.height || key===signature) return;
       signature = key;
-      raster = rasterWord(word,css,rect.width,rect.height);
+      raster = rasterWord(word,css,rect.width,rect.height,letter);
       if (!raster?.dots.length) return;
       canvas.width = Math.ceil(rect.width*devicePixelRatio);
       canvas.height = Math.ceil(rect.height*devicePixelRatio);
@@ -99,6 +99,6 @@ export default function DotWord({word}:{word:string}) {
       canvas.remove(); delete host.dataset.painted; delete host.dataset.lit;
       host.style.removeProperty('background-image');
     };
-  },[word]);
-  return <span ref={ref} className="name-type" aria-hidden="true"><span>{word}</span></span>;
+  },[word,letter]);
+  return <span ref={ref} className={letter ? 'letter-type' : 'name-type'} aria-hidden="true"><span>{word}</span></span>;
 }

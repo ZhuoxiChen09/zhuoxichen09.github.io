@@ -12,6 +12,23 @@
   font: 400 clamp(60px, 12vw, 148px) / 0.87 var(--font-display);
   letter-spacing: -0.06em;
 }
+/* The outer spans part with the grid. Keep each raster at the text width
+   so opening the gap never resizes or repaints it. */
+.letter-type {
+  display: block;
+  position: relative;
+  width: max-content;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+.letter-type canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.letter-type[data-painted] > span { opacity: 0; }
 .letter .dock {
   width: min(78vw, 360px);
   margin: auto;
@@ -25,6 +42,9 @@
 #contact .letter-copy h2 {
   color: var(--color-sun);
   margin: 0 0 8px;
+}
+#contact:has(.letter-type[data-lit]) .letter-copy h2 {
+  color: var(--color-paper);
 }
 .letter-copy {
   max-width: 39ch;
@@ -62,7 +82,7 @@
   column-gap: calc(var(--name-offset,20vw)*2*var(--part,0));
   font-size: var(--letter-size,12vw);
 }
-.film[data-stage='on'] .letter-word span:first-child { justify-self:end; }
+.film[data-stage='on'] .letter-word > span:first-child { justify-self:end; }
 .film[data-stage='on'] #contact .dock {
   position: absolute;
   left: 50%;
