@@ -1,11 +1,15 @@
 // Browser-only fixture. These records are never imported into the site or prerender.
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { createServer, preview } from 'vite';
 
-const {values: roomOptions} = parseArgs({options:{layouts:{type:'boolean'}, shard:{type:'string'}}});
+const runningRooms = import.meta.url === pathToFileURL(process.argv[1]).href;
+const {values: roomOptions} = parseArgs({args:runningRooms ? process.argv.slice(2) : [], options:{layouts:{type:'boolean'}, shard:{type:'string'}}});
 const partition = roomOptions.shard?.match(/^([1-9]\d*)\/([1-9]\d*)$/);
 const shardIndex = Number(partition?.[1]) - 1;
 const shardCount = Number(partition?.[2]);
@@ -248,11 +252,11 @@ async function textClearance(page, y) {
   }
 }
 
-function scrollStops() {
+function scrollStops(populated) {
   const end = document.documentElement.scrollHeight - innerHeight;
   const rect = selector => document.querySelector(selector).getBoundingClientRect();
   const ranges = [[0, rect('.opening').bottom + scrollY + innerHeight * .1]];
-  for (const selector of ['.work-runway', '#experience', '#education', '#aside', '#contact']) {
+  for (const selector of ['.work-runway', '#experience', '#education', ...(populated ? ['#aside'] : []), '#contact']) {
     const box = rect(selector);
     const boundary = scrollY + (selector === '.work-runway' ? box.bottom : box.top);
     ranges.push([boundary - innerHeight * 1.3, boundary + innerHeight * .35]);
@@ -265,15 +269,18 @@ function scrollStops() {
   }
   // Explicit resting poses stay covered even when they fall between grid samples.
   stops.add(Math.round(.61 * (rect('.opening').height - innerHeight)));
-  for (const dock of ['shelf', 'roles', 'study', 'aside']) {
+  for (const dock of ['shelf', 'roles', 'study', ...(populated ? ['aside'] : [])]) {
     const anchor = rect('[data-dock="' + dock + '"]');
     const y = dock === 'roles' ? rect('#experience').top + 100 : anchor.top - innerHeight * .22;
     stops.add(Math.max(0, Math.min(end, Math.round(scrollY + y))));
   }
-  return [...stops].sort((a, b) => a - b);
+  // The default page covers the full journey. Repeat the whole boundary
+  // region in both directions with the populated rooms.
+  const start = populated ? scrollY + rect('#education').top - innerHeight * 1.3 : 0;
+  return [...stops].filter(y => y >= start).sort((a, b) => a - b);
 }
 
-async function sweepPrint(browser, url, width, height, model) {
+async function sweepPrint(browser, url, width, height, model, populated) {
   const page = await browser.newPage({viewport:{width,height}});
   await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   try {
@@ -282,7 +289,8 @@ async function sweepPrint(browser, url, width, height, model) {
     await page.locator('.header-tools button[value=' + model + ']').evaluate(el => el.click());
     await page.locator('.film[data-print=' + model + ']').waitFor();
     await page.evaluate(() => document.fonts.ready);
-    const stops = await page.evaluate(scrollStops);
+    await checkRoomState(page, populated);
+    const stops = await page.evaluate(scrollStops, populated);
     console.log('Checking text clearance', width, height, model, stops.length, 'stops per direction');
     for (const path of [stops, [...stops].reverse()]) {
       let atCap = 0;
@@ -299,9 +307,9 @@ async function sweepPrint(browser, url, width, height, model) {
   }
 }
 
-async function sweepStill(page, label) {
+async function sweepStill(page, label, populated) {
   await page.evaluate(() => scrollTo(0,0));
-  const stops = await page.evaluate(scrollStops);
+  const stops = await page.evaluate(scrollStops, populated);
   for (const y of stops) {
     await page.evaluate(async y => {
       scrollTo({top:y,behavior:'instant'});
@@ -313,7 +321,7 @@ async function sweepStill(page, label) {
   console.log('PASS still text clearance',label,stops.length,'stops down');
 }
 
-async function stillDocks(browser, url, width, height, dpr, model) {
+async function stillDocks(browser, url, width, height, dpr, model, populated) {
   const reducedMotion = width >= 900 ? 'reduce' : 'no-preference';
   const page = await browser.newPage({viewport:{width,height}, deviceScaleFactor:dpr, reducedMotion});
   await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
@@ -331,7 +339,8 @@ async function stillDocks(browser, url, width, height, dpr, model) {
     await page.evaluate(() => document.fonts.ready);
     // These are the in-flow poster docks. Measure has proof links and the live
     // shelf stamp is replaced by the in-flow specimen sheets in the still layout.
-    for (const name of ['arrive','roles','study','aside','letter']) {
+    await checkRoomState(page, populated);
+    for (const name of ['arrive','roles','study',...(populated ? ['aside'] : []),'letter']) {
       const dock = page.locator('[data-dock='+name+']');
       await dock.evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}));
       const result = await dock.evaluate(async (el,model) => {
@@ -346,7 +355,7 @@ async function stillDocks(browser, url, width, height, dpr, model) {
       assert.ok(result.width > 0 && result.error <= 1 && result.hiddenHeight === 0,label+' '+name+' '+JSON.stringify(result));
       assert.deepEqual(await page.evaluate(captureCandidates,'still'),[],label+' '+name+' text clearance');
     }
-    if (dpr === 1 && (width === 390 || width === 1440)) await sweepStill(page,label);
+    if (dpr === 1 && (width === 390 || width === 1440)) await sweepStill(page,label,populated);
     assert.deepEqual(requested.slice().sort(),[...displayed].sort(),label+' cold selected posters');
     const other = model === 'specimen' ? 'character' : 'specimen';
     for (const selected of [other,model,other]) {
@@ -394,7 +403,7 @@ async function checkDrawRecovery(browser, url) {
   } finally { await page.close(); }
 }
 
-async function deepEntries(browser, url, width, height, model, visits = 10) {
+async function deepEntries(browser, url, width, height, model, populated, visits = 10) {
   const page = await browser.newPage({viewport:{width,height}});
   await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await page.addInitScript(model => localStorage.setItem('portrait-model', model), model);
@@ -402,11 +411,12 @@ async function deepEntries(browser, url, width, height, model, visits = 10) {
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   try {
-    for (const entry of ['#proof', '#specimens', '#experience', '#education', '#aside', '#contact', 'runway']) {
+    for (const entry of populated ? ['#aside'] : ['#proof', '#specimens', '#experience', '#education', '#contact', 'runway']) {
       for (let visit = 1; visit <= visits; visit++) {
         await page.goto('about:blank');
         errors.length = 0;
         await page.goto(url + (entry === 'runway' ? '' : entry));
+        if (populated) await checkRoomState(page, true);
         if (entry === 'runway') await page.locator('.work-runway').evaluate(el => scrollTo(0, scrollY + el.getBoundingClientRect().top));
         const state = await page.evaluate(async () => {
           const film = document.querySelector('.film'), shelf = document.querySelector('#specimens');
@@ -427,48 +437,62 @@ async function deepEntries(browser, url, width, height, model, visits = 10) {
   }
 }
 
-async function checkLandingPrint(browser) {
-  const built = await preview({preview:{host:'127.0.0.1',port:0}});
-  try {
-    const url = built.resolvedUrls.local[0];
-    const profiles = ['specimen', 'character'].flatMap(model =>
-      [[1440,900],[1024,768],[1920,1080]].map(([w,h]) => ({w,h,model})));
-    // Each page owns two GPU contexts and a full-size drawing buffer.
-    const slots = Math.min(3, Math.max(1, availableParallelism() - 1));
-    if (!partition) {
-      await checkDrawRecovery(browser,url);
-      for (const [w,h] of [[390,844],[375,812],[1440,900]]) {
-        for (const model of ['specimen','character'])
-          await Promise.all([1,2,3].map(dpr => stillDocks(browser,url,w,h,dpr,model)));
-      }
-      const entries = profiles.filter(({w}) => w !== 1920);
-      for (let i=0; i<entries.length; i+=slots)
-        await Promise.all(entries.slice(i,i+slots).map(({w,h,model}) => deepEntries(browser,url,w,h,model)));
+async function checkRoomState(page, populated) {
+  if (populated) await page.locator('#aside .photo-pile').waitFor({state:'attached'});
+  assert.equal(await page.locator('#aside').count(), Number(populated), 'Aside section');
+  assert.equal(await page.locator('[data-dock=aside]').count(), Number(populated), 'Aside dock');
+}
+
+function checkEmptyBuild() {
+  for (const file of readdirSync('dist', {recursive:true, withFileTypes:true})) {
+    if (!file.isFile()) continue;
+    const path = join(file.parentPath, file.name);
+    const body = readFileSync(path, 'utf8');
+    assert.ok(!/will sit here/i.test(body), path + ': empty room copy');
+    if (path.endsWith('.html')) {
+      assert.ok(!/\bid=["']aside["']/.test(body), path + ': prerendered Aside section');
+      assert.ok(!/data-dock=["']aside["']/.test(body), path + ': prerendered Aside dock');
     }
-    if (roomOptions.layouts) return;
-    const selected = partition ? profiles.filter((_,i) => i % shardCount === shardIndex) : profiles;
-    assert.ok(selected.length, 'Clearance shard must exercise at least one complete profile');
-    for (let i=0; i<selected.length; i+=slots) {
-      await Promise.all(selected.slice(i,i+slots).map(({w,h,model}) => sweepPrint(browser,url,w,h,model)));
+  }
+  console.log('PASS no prerendered Aside or dock and no empty room copy in dist');
+}
+
+async function checkLandingPrint(browser, url, populated) {
+  console.log('Checking', populated ? 'populated Aside fixture' : 'production landing');
+  const profiles = ['specimen', 'character'].flatMap(model =>
+    [[1440,900],[1024,768],[1920,1080]].map(([w,h]) => ({w,h,model})));
+  // Each page owns two GPU contexts and a full-size drawing buffer.
+  const slots = Math.min(3, Math.max(1, availableParallelism() - 1));
+  if (!partition) {
+    if (!populated) await checkDrawRecovery(browser,url);
+    for (const [w,h] of [[390,844],[375,812],[1440,900]]) {
+      for (const model of ['specimen','character'])
+        await Promise.all([1,2,3].map(dpr => stillDocks(browser,url,w,h,dpr,model,populated)));
     }
-  } finally {
-    await new Promise(resolve => built.httpServer.close(resolve));
+    const entries = profiles.filter(({w}) => w !== 1920);
+    for (let i=0; i<entries.length; i+=slots)
+      await Promise.all(entries.slice(i,i+slots).map(({w,h,model}) => deepEntries(browser,url,w,h,model,populated)));
+  }
+  if (roomOptions.layouts) return;
+  const selected = partition ? profiles.filter((_,i) => i % shardCount === shardIndex) : profiles;
+  assert.ok(selected.length, 'Clearance shard must exercise at least one complete profile');
+  for (let i=0; i<selected.length; i+=slots) {
+    await Promise.all(selected.slice(i,i+slots).map(({w,h,model}) => sweepPrint(browser,url,w,h,model,populated)));
   }
 }
 
-const started = performance.now();
 const fixtures = [
   {
     id: 'pictures',
     title: 'Pictures',
     items: [
       {
-        src: '/media/bust-fallback.webp',
+        src: '/media/schematics/cover-midi.webp',
         alt: 'Fixture A',
         caption: 'First caption',
       },
       {
-        src: '/media/bust-fallback.webp',
+        src: '/media/schematics/cover-midi.webp',
         alt: 'Fixture B',
         caption: 'Second caption',
       },
@@ -498,44 +522,44 @@ const fixtures = [
     ],
   },
 ];
-const entry = 'virtual:room-fixture';
-const server = await createServer({
-  server: { host: '127.0.0.1', port: 0, hmr: false },
-  plugins: [
-    {
+// Inject records into the browser module only. The normal router, Stage,
+// decks and CSS run together, with no test switch in the site or its build.
+export async function withRoomFixture(check) {
+  const server = await createServer({
+    server: {host:'127.0.0.1', port:0, hmr:false},
+    plugins: [{
       name: 'test-rooms',
-      resolveId(id) {
-        if (id === entry) return '\0' + entry;
+      transform(code, id, options) {
+        if (options?.ssr || !id.endsWith('/src/content.ts')) return;
+        return code + `
+          for (const fixture of ${JSON.stringify(fixtures)}) {
+            if (location.search === '?pictures-only' && fixture.id !== 'pictures') continue;
+            aside.rooms.find(room => room.id === fixture.id).items = fixture.items;
+          }
+        `;
       },
-      load(id) {
-        if (id === '\0' + entry)
-          return `
-      import React from 'react';
-      import {createRoot} from 'react-dom/client';
-      import RoomDeck from '/src/components/RoomDeck.tsx';
-      createRoot(document.getElementById('fixture')).render(React.createElement('main',null,
-        ...${JSON.stringify(fixtures)}.map(room=>React.createElement(RoomDeck,{key:room.id,room}))));
-    `;
-      },
-      configureServer(vite) {
-        vite.middlewares.use('/room-fixture', async (_req, res) => {
-          const html = await vite.transformIndexHtml(
-            '/room-fixture',
-            '<html><body><div id="fixture"></div><script type="module" src="/@id/virtual:room-fixture"></script></body></html>'
-          );
-          res.setHeader('Content-Type', 'text/html');
-          res.end(html);
-        });
-      },
-    },
-  ],
-});
-await server.listen();
-const browser = await chromium.launch();
-try {
+    }],
+  });
+  try {
+    await server.listen();
+    await check(server.resolvedUrls.local[0]);
+  } finally { await server.close(); }
+}
+
+async function checkDecks(browser, url) {
   const page = await browser.newPage({ reducedMotion: 'reduce' });
-  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
-  await page.goto(server.resolvedUrls.local[0] + 'room-fixture');
+  await page.goto(url + '?pictures-only');
+  await checkRoomState(page, true);
+  assert.deepEqual(await page.locator('#aside h3').allTextContents(), ['Pictures']);
+  assert.equal(await page.locator('#notes, #lines, .empty-room, .blank-prints').count(), 0);
+  await page.goto(url);
+  await checkRoomState(page, true);
+  assert.deepEqual(await page.locator('#aside h3').allTextContents(), ['Pictures','Notes','Lines']);
+  await page.locator('.photo-pile').focus();
+  await page.keyboard.press('Space');
+  assert.equal(await page.locator('.photo-stack p').innerText(), 'Second caption');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('.photo-stack p').innerText(), 'First caption');
   await page.getByRole('button', { name: 'Next photograph' }).last().click();
   assert.equal(
     await page.locator('.photo-stack p').innerText(),
@@ -558,9 +582,22 @@ try {
   );
   console.log('Pictures, Notes and Lines populated fixture passed.');
   await page.close();
-  await checkLandingPrint(browser);
-} finally {
-  await browser.close();
-  await server.close();
-  console.log('verify-rooms elapsed:',((performance.now()-started)/1000).toFixed(1),'s');
+}
+
+if (runningRooms) {
+  const started = performance.now();
+  checkEmptyBuild();
+  const browser = await chromium.launch();
+  try {
+    await withRoomFixture(async url => {
+      await checkDecks(browser, url);
+      await checkLandingPrint(browser, url, true);
+    });
+    const built = await preview({preview:{host:'127.0.0.1',port:0}});
+    try { await checkLandingPrint(browser, built.resolvedUrls.local[0], false); }
+    finally { await new Promise(resolve => built.httpServer.close(resolve)); }
+  } finally {
+    await browser.close();
+    console.log('verify-rooms elapsed:',((performance.now()-started)/1000).toFixed(1),'s');
+  }
 }

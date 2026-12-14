@@ -11,6 +11,7 @@
 //  4. /cv renders text and no canvas or video.
 // Values come from src/content.ts, so the check follows the content.
 import { preview } from 'vite';
+import { withRoomFixture } from './verify-rooms.mjs';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import ts from 'typescript';
@@ -51,6 +52,17 @@ function check(ok, message) {
 
 async function frozen(browser, label, options) {
   const page = await browser.newPage(options);
+  await page.addInitScript(() => {
+    window.asideFlashes = [];
+    const selectors = ['#aside','[data-dock=aside]'];
+    new MutationObserver(records => {
+      for (const record of records) for (const node of record.addedNodes) {
+        for (const selector of selectors) {
+          if (node.matches?.(selector) || node.querySelector?.(selector)) window.asideFlashes.push(selector);
+        }
+      }
+    }).observe(document, {childList:true, subtree:true});
+  });
   await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -66,6 +78,10 @@ async function frozen(browser, label, options) {
       overflow: document.documentElement.scrollWidth - innerWidth,
     };
   });
+  for (const selector of ['#aside','[data-dock=aside]']) {
+    check(await page.evaluate(s => !document.querySelector(s) && !window.asideFlashes.includes(s), selector),
+      label + ': no ' + selector + ' before or after hydration');
+  }
   // innerText reflects CSS text-transform, so compare case-insensitively.
   const text = found.text.toLowerCase();
   const has = (s) => text.includes(String(s).toLowerCase());
@@ -563,7 +579,9 @@ function preloadMatches(page) {
   });
 }
 
-async function blockedPosters(browser) {
+async function blockedPosters(browser, url = base) {
+  const populated = url !== base;
+  const docks = populated ? ['arrive','roles','study','aside','letter'] : ['arrive','roles','study','letter'];
   for (const mode of ['reduced', 'phone', 'no-webgl', 'lost-context']) {
     const page = await browser.newPage({
       viewport: mode === 'phone' ? {width:390,height:844} : {width:1440,height:900},
@@ -580,7 +598,7 @@ async function blockedPosters(browser) {
     });
     const selector = '#portrait-mount img, img.film-still';
     if (mode === 'lost-context') {
-      await page.goto(base);
+      await page.goto(url);
       await page.locator('.film[data-stage=on]').waitFor();
       await page.route('**/bust-*.webp*', route => route.abort());
       await page.evaluate(selector => {
@@ -590,6 +608,10 @@ async function blockedPosters(browser) {
           img.src = '/media/bust-fallback.webp?retry';
         }
       }, selector);
+    } else if (populated) {
+      // The fixture is client-only. Block every poster before its first render.
+      await page.route('**/bust-*.webp*', route => route.abort());
+      await page.goto(url, {waitUntil:'networkidle'});
     } else {
       await page.route('**/bust-*.webp*', route => route.abort());
       // Hold hydration until the prerendered hero has genuinely failed.
@@ -607,12 +629,15 @@ async function blockedPosters(browser) {
     await page.locator('.film[data-stage=still]').waitFor();
     const images = page.locator(selector);
     const boxes = await images.evaluateAll(imgs => imgs.map(img => ({
+      dock:img.closest('[data-dock]').dataset.dock,
       opacity:getComputedStyle(img).opacity, height:img.getBoundingClientRect().height,
     })));
     const named = await page.getByRole('img', {name:content.person.portraitAlt,exact:true}).and(images).count();
-    check(boxes.length === 5 && named === boxes.length && boxes.every(b => b.opacity === '0' && b.height > 0)
-      && errors.length === 0, mode + ' blocked poster: ' + JSON.stringify({boxes,named,errors}));
-    if (process.env.STAGE_CAPTURES) await page.screenshot({path:process.env.STAGE_CAPTURES+'/poster-'+mode+'.png'});
+    const label = (populated ? 'aside-' : '') + mode;
+    check(boxes.length === docks.length && named === boxes.length &&
+      boxes.every((b,i) => b.dock === docks[i] && b.opacity === '0' && b.height > 0)
+      && errors.length === 0, label + ' blocked poster: ' + JSON.stringify({boxes,named,errors}));
+    if (process.env.STAGE_CAPTURES) await page.screenshot({path:process.env.STAGE_CAPTURES+'/poster-'+label+'.png'});
     await page.close();
   }
 }
@@ -1733,7 +1758,7 @@ async function hoverHoldsScroll(browser) {
   await page.close();
 }
 
-async function asidePrint(browser) {
+async function asidePrint(browser, fixtureUrl) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
   await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await page.addInitScript(() => {
@@ -1751,7 +1776,8 @@ async function asidePrint(browser) {
       return write.call(this,location,x,y,w,h);
     };
   });
-  await page.goto(base, {waitUntil:'networkidle'});
+  await page.goto(fixtureUrl, {waitUntil:'networkidle'});
+  await page.locator('#aside .photo-pile').waitFor();
   await page.locator('#aside').evaluate(el => el.scrollIntoView());
   await page.waitForTimeout(1100);
   const bounds = await page.evaluate(() => {
@@ -2006,7 +2032,10 @@ try {
   await shelfTitles(browser);
   await limeBudget(browser, 1440, 900);
   await limeBudget(browser, 390, 844);
-  await asidePrint(browser);
+  await withRoomFixture(async url => {
+    await asidePrint(browser, url);
+    await blockedPosters(browser, url);
+  });
   await restoredLanding(browser);
   await hoverHoldsScroll(browser);
   await roundTrip(browser, 'no-preference');

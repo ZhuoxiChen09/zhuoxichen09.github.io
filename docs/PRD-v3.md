@@ -141,12 +141,10 @@ Three different rooms, each built from Scrolltide components that are plain DOM 
 - Desktop has three columns; 390 px stacks them. The figure stays out of the rooms, as a 24 px mark in the section label, so the page keeps one WebGL canvas.
 - **Pictures:** Photo Stack.
   - A tilted pile of prints. Clicking or Space throws the top print aside and tucks it under (0.72 s, `cubic-bezier(.45,0,.25,1)`). Caption, count (`03 / 09`) and prev/next buttons always sit below the pile.
-  - **Empty state:** three blank, tilted print backs stamped `NO PRINTS FILED YET`, which cannot be clicked, plus the existing `empty` line.
 - **Notes:** an always-readable list of note cards (title, date, a dek of 140 characters max, a faint fold line). Each opens a plain article.
-  - **Empty state:** one blank ruled sheet with the existing `empty` line.
   - Crumple Reveal was rejected here because it hides text inside WebGL.
 - **Lines:** a commonplace book of static quotes, each with its source (author, work, year, link). No carousel, no autoplay.
-  - **Empty state:** two blank ruled quote slots with the existing `empty` line.
+- A room with no items is not shown; while all three are empty, the Aside section is not shown (owner, 14 Dec 2026).
 - Rooms fill only from owner material (§6 / `docs/OWNER-MATERIALS.md`). Never invent items.
 
 **What breaks "always readable" (avoid all of these):** content shown only on hover, faint grey resting text, text that starts at opacity 0 without a no-JS and reduced-motion fallback, text drawn inside a canvas, autoplay carousels, white labels over photos, lime text on paper (about 1.1:1 contrast), dates dropped on mobile, and the sticky figure covering text at 390 px.

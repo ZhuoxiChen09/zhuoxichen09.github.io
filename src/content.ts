@@ -135,7 +135,7 @@ type RoomItems = {
   lines: { text: string; source: string; href?:string };
 };
 export type AsideRoom = {
-  [K in keyof RoomItems]: { id: K; title: string; empty: string; items?: RoomItems[K][] }
+  [K in keyof RoomItems]: { id: K; title: string; items?: RoomItems[K][] }
 }[keyof RoomItems];
 
 const twoDigits = (n:number) => String(n).padStart(2,'0');
@@ -143,25 +143,15 @@ export const rooms = {
   number: twoDigits,
   plate: (i:number,n:number,org:string) => 'Plate ' + twoDigits(i+1) + ' / ' + twoDigits(n) + ' — ' + org,
   count: (i:number,n:number) => twoDigits(i+1) + ' / ' + twoDigits(n),
-  start:'2023', finish:'2027', unfiled:'No prints filed yet',
+  start:'2023', finish:'2027',
   previousPhoto:'Previous photograph', nextPhoto:'Next photograph',
 };
 export const aside: { lede: string; rooms: AsideRoom[] } = {
   lede: 'Photographs, notes, and lines worth keeping.',
   rooms: [
-    { id: 'pictures', title: 'Pictures', empty: 'Photographs will sit here.', items: [] },
-    {
-      id: 'notes',
-      title: 'Notes',
-      items: [],
-      empty: 'Working notes and longer thoughts will sit here.',
-    },
-    {
-      id: 'lines',
-      title: 'Lines',
-      items: [],
-      empty: 'Quotes will sit here, with where they came from.',
-    },
+    { id: 'pictures', title: 'Pictures', items: [] },
+    { id: 'notes', title: 'Notes', items: [] },
+    { id: 'lines', title: 'Lines', items: [] },
   ],
 };
 export const socials = [

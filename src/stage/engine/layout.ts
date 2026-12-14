@@ -110,13 +110,14 @@ function dock(info: BustInfo, r: Rect): Placement {
 
 // Scroll chooses which physical box contains the print. Switching boxes at
 // zero ink makes the handoff reversible, including a jump across several rooms.
-export function roomDock(rooms: DOMRect[], runwayBottom: number, sealTop: number, mark: Rect, headerBottom: number, letterHeight: number, h: number) {
+export function roomDock(rooms: DOMRect[], runwayBottom: number, sealTop: number, mark: Rect | undefined, headerBottom: number, letterHeight: number, h: number) {
   const rolesIn = beat(h - rooms[3].top, 0, h * .6);
   const study = beat(h - rooms[4].top, 0, h * .72);
   // The short rooms can share a viewport. Release the outgoing mark as it
   // approaches the header, even if the next section is already visible.
-  const aside = beat(h * .20 - sealTop, 0, h * .24);
-  const letter = beat(headerBottom + mark.h * .1 - mark.y, 0, mark.h * 1.6);
+  const sealExit = beat(h * .20 - sealTop, 0, h * .24);
+  // Without an Aside, the seal hands off directly to the Letter at zero ink.
+  const letter = mark ? beat(headerBottom + mark.h * .1 - mark.y, 0, mark.h * 1.6) : sealExit;
   if (letter >= .5) {
     // The Letter dock can initially sit 32% below its final position. Use
     // that entrance bound so the dissolve follows scroll, independently of its spring.
@@ -124,8 +125,8 @@ export function roomDock(rooms: DOMRect[], runwayBottom: number, sealTop: number
     const enter = Math.min(2 * letter - 1, beat(h - entryTop, 0, letterHeight * .5));
     return {name:'letter', ink:enter} as const;
   }
-  if (aside >= .5) return {name:'aside', ink:Math.min(2 * aside - 1, beat(h - mark.y, 0, h * .5), 1 - 2 * letter)} as const;
-  if (study >= .5) return {name:'study', ink:Math.min(2 * study - 1, 1 - 2 * aside)} as const;
+  if (mark && sealExit >= .5) return {name:'aside', ink:Math.min(2 * sealExit - 1, beat(h - mark.y, 0, h * .5), 1 - 2 * letter)} as const;
+  if (study >= .5) return {name:'study', ink:Math.min(2 * study - 1, 1 - 2 * sealExit)} as const;
   if (rolesIn > 0) return {name:'roles', ink:Math.min(rolesIn, 1 - 2 * study)} as const;
   return {name:'shelf', ink:beat(runwayBottom, h, h * 1.25)} as const;
 }

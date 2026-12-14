@@ -3,6 +3,7 @@ import { readdir, stat, readFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
+import { withRoomFixture } from './verify-rooms.mjs';
 
 const palette=['0d3523','175236','e9e3d0','d7f264'].map(s=>parseInt(s,16));
 const alt='Pixel-printed cartoon portrait of Zhuoxi Chen';
@@ -68,7 +69,7 @@ async function walk(page, label) {
     await record(page,label+'-'+id);
   }
   if (await page.locator('.film[data-stage=still]').count()) {
-    for (const id of ['experience','education','aside']) {
+    for (const id of ['experience','education',...(await page.locator('#aside').count() ? ['aside'] : [])]) {
       await page.locator('#'+id).evaluate(el=>scrollTo(0,scrollY+el.getBoundingClientRect().top-innerHeight/2));
       await page.waitForTimeout(1200);
       await record(page,label+'-before-'+id);
@@ -85,7 +86,7 @@ async function walk(page, label) {
 
 // Every mark has a resting pose. The short Aside and the shelf-to-ledger
 // hand-off can both share a viewport with the preceding room.
-const printDocks=['arrive','shelf','roles','study','aside','letter'];
+const printDocks=['arrive','shelf','roles','study','letter'];
 async function settleDock(page,dock) {
   await page.evaluate(dock=>{
     let y=0;
@@ -118,13 +119,12 @@ async function settleDock(page,dock) {
 
 // Sample the first submitted frame after a scroll jump and the same stop
 // again after settling. A timed fade or a spring on the clip would diverge.
-async function roomStops(page, width, model) {
+async function roomStops(page, width, model, populated = false) {
   const stops = await page.evaluate(() => {
     const at = (selector, edge, fraction) =>
       scrollY + document.querySelector(selector).getBoundingClientRect()[edge] - fraction * innerHeight;
-    const mark = document.querySelector('[data-dock=aside]').getBoundingClientRect();
+    const mark = document.querySelector('[data-dock=aside]')?.getBoundingClientRect();
     const bar = document.querySelector('.topbar').getBoundingClientRect().bottom;
-    const markExit = scrollY + mark.top - bar;
     const letterHeight = document.querySelector('[data-dock=letter]').offsetHeight;
     return [
       ['shelf', 'stamp-out', at('.work-runway', 'bottom', 1.125)],
@@ -132,11 +132,14 @@ async function roomStops(page, width, model) {
       ['roles', 'plate-out', at('[data-scene=study]', 'top', .76)],
       ['study', 'seal-in', at('[data-scene=study]', 'top', .515)],
       ['study', 'seal-out', at('[data-dock=study]', 'top', .12)],
-      ['aside', 'mark-in', Math.max(at('[data-dock=study]', 'top', .038), at('[data-dock=aside]', 'top', .75))],
-      ['aside', 'mark-out', markExit + mark.height * .42],
+      ...(mark ? [
+        ['aside', 'mark-in', Math.max(at('[data-dock=study]', 'top', .038), at('[data-dock=aside]', 'top', .75))],
+        ['aside', 'mark-out', scrollY + mark.top - bar + mark.height * .42],
+      ] : []),
       ['letter', 'letter-in', at('#contact', 'bottom', 1) - letterHeight * .4],
     ];
   });
+  assert.equal(stops.filter(([name]) => name === 'aside').length, populated ? 2 : 0);
   function frame({name, y}) {
     const canvas = document.querySelector('canvas.print-stage');
     const gl = canvas.getContext('webgl2');
@@ -185,7 +188,7 @@ async function roomStops(page, width, model) {
         width:Math.ceil(headPx*.9),height:Math.ceil(headPx)};
     });
     await page.screenshot({clip:face, path:join(captures,width+'-'+model+'-face-detail.png')});
-    for (const name of ['roles','aside']) {
+    for (const name of populated ? ['roles','aside'] : ['roles']) {
       await settleDock(page,name);
       const dock = page.locator('[data-dock='+name+']');
       await dock.screenshot({path:join(captures,width+'-'+model+'-'+name+'-detail.png')});
@@ -312,9 +315,9 @@ function comparePrint(palette) {
   return {cell,submittedCell:uniform('uCellPx'),shortest,offGrid,headFraction,count,referenceCount,sun,offInk,blocks:errors.length,mean:errors.reduce((a,b)=>a+b,0)/errors.length,max:Math.max(...errors)};
 }
 
-async function checkDockPrints(page,width) {
+async function checkDockPrints(page,width,docks=printDocks) {
   await readReference(page);
-  for (const dock of printDocks) {
+  for (const dock of docks) {
     await settleDock(page,dock);
     const stats=await page.evaluate(comparePrint,palette);
     const label=width+' '+dock+' '+JSON.stringify(stats);
@@ -325,6 +328,22 @@ async function checkDockPrints(page,width) {
     log(label);
   }
   await settleDock(page,'arrive');
+}
+
+async function populatedPrints(url) {
+  for (const [width,height] of [[1440,900],[1024,768]]) {
+    const page = await browser.newPage({viewport:{width,height}});
+    await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
+    await page.goto(url+'?debug',{waitUntil:'networkidle'});
+    await page.locator('#aside .photo-pile').waitFor();
+    await page.locator('.film[data-print=specimen]').waitFor();
+    await roomStops(page,width,'specimen',true);
+    await page.getByRole('button',{name:'Character',exact:true}).click();
+    await page.locator('.film[data-print=character]').waitFor();
+    await checkDockPrints(page,width,['aside']);
+    await roomStops(page,width,'character',true);
+    await page.close();
+  }
 }
 
 async function motion(width,height,dpr=1) {
@@ -521,14 +540,14 @@ async function firstPaint(page) {
   log('first painted dock equals the Character-only reference with application JavaScript held');
 }
 
-async function still(width,height,dpr,reduce,noWebGL=false) {
+async function still(url,width,height,dpr,reduce,noWebGL=false) {
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr,reducedMotion:reduce?'reduce':'no-preference'});
   await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   const requested=[];
   page.on('request',r=>{const url=new URL(r.url()).pathname; if(url.startsWith(path)) requested.push(url);});
   if(noWebGL) await page.addInitScript(()=>Object.defineProperty(window,'WebGL2RenderingContext',{value:undefined}));
-  await page.goto(base);await page.locator('.film[data-stage=still]').waitFor();
-  const label=noWebGL?'no-webgl':width+(reduce?'-reduced':'')+'-dpr'+dpr;
+  await page.goto(url);await page.locator('.film[data-stage=still]').waitFor();
+  const label=(url===base?'':'aside-')+(noWebGL?'no-webgl':width+(reduce?'-reduced':'')+'-dpr'+dpr);
   if (dpr===1 && !noWebGL) await walk(page,label+'-specimen');
   if(width<740) await page.locator('.menu-toggle').click();
   const button=page.getByRole('button',{name:'Character',exact:true});
@@ -539,6 +558,7 @@ async function still(width,height,dpr,reduce,noWebGL=false) {
     await page.locator('#mobile-nav').waitFor({state:'hidden'});
   }
   await page.locator('#portrait-mount img[data-portrait=character]').waitFor();
+  assert.equal(await page.locator('#aside .film-still:visible').count(), Number(url!==base), label+' Aside poster');
   const displayed=new Set();
   for (const el of await page.locator('#portrait-mount img:visible,.film-still:visible').all()) {
     await el.evaluate(im=>im.scrollIntoView({block:'center'}));
@@ -585,7 +605,7 @@ async function still(width,height,dpr,reduce,noWebGL=false) {
       const url=new URL(r.url()).pathname;
       if(url.startsWith(path) || /^\/media\/bust-.*\.webp$/.test(url)) fetched.push(url);
     });
-    await cold.goto(base,{waitUntil:'networkidle'});
+    await cold.goto(url,{waitUntil:'networkidle'});
     for (const img of await cold.locator('img[data-portrait=character]').all()) {
       await img.evaluate(el=>el.scrollIntoView({block:'center'}));
       await img.evaluate(el=>el.decode());
@@ -620,10 +640,14 @@ try {
   assert.equal(await staticPage.locator('[data-heading]').textContent(),'Heading 036° · at rest','rest heading in prerender');
   assert.ok(!(await staticPage.getByRole('button',{name:'Character',exact:true}).count()),'switch visible without scripting');
   await staticPage.close();
+  const profiles = [[1440,900,1,true],[390,844,1,false],[375,667,1,false],[390,844,2,false],[375,667,3,false],[1440,900,1,false,true]];
+  await withRoomFixture(async url => {
+    await populatedPrints(url);
+    for (const options of profiles) await still(url,...options);
+  });
   await motion(1440,900);await motion(1024,768);
   await motion(1024,768,2);await motion(1024,768,3);
-  for (const options of [[1440,900,1,true],[390,844,1,false],[375,667,1,false],[390,844,2,false],[375,667,3,false],[1440,900,1,false,true]])
-    await still(...options);
+  for (const options of profiles) await still(base,...options);
 } finally {
   await browser.close();await new Promise(resolve=>server.httpServer.close(resolve));
 }

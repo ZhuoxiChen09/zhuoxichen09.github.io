@@ -306,11 +306,11 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     let roomDissolve = 0;
     let seal = 0;
     if (docked) {
-      const mark = box(docks.aside);
+      const mark = docks.aside ? box(docks.aside) : undefined;
       const room = roomDock(bounds, runway.getBoundingClientRect().bottom, docks.study.getBoundingClientRect().top, mark,
         header.getBoundingClientRect().bottom, docks.letter.offsetHeight, height);
       const container = docks[room.name];
-      const rect = room.name === 'aside' ? mark : box(container);
+      const rect = room.name === 'aside' && mark ? mark : box(container);
       if (!rect.w || !rect.h) {
         canvas.style.opacity = '0';
         schedule();

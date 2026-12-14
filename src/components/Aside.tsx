@@ -1,10 +1,12 @@
 import { aside, ui } from '../content';
 import { lazy, Suspense } from 'react';
-import EmptyRoom from './EmptyRoom';
 import { FilmStill } from './HeroSlot';
 const RoomDeck = lazy(() => import('./RoomDeck'));
 
 export default function Aside() {
+  const visibleRooms = aside.rooms.filter(room => room.items?.length);
+  if (!visibleRooms.length) return null;
+
   return (
     <section id="aside" className="aside-room">
       <header>
@@ -15,12 +17,10 @@ export default function Aside() {
       </header>
       <p className="aside-lede">{aside.lede}</p>
       <div className="aside-rooms">
-        {aside.rooms.map((room) => (
+        {visibleRooms.map((room) => (
           <article key={room.id} id={room.id}>
             <h3>{room.title}</h3>
-            {room.items?.length
-              ? <Suspense fallback={null}><RoomDeck room={room} /></Suspense>
-              : <EmptyRoom room={room} />}
+            <Suspense fallback={null}><RoomDeck room={room} /></Suspense>
           </article>
         ))}
       </div>

@@ -32,8 +32,7 @@
 .ledger-meta,
 .ledger-rail figcaption,
 .degree-timeline,
-.photo-controls,
-.blank-prints i {
+.photo-controls {
   font: 500 11px/1.5 var(--font-mono);
   letter-spacing: 0.045em;
   text-transform: uppercase;
@@ -217,58 +216,6 @@
 }
 .aside-rooms h3 {
   font: 400 28px/1.1 var(--font-display);
-}
-.empty-room {
-  min-height: 12rem;
-  display: grid;
-  grid-template-rows: 116px auto;
-  gap: 12px;
-  align-items: center;
-}
-.blank-prints {
-  position: relative;
-  width: 112px;
-  height: 76px;
-  margin-left: 15px;
-}
-.blank-prints i {
-  position: absolute;
-  inset: 0;
-  border: 1px solid var(--rule);
-  background: #f3eedf;
-  box-shadow: 0 3px 6px rgb(13 53 35/0.12);
-  transform: rotate(-8deg);
-}
-.blank-prints i:nth-child(2) {
-  transform: translate(6px, 2px) rotate(6deg);
-}
-.blank-prints i:last-child {
-  transform: translate(9px, -3px) rotate(-2deg);
-  display: grid;
-  place-items: center;
-  font-size: 9px;
-}
-.blank-note,
-.blank-lines i {
-  background: repeating-linear-gradient(
-    transparent 0 13px,
-    var(--rule) 13px 14px
-  );
-}
-.blank-note {
-  width: 86%;
-  max-width: 210px;
-  height: 84px;
-  border: 1px solid var(--rule);
-}
-.blank-lines {
-  display: grid;
-  gap: 18px;
-  width: 86%;
-}
-.blank-lines i {
-  display: block;
-  height: 28px;
 }
 .photo-pile {
   position: relative;
