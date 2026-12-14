@@ -596,8 +596,7 @@ h3 {
   margin-top: 16px;
 }
 .case,
-.cv,
-.missing {
+.cv {
   padding-block: 36px 64px;
 }
 .case-title {
@@ -782,11 +781,37 @@ h3 {
   font-size: 0.9rem;
 }
 .missing {
-  min-height: 65vh;
+  margin-top: var(--bar);
+  min-height: calc(100svh - var(--bar));
+  padding-block: clamp(36px, 6svh, 72px);
+  display: grid;
+  align-items: center;
+  color: var(--color-paper);
+  background: var(--color-ink);
+  font-size: clamp(17px, 1.35vw, 20px);
 }
-.missing h1,
-.missing p {
-  margin-bottom: 20px;
+.missing-code {
+  width: max-content;
+  font: 400 clamp(120px, 26vw, 420px) / 0.87 var(--font-display);
+  letter-spacing: -0.06em;
+  margin-bottom: clamp(32px, 5svh, 56px);
+}
+.missing-code > span {
+  display: block;
+  /* Keep the final crossbar inside the box despite the negative tracking. */
+  padding-right: 0.06em;
+}
+.missing h1 {
+  margin-bottom: 16px;
+}
+.missing h1 + p {
+  max-width: 56ch;
+  margin-bottom: 24px;
+}
+.missing .textlink {
+  display: inline-block;
+  padding-block: 6px;
+  text-underline-offset: 0.3em;
 }
 @media (max-width: 739px) {
   .bar-inner {
@@ -1306,7 +1331,6 @@ h3 {
   margin: 8px 0 12px;
 }
 .case,
-.missing,
 .cv {
   padding-top: calc(var(--bar) + 36px);
 }
