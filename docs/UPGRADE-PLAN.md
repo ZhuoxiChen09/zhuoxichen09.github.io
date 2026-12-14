@@ -25,7 +25,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **C** | QA pass (Lighthouse, keyboard, screen reader, contrast, budgets, bundle size) | Codex | after P7 (budgets then include the bust); before P11a (both touch the case page) |
 | **P11a** | Case pages: cover pill opens to full bleed, evidence rail, Question read-along; a test shard for the opening | Codex on the owner's PC (no media needed) | **done with carry-over** (13 Dec 2026, reviewed on `42487d3`: items 0–4 accepted, GitHub green on a rerun; the Skip timing flake and the caption separator go to the next brief) |
 | **P11b** | Letter: the dotted wordmark (the hero's dot print, reused), plus P11a's carry-over (the Skip flake, the caption separator) | Codex on the owner's PC (no media needed) | **done** (13 Dec 2026, reviewed on `2618f2a`: items 0–3 accepted, GitHub green without a rerun) |
-| **P11c** | 404: dots that the pointer pushes aside | Codex | next (brief to be refreshed) |
+| **P11c** | 404: serve the real 404 page, then print "404" in dots the pointer pushes aside | Codex on the owner's PC (no media needed); prompt below | ready (brief rewritten 13 Dec 2026) |
 | **P7** | Final bust → live dithered bust | `head-final-grey.glb` (private repo); Blender; runs where `npm run materials:sync` works | **failed review** (2 Dec 2026): the mesh and pack are kept; the renderer and layout are redone in P7-fix-a and P7-fix-b |
 | **P7-fix-a** | The print: Heliotrope-style four-pass renderer, ordered dither, figure out of its box | Codex; prompt supplied privately by Claude (it quotes licensed numbers) | **done** (2 Dec 2026, reviewed on `5b8ff95`; two defects, the lost lime rim and an unproven wake, carried into P7-fix-b) |
 | **P12-0** | Privacy: take the owner's real photo off the holding page, `public/` and `docs/`; replace it with a 16×21 ghost; add a guard | Codex; prompt supplied privately by Claude | **done** (2 Dec 2026, reviewed on `db9d18a`: photo out of the tree, guard works, gate green). The live site and two old Pages artifacts still served the photo at review time: the owner redeploys `holding` and deletes the artifacts. Four small defects go into P12-0-fix and the P7-fix-b addendum |
@@ -58,7 +58,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 - C: whatever it fixes, listed in its report; it must not touch files of a running P11 phase
 - P11a: `src/components/CasePage.tsx`, new `src/components/case/*`, the case rules in `src/index.css`, an optional scale argument in `src/lib/covers.ts`, new `ui` strings in `src/content.ts`, `scripts/verify-case.mjs`, and the shard list in `scripts/verify.mjs`
 - P11b: `src/components/Contact.tsx`, `src/stage/letter.css`, an optional prop in `src/components/DotWord.tsx`, `ui.coverCaption` in `src/content.ts`, the Skip fix (in `src/stage/pass.ts`, `src/stage/Stage.ts` or `scripts/verify-pass.mjs`), new `scripts/verify-letter.mjs`, and the lists in `scripts/verify.mjs`
-- P11c: `src/components/NotFound.tsx`, the 404 CSS, and reuse of `src/lib/dotfont.ts` (its brief is refreshed after P11b)
+- P11c: `src/components/NotFound.tsx`, a new component for the printed code, the `.missing` CSS, the 404 lines of `scripts/build.mjs` and of `metaTags` in `vite.config.ts`, new `scripts/verify-missing.mjs` and its step in `scripts/verify.mjs`; `src/lib/dotfont.ts` read only
 - P7-fix-a: `src/stage/**` (new `src/stage/engine/`), `src/components/HeroSlot.tsx`, `src/components/Proof.tsx` (markup), new fields in `public/media/bust.json`, `scripts/bust-meta.mjs`, `scripts/verify.mjs` (one line), the stage checks in `scripts/verify-landing.mjs`, renamed symbols in `scripts/template-check.mjs`, `docs/PRD-v3.md` §11
 - P7-fix-b: `src/stage/**`, `src/components/HeroSlot.tsx`, `src/components/Proof.tsx` (markup), new strings in the `arrival` block of `src/content.ts`, the stage checks in `scripts/verify-landing.mjs`, `vendor/scrolltide/manifest.json`
 - P12-0: `public/media/portrait-still.webp` (removed), `public/media/ghost.png`, `scripts/ghost.mjs`, `public/og.jpg`, `scripts/og.mjs`, `holding/`, `scripts/build-holding.mjs`, the preload in `scripts/build.mjs`, the poster recovery in `src/stage/Stage.ts`, fixtures in `scripts/verify-rooms.mjs`, the guard in `scripts/verify-public.mjs`, images in `docs/design-review/`, the privacy rule in `AGENTS.md` and `docs/PRD-v3.md`
@@ -417,18 +417,87 @@ ACCEPTANCE
 
 ## P11c — 404: dots the pointer pushes aside
 
-```text
-You are the builder. Read AGENTS.md. Work on main. P11b must be done.
-Read the Scrolltide prompt particle-text in full first. Take the mechanism. Write our own code.
+Rewritten 13 Dec 2026. It replaces the 1 Dec sketch. Two things changed since then. P12b and P11b built the dot print (`src/lib/dotfont.ts`), so "404" is printed with the same rasteriser as the two names. And a review of the built site on 13 Dec found that the 404 page is not what GitHub Pages serves. `scripts/build.mjs` copies the landing's HTML to `dist/404.html`, so a bad address answers 404 with the whole landing page inside. With JavaScript the router swaps in "Page not found", after it has fetched two hero posters at 1440 (six at 390) and with a canonical link that points at the bad address. Without JavaScript the visitor reads the landing, titled "Machine learning and measurement". `dist/404/index.html` also answers 200 at `/404/`. Item 0 fixes that before the page gets its print.
 
-DESIGN (Claude's brief)
-- The 404 page shows ui.code404 huge (about 34vw, Newsreader) as a dot matrix from src/lib/dotfont.ts (rasterWord, as the hero and the Letter use it), paper dots on bottle green.
-- The pointer pushes dots away within 90px; each dot springs home (critically damped, ω about 9) and the moving ones brighten slightly. When every dot is home, the rAF loop stops.
-- The existing h1 (ui.missing), body text and "View work" link stay real DOM text beside or below it, readable at rest, in normal flow.
-- Reduced motion and phones: static dots.
+The page joins the Letter's ground: bottle green, paper type, "404" printed in paper dots. The pointer sweeps the dots aside and they spring home. Nothing else on the page moves.
+
+**Review of the current 404 (built `05c0c64`, served the way Pages serves it):**
+- `/nope` at 1440 with JavaScript: status 404, "Page not found" on paper, 2 hero posters fetched, canonical `https://zhuoxichen09.github.io/nope`.
+- `/nope` with JavaScript off: status 404, the whole landing (11,129 px tall), title "Zhuoxi Chen — Machine learning and measurement", canonical `/`.
+- `/nope` at 390: the same as 1440, with 6 posters fetched.
+- `/work/nope`: the same as `/nope`.
+- `/404/`: status 200, the 404 page.
+
+```text
+You are the builder. Phase: P11c — the 404 page: serve it, then print it.
+
+SETUP (do this first)
+- Work in C:\Users\chenz\OneDrive\Desktop\Github\zhuoxichen09.github.io on DC-Gaming, on main. (On DC-WORKING, use C:\Users\chenz\Desktop\Github\zhuoxichen09.github.io.)
+- Run: git pull --rebase   (main must contain Claude's commit "Brief P11c: the 404 page")
+- Run: npm ci
+- Read AGENTS.md in full. Then read docs/UPGRADE-PLAN.md, section "P11c", in full: this prompt is a copy of it, and the review above it lists what is wrong today.
+- Read the Scrolltide prompt "particle-text" in full through the Scrolltide MCP (or from vendor/scrolltide/ after npm run scrolltide:sync). Take the mechanism (dots that keep a home, are pushed by the pointer and spring back, and brighten while they move). Write our own code. Never paste its code, text or numbers into a tracked file.
+- Read: src/components/NotFound.tsx, src/lib/dotfont.ts, src/components/DotWord.tsx (how a word becomes a canvas of dots, its still impression and its no-JS text), src/stage/clock.ts, src/stage/letter.css (the Letter's ground and type), the `.missing` rules in src/index.css, scripts/build.mjs, metaTags in vite.config.ts, src/main.tsx, and scripts/verify-holding.mjs (its server answers like Pages).
+
+FILES YOU OWN
+- src/components/NotFound.tsx; a new component for the printed code (for example src/components/DotScatter.tsx); the `.missing` rules in src/index.css, or a new CSS file imported by NotFound.
+- scripts/build.mjs: only the lines that write the 404 page.
+- vite.config.ts: only metaTags' output for the 404 page.
+- A new scripts/verify-missing.mjs, and its step and shard in scripts/verify.mjs.
+- src/lib/dotfont.ts: read only. rasterWord's output for the hero and the Letter must not change.
+- Do not touch the landing, the stage, the case pages, the CV or content.ts. No copy changes: every string the page needs already exists (ui.code404, ui.missing, ui.missingBody, ui.viewWork, glyph.forward, ui.missingTitle).
+
+HOLDS
+- The hero, the Letter and their checks stay unedited and passing.
+- No WebGL on this page, and no new dependency. One rAF loop, through src/stage/clock.ts (nextFrame / cancelFrame). Per-frame work writes the canvas directly, never React state.
+- Every visitor-facing string comes from src/content.ts.
+- The h1, body and link are real DOM text in normal flow. No text sits behind the dots. The canvas is aria-hidden. Focus stays visible.
+- Lime is on at most four elements in the viewport. Body text contrast is at least 4.5:1.
+
+ITEMS (one commit each; push after each one if you like, but main must not go red: reproduce any CI failure locally, under CPU throttling for timing, before pushing a fix)
+
+0. Serve the real 404 page.
+   - dist/404.html is the prerendered "/404" route (the NotFound markup with the normal route template), not a copy of dist/index.html. dist/404/index.html is no longer written, so /404/ is a 404 like any other bad address. The sitemap still leaves it out.
+   - metaTags for the 404 page: title ui.missingTitle, description ui.missingBody, <meta name="robots" content="noindex">, and no canonical or og:url (a 404 has no address of its own). No hero poster preloads.
+   - Served like Pages (status 404 with 404.html as the body, as in verify-holding's server), /nope, /work/nope and /work/nope/ with JavaScript show "Page not found" from the first paint, fetch nothing under /media/, and log no error except the browser's own line for the 404 status. With JavaScript off they show the same h1, body, link and a readable "404".
+   - /work still redirects to /#specimens, and every real route still prerenders as before.
+
+1. The ground and the layout.
+   - .missing becomes a full-bleed bottle-green section (the Letter's ground, --color-ink) from under the header to the bottom of the viewport (at least 100svh minus the bar), with paper type. The header is unchanged.
+   - The small "404" eyebrow becomes the printed code: ui.code404 in the display font at clamp(120px, 26vw, 420px), line-height 0.87, letter-spacing as the Letter (-0.06em), aligned to the page column (the h1's left edge today). Below it, at least 24 px clear of the dots' box: the h1 (ui.missing), the body (ui.missingBody) and the link (ui.viewWork + glyph.forward, to /#specimens), in paper, with the link's underline and focus ring visible on green.
+   - Everything (code, h1, body, link) fits in the first screen at 1440×900, 1024×768 and 390×844, with no sideways overflow.
+
+2. The print.
+   - The code is printed with rasterWord from src/lib/dotfont.ts, at the code's own box: paper dots on green, the same cell rule as the names, so the three printed words on the site read as one family. The plain text stays in the DOM underneath (hidden once painted), as DotWord does, so the box never shifts and no-JS still reads "404".
+   - Still layout (prefers-reduced-motion: reduce, viewports under 900 px, or a coarse pointer): the dots are drawn once, as a static impression (DotWord's background-image approach is fine). No canvas loop, and pointer moves change nothing.
+
+3. The push.
+   - Each dot keeps its home. A fine pointer within 90 px of a dot pushes it directly away from the pointer, harder the closer it is, so a parked pointer holds a clean hole about the size of the radius. Each dot springs home, critically damped, with ω about 9 rad/s, so a released dot is home in under a second without overshooting the letters.
+   - Moving dots brighten toward lime in proportion to their speed, and go back to paper as they settle. At rest every dot is paper.
+   - dt is clamped (at most 1/30 s per step), so a tab that wakes up does not throw dots off the screen.
+   - The loop starts on pointer movement within 90 px of the code's box, and stops on the first frame where every dot is within 0.5 px of home, nearly still, and the pointer is out of reach. A parked pointer away from the code costs no frames.
+   - Resizing or a font swap re-rasters the code and sends every dot home at once.
+
+4. Checks: scripts/verify-missing.mjs, run in the "pass" shard (keep every shard under 15 minutes on GitHub). Serve dist like Pages (status 404 with 404.html as the body).
+   - Serving: the item 0 rules for /nope, /work/nope and /work/nope/, with and without JavaScript: status, title, h1, robots noindex, no canonical, zero /media/ requests, no page errors. /404/ answers 404. dist/404/index.html does not exist. /work still redirects.
+   - Layout at 1440×900, 1024×768 and 390×844: the code's box and the h1, body and link boxes don't overlap, and all four are inside the first screen. Body text on the ground measures at least 4.5:1. Lime in the viewport is at most four elements.
+   - Print: at 1440 and 1024 with a fine pointer, one canvas, at least 60 dots, a cell of at least 4 px, and the canvas box matches the plain text's box within 1 px. At rest every lit pixel of the canvas is paper or a blend of paper and green, never lime.
+   - Push (a debug hook behind ?debug is fine): park the pointer on the middle of the first "4" for 400 ms. No dot centre lies within 40 px of the pointer, every dot more than 180 px away is at home within 0.5 px, and some dots are brighter than paper while they move. Move the pointer off the page: within 1.2 s every dot is home within 0.5 px, no dot is lime, and no rAF callback runs for the next second.
+   - Still: with reduced motion, at 390, and with a coarse pointer (emulate it), no canvas loop runs, the impression is painted, and pointer moves change no pixel.
+   - No JavaScript: "404" and the h1 are readable on the green ground.
+   - The hero and Letter checks still pass unchanged.
 
 ACCEPTANCE
-- npm run verify passes (dist/404.html still renders the NotFound route). Screenshots at 1440 (rest and pointer), 390, reduced motion. Report per AGENTS.md §5.
+- npm run verify passes on a clean install. GitHub checks are green on your last push without a rerun, and main was not left red between your pushes.
+- Browser pass, saved outside the repo, with paths listed:
+  - /nope at 1440×900: at rest, with the pointer parked in the first "4", and while sweeping through the code.
+  - /nope at 1024×768 and 390×844, and at 1440 with reduced motion.
+  - /nope with JavaScript off.
+  - /work/nope at 1440.
+- Frame times: headed Chrome with the GPU in use, while sweeping the pointer through the code for 5 s at 1440×900: median and 95th percentile, with the GPU named.
+- Commit messages say what changed and why (AGENTS.md §4).
+- Do not deploy. Claude reviews.
+- Report per AGENTS.md §5, plus the frame times, the dot count at 1440 and 1024, and how long the dots take to settle after a full sweep.
 ```
 
 ---
