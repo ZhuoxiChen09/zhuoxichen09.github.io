@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react';
 import { Link } from 'react-router';
 import { glyph, ui } from '../content';
+import DotScatter from './DotScatter';
 
 export default function NotFound() {
   useLayoutEffect(() => {
@@ -25,7 +26,7 @@ export default function NotFound() {
   return (
     <section className="missing">
       <div className="frame">
-        <p className="missing-code"><span>{ui.code404}</span></p>
+        <DotScatter text={ui.code404} />
         <h1>{ui.missing}</h1>
         <p>{ui.missingBody}</p>
         <Link className="textlink" to="/#specimens">
