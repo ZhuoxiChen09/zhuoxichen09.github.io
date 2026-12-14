@@ -1449,24 +1449,62 @@ h3 {
   max-width: 560px;
   aspect-ratio: 3 / 2;
 }
-.case.frame[data-motion] {
-  --gutter: max(2.5%, (100% - 76rem) / 2);
-  position: relative;
-  max-width: none;
-  padding: 0 0 64px;
-}
-.case[data-motion] > .textlink,
-.case-pin > .eyebrow {
-  position: absolute;
-  z-index: 1;
-  top: calc(var(--bar) + 32px);
-}
-.case[data-motion] > .textlink {
-  right: var(--gutter);
-}
-.case-pin > .eyebrow {
-  left: var(--gutter);
-  line-height: 1.55rem;
+/* Match motionQuery before hydration so the title and its cover slot
+   start where the live screen will place them. Unscripted visits keep
+   the in-flow article. */
+@media (min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .case.frame {
+    --gutter: max(2.5%, (100% - 76rem) / 2);
+    position: relative;
+    max-width: none;
+    padding: 0 0 64px;
+  }
+  .case > .textlink,
+  .case-title > .eyebrow {
+    position: absolute;
+    z-index: 1;
+    top: calc(var(--bar) + 32px);
+  }
+  .case > .textlink {
+    right: var(--gutter);
+  }
+  .case-title > .eyebrow {
+    left: var(--gutter);
+    line-height: 1.55rem;
+  }
+  .case-title h1 {
+    font-size: clamp(48px, 6.2vw, 104px);
+    padding: 0;
+    text-align: center;
+  }
+  .case-title h1 > span {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: .13em 3vw .1em;
+    gap: 16px;
+  }
+  .case-title h1 i {
+    flex: 0 0 2.2em;
+    height: 1em;
+  }
+  .case-title h1 span span {
+    flex: 0 1 auto;
+  }
+  .case-title h1 span span:last-child {
+    text-align: left;
+  }
+  .case-title:not(.case-pin) {
+    margin-top: 0;
+  }
+  .case-title > h1 {
+    min-height: 100svh;
+    display: grid;
+    align-items: center;
+  }
+  .case:not([data-motion]) :is(.case-title > .rise, .case-body, .case-footer, .case-cover) {
+    margin-inline: var(--gutter);
+  }
 }
 .case-pin {
   height: 180svh;
@@ -1482,28 +1520,6 @@ h3 {
   align-items: center;
   overflow: clip;
   container-type: inline-size;
-}
-.case-screen h1 {
-  font-size: clamp(48px, 6.2vw, 104px);
-  padding: 0;
-  text-align: center;
-}
-.case-screen h1 > span {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: .13em 3vw .1em;
-  gap: 16px;
-}
-.case-screen h1 i {
-  flex: 0 0 2.2em;
-  height: 1em;
-}
-.case-screen h1 span span {
-  flex: 0 1 auto;
-}
-.case-screen h1 span span:last-child {
-  text-align: left;
 }
 .case-screen .case-cover {
   margin: 0;

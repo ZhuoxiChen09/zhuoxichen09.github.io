@@ -47,6 +47,15 @@ function Case({ slug }: { slug?: string }) {
   const hasHelix = slug === 'th-intensity' || slug === 'allen-cell-types';
   const split = item.title.indexOf(' ');
   const context = <p className="eyebrow">{item.context} · {item.dates}</p>;
+  const title = (
+    <h1 className="mask-rise">
+      <span>
+        <span>{item.title.slice(0, split)}</span>{' '}
+        <i aria-hidden="true" />
+        <span>{item.title.slice(split + 1)}</span>
+      </span>
+    </h1>
+  );
   const cover = <CaseCover item={item} index={index} motion={motion} />;
   const methodList = (
     <ol>
@@ -71,22 +80,16 @@ function Case({ slug }: { slug?: string }) {
         {glyph.back} {ui.allWork}
       </Link>
       {motion && (
-        <div className="case-title case-pin">
+        <div key="title" className="case-title case-pin">
           {context}
           <div className="case-screen">
-            <h1 className="mask-rise">
-              <span>
-                <span>{item.title.slice(0, split)}</span>{' '}
-                <i aria-hidden="true" />
-                <span>{item.title.slice(split + 1)}</span>
-              </span>
-            </h1>
+            {title}
             {cover}
           </div>
         </div>
       )}
-      <div className={motion ? 'case-lede' : 'case-title'}>
-        {!motion && <>{context}<h1 className="mask-rise"><span>{item.title}</span></h1></>}
+      <div key={motion ? 'lede' : 'title'} className={motion ? 'case-lede' : 'case-title'}>
+        {!motion && <>{context}{title}</>}
         <p className="rise">{item.question}</p>
         {slug === 'signalor-diagnostics' && (
           <Suspense fallback={null}><SignalReadout animateEntrance={animateEntrance} /></Suspense>
