@@ -11,6 +11,7 @@ const steps = [
   ['verify-hero', [process.execPath, 'scripts/verify-hero.mjs']],
   ['verify-pass', [process.execPath, 'scripts/verify-pass.mjs']],
   ['verify-letter', [process.execPath, 'scripts/verify-letter.mjs']],
+  ['verify-missing', [process.execPath, 'scripts/verify-missing.mjs']],
   ['verify-character', [process.execPath, 'scripts/verify-character.mjs']],
   ['verify-case', [process.execPath, 'scripts/verify-case.mjs']],
   ['verify-rooms', [process.execPath, 'scripts/verify-rooms.mjs']],
@@ -37,7 +38,7 @@ function belongsToShard(name) {
   if (!shard || name === 'build') return true;
   if (name === 'verify-landing') return shard === 'landing';
   if (name === 'verify-hero') return shard === 'hero';
-  if (name === 'verify-pass' || name === 'verify-letter') return shard === 'pass';
+  if (['verify-pass', 'verify-letter', 'verify-missing'].includes(name)) return shard === 'pass';
   if (name === 'verify-rooms') return shard === 'room-layouts' || clearance.includes(shard);
   return shard === 'site';
 }
