@@ -6,7 +6,6 @@ import {
   readFile,
   rm,
   writeFile,
-  copyFile,
 } from 'node:fs/promises';
 import { createServer as httpServer } from 'node:http';
 import { execFile } from 'node:child_process';
@@ -49,20 +48,38 @@ try {
   const landingTemplate = inlineTemplate.replace('<link rel="icon"', preloads+'\n    <link rel="icon"');
   const { pages, render, reloadScript } = await loader.ssrLoadModule('/src/prerender.tsx');
   const { metaTags } = await loader.ssrLoadModule('/vite.config.ts');
+  // A missing case still matches the lazy /work/:slug route. Its empty
+  // Suspense fallback must not erase the message while that chunk loads.
+  const keepMissing = `<script>
+    if (location.pathname.toLowerCase().startsWith('/work/')) {
+      const root = document.getElementById('root');
+      const initial = root.querySelector('main');
+      const message = initial.querySelector('.missing');
+      const pending = new MutationObserver(() => {
+        const main = root.querySelector('main');
+        if (main === initial) return;
+        if (!main || main.querySelector(':scope > div:not(:empty)')) {
+          pending.disconnect();
+          message.remove();
+        } else if (!main.contains(message)) main.append(message);
+      });
+      pending.observe(root, {childList:true, subtree:true});
+    }
+  </script>`;
   for (const path of [...pages, '/404']) {
     const markup = await render(path);
     const routeTemplate = path.startsWith('/work/') ? inlineTemplate : template;
+    const afterRoot = path === '/404' ? keepMissing : path === '/' ? reloadScript : '';
     const html = (path === '/' ? landingTemplate : routeTemplate)
       .replace(/<!--meta-start-->[\s\S]*?<!--meta-end-->/, () => metaTags(path))
       .replace(
         '<div id="root"></div>',
-        () => '<div id="root">' + markup + '</div>' + (path === '/' ? reloadScript : '')
+        () => '<div id="root">' + markup + '</div>' + afterRoot
       );
-    const destination = join('dist', path.slice(1), 'index.html');
+    const destination = path === '/404' ? 'dist/404.html' : join('dist', path.slice(1), 'index.html');
     await mkdir(dirname(destination), { recursive: true });
     await writeFile(destination, html);
   }
-  await copyFile('dist/index.html', 'dist/404.html');
 } finally {
   await loader.close();
 }

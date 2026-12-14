@@ -34,6 +34,7 @@ const escape = (s: string) =>
     .replaceAll('>', '&gt;');
 export function metaTags(path: string) {
   const { title, description } = metadata(path);
+  const missing = path === '/404';
   const canonical = escape(origin + path);
   const redirect =
     path === '/work'
@@ -45,16 +46,16 @@ export function metaTags(path: string) {
     escape(title) +
     '</title>\n<meta name="description" content="' +
     escape(description) +
-    '">\n<link rel="canonical" href="' +
-    canonical +
     '">\n' +
+    (missing ? '<meta name="robots" content="noindex">' : '<link rel="canonical" href="' + canonical + '">') +
+    '\n' +
     '<meta property="og:type" content="website"><meta property="og:title" content="' +
     escape(title) +
     '"><meta property="og:description" content="' +
     escape(description) +
-    '"><meta property="og:url" content="' +
-    canonical +
-    '"><meta property="og:image" content="' +
+    '">' +
+    (missing ? '' : '<meta property="og:url" content="' + canonical + '">') +
+    '<meta property="og:image" content="' +
     origin +
     '/og.jpg">'
   );
