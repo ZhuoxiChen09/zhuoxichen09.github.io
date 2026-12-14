@@ -1,12 +1,12 @@
 import { motion, useReducedMotion } from 'motion/react';
-import { specimens } from '../content';
+import { methodUI, specimens } from '../content';
 
 const signal = specimens.find((item) => item.slug === 'signalor-diagnostics')!;
 const [coverage, access, output] = signal.evidence;
 const readings = [
-  ['Topics', coverage[1].replace(/ Kafka topics$/, '')],
-  ['Access', access[1].replace(/ sampling$/, '').toLowerCase()],
-  ['Output', output[1].toLowerCase()],
+  [methodUI.topics, coverage[1].replace(/ Kafka topics$/, '')],
+  [methodUI.access, access[1].replace(/ sampling$/, '').toLowerCase()],
+  [methodUI.output, output[1].toLowerCase()],
 ];
 
 export default function SignalReadout({ animateEntrance }: { animateEntrance: boolean }) {

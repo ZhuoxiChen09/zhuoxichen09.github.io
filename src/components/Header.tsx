@@ -128,7 +128,7 @@ export default function Header() {
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          Menu
+          {ui.menu}
         </button>
         <nav
           className="mobile-nav"

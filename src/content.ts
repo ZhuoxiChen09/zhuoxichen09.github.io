@@ -50,6 +50,7 @@ export const ui = {
   open: 'Open',
   githubExternal: 'GitHub ' + glyph.outbound,
   shelfIntro: 'Six specimens. Each opens a case with Question, Method, Evidence and Limits.',
+  ordinal: (index: number) => String(index + 1),
   specimenNumber: (index: number) => 'Specimen ' + String(index+1).padStart(2,'0'),
   coverCaption: (index: number, item: Specimen): string =>
     ui.specimenNumber(index) + ' · ' + item.evidence[0].join(': ') + (item.schematic ? ' · ' + ui.schematic : ''),
@@ -68,6 +69,8 @@ export const ui = {
   sections: ['Question', 'Method', 'Evidence', 'Limits', 'Source'],
   caseNav: 'On this page',
   mainNav: 'Main navigation',
+  menu: 'Menu',
+  skip: 'Skip to content',
   skills: 'Skills',
   languages: 'Languages',
   certificates: 'Coursework certificates',
@@ -83,6 +86,22 @@ export const ui = {
   cvTitle: 'Zhuoxi Chen — CV',
   missingTitle: 'Zhuoxi Chen — Not found',
 };
+export const methodUI = {
+  assemble: 'Assemble stack',
+  explode: 'Explode stack',
+  task: (index: number) => 'Task ' + ui.ordinal(index),
+  tasks: ['Composer identification', 'Next-sequence prediction', 'Audio tagging'],
+  plate: 'Four regions of interest',
+  regions: ['Calibrate', 'Place', 'Adjust', 'Export'],
+  region: (index: number): string => 'Region ' + ui.ordinal(index) + ' · ' + methodUI.regions[index],
+  isolate: 'Isolate',
+  section: 'Section',
+  reset: 'Reset',
+  prompt: 'Select a region to read its method note.',
+  topics: 'Topics',
+  access: 'Access',
+  output: 'Output',
+} as const;
 export const models = {
   label: 'Portrait model', specimen: 'Specimen', character: 'Character',
   idle: 'Character · idle', follow: 'Character · tracking',

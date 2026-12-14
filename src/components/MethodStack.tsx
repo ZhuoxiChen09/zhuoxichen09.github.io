@@ -1,11 +1,5 @@
 import { useId, useState } from 'react';
-import type { Specimen } from '../content';
-
-const labels = [
-  'Composer identification',
-  'Next-sequence prediction',
-  'Audio tagging',
-];
+import { methodUI, type Specimen } from '../content';
 
 export default function MethodStack({
   method,
@@ -26,15 +20,15 @@ export default function MethodStack({
           aria-controls={id}
           onClick={() => setExpanded(!expanded)}
         >
-          {expanded ? 'Assemble stack' : 'Explode stack'}
+          {expanded ? methodUI.assemble : methodUI.explode}
         </button>
       </div>
       <ol className="task-layers" id={id}>
         {method.map((description, i) => (
           <li className="task-tile" key={description}>
             <div className="task-label">
-              <small>Task {i + 1}</small>
-              <strong>{labels[i]}</strong>
+              <small>{methodUI.task(i)}</small>
+              <strong>{methodUI.tasks[i]}</strong>
             </div>
             <div className="task-detail">
               {expanded && (
