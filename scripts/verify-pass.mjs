@@ -113,6 +113,7 @@ async function once(viewport,model) {
     assert.deepEqual(media.sort(),[poster,'/media/character.json','/media/character/idle.webp'].sort());
   }
   requests.length=0;
+  if (viewport===desktop && specimen) await page.addInitScript(captureNormalRest);
   await page.reload();
   await live(page);
   assert.ok(await page.evaluate(()=>!trace.start && __stage.pass().done && !__stage.pass().time));
@@ -310,22 +311,28 @@ async function usable() {
   }
 }
 
-async function skips(page,automatic) {
-  // The normal reveal in the seen tab supplies an independent untouched
-  // reference. Take it on the first frame after the band leaves the print.
-  const reference=await page.evaluate(()=>new Promise(resolve=>{
-    const gl=document.querySelector('.print-stage').getContext('webgl2');
-    const draw=gl.drawArrays;
-    gl.drawArrays=function(...args) {
+// Arm the independent reference before reload. A busy runner can return from
+// page.reload() after the first resting frame, when the head is breathing.
+function captureNormalRest() {
+  window.normalRest = new Promise(resolve => {
+    const proto = WebGL2RenderingContext.prototype;
+    const draw = proto.drawArrays;
+    proto.drawArrays = function(...args) {
+      const gl = this;
       draw.apply(this,args);
+      if (!gl.canvas.matches('.print-stage')) return;
       if (gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING)) return;
       const p=gl.getParameter(gl.CURRENT_PROGRAM);
       const uniform=k=>gl.getUniform(p,gl.getUniformLocation(p,k));
       if (uniform('uIntro')!==1 || uniform('uScan')>=0) return;
-      gl.drawArrays=draw;
+      proto.drawArrays=draw;
       resolve(window.sample());
     };
-  }));
+  });
+}
+
+async function skips(page,automatic) {
+  const reference=await page.evaluate(()=>window.normalRest);
   assert.ok(reference.count>10000);
   assert.deepEqual(automatic,reference,'Specimen end differs from the normal rest print');
   for (const action of ['Skip','Escape','wheel']) {
