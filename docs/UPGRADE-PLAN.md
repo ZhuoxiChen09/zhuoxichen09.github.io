@@ -22,7 +22,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **H** | High-end holding page; deploy switch (holding or full site) | Codex | **done** (1 Dec 2026, reviewed; holding page is live; three small fixes moved into A) |
 | **A** | Housekeeping: docs, README, email decision, H review fixes | Codex | **done** (1 Dec 2026, reviewed; email removed at the owner's request) |
 | **S** | Scrolltide on every machine: MCP configs, manifest, `scrolltide:sync` | Codex on the owner's PC | **done** (1 Dec 2026, reviewed: both guards fail as they should, OAuth flow matches Scrolltide's server; owner's PC: all 20 prompts present, re-run skips all 20) |
-| **C** | QA pass (Lighthouse, keyboard, screen reader, contrast, budgets, bundle size) | Codex | after P7 (budgets then include the bust); before P11a (both touch the case page) |
+| **C** | QA pass (Lighthouse, keyboard, screen reader, contrast, budgets, bundle size) | Codex | **done** (1 Dec 2026), then re-run after the bust as **C2** (done 4 Dec 2026); L runs it a last time |
 | **P11a** | Case pages: cover pill opens to full bleed, evidence rail, Question read-along; a test shard for the opening | Codex on the owner's PC (no media needed) | **done with carry-over** (13 Dec 2026, reviewed on `42487d3`: items 0–4 accepted, GitHub green on a rerun; the Skip timing flake and the caption separator go to the next brief) |
 | **P11b** | Letter: the dotted wordmark (the hero's dot print, reused), plus P11a's carry-over (the Skip flake, the caption separator) | Codex on the owner's PC (no media needed) | **done** (13 Dec 2026, reviewed on `2618f2a`: items 0–3 accepted, GitHub green without a rerun) |
 | **P11c** | 404: serve the real 404 page, then print "404" in dots the pointer pushes aside | Codex on the owner's PC (no media needed) | **done** (13 Dec 2026, reviewed on `48627b6`: items 0–4 accepted, GitHub green on the first run) |
@@ -46,7 +46,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex on the owner's PC (no media needed); prompt below | **done with carry-over** (13 Dec 2026, reviewed on `79085d5`: items 1–7 accepted, GitHub green, 16.7 ms frames on the Intel GPU; the landing shard's GitHub time goes to the next phase) |
 | P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
 | P9 | Identity clips: paint-back and Letter handoff | D1-approved still + Kling A and E; runs on the owner's PC | waiting for D1 and clips |
-| L | Launch: final QA, then deploy the full site | everything you want shipped + the owner's "launch" | last |
+| **L** | Final QA, a deploy path the gate has tested, then the owner's launch | Codex on the owner's PC (no media needed); prompt below; then the owner's three decisions and the deploy | ready (brief written 13 Dec 2026) |
 
 **Order:** B → H → A. S and C can run after B, one at a time or in parallel (they own different files). P11a and P11b need S. P8 and P9 run whenever the owner's clips exist.
 
@@ -1610,6 +1610,101 @@ ACCEPTANCE
 - Browser pass per AGENTS.md (1440×900, 1024×768, 390×844, reduced motion), scrolling forward and back. Save screenshots outside the repo and list their paths. Add a short screen recording of the turn if you can.
 - Report in the AGENTS.md §5 format. Push to main only; never push materials/.
 ```
+
+## L — Final QA and launch
+
+Written 13 Dec 2026. Every code phase is done (P11c reviewed on `48627b6`). L checks the finished site once more and makes the deploy path safe. Then the owner decides and launches. Codex builds and reports, Claude reviews, and only the owner runs the deploy with target `site`. L replaces the old P10 prompt; P8 and P9 can still follow after launch.
+
+**What Claude found while writing this (on `d587b7b`):**
+- **The site deploy would fail.** In `.github/workflows/pages.yml`, the `site` target runs `npm run materials:sync`, and `scripts/materials-sync.mjs` exits with an error when `MATERIALS_TOKEN` is not set. The repository has no Actions secrets (none at repository level, none in the `github-pages` environment).
+- **The site needs nothing from `materials/` today.** `materials/kling/` is empty, and every built file is in `public/media/` (2,529,174 bytes against the 25 MB budget). The gate builds without materials. So a deploy that syncs materials would publish a build the gate never tested.
+- **Claude's decision, which the owner can overrule:** the `site` deploy builds without materials, exactly as the gate does. P8 and P9 process their clips into `public/media/` on the owner's PC (AGENTS.md §3), so nothing is lost. The alternative is for the owner to add a `MATERIALS_TOKEN` secret and keep the step; say so before Codex starts.
+- **Not tested outside Chromium.** Every check and review so far ran in Chromium. Firefox and Safari (WebKit) have never loaded the site.
+- **Already right:** the share image (`og.jpg`, the name on green, no photo), `robots.txt` and the sitemap (`/`, six cases, `/cv`). The entry chunk is 329,946 bytes (107,042 gzip).
+
+**The owner's launch decisions (needed before launch, not before Codex starts):**
+1. **Aside rooms:** the landing shows the three empty rooms with their `empty` lines ("Photographs will sit here.", and so on). Launch like that, supply items in `materials/inbox/`, or ask for a small phase that hides empty rooms.
+2. **Kling clips:** launch without P8 and P9. The covers stay the drawn schematics and the figure stays the print. The clips can follow later.
+3. **No email:** `person.email` stays empty, and contact is LinkedIn and GitHub. Supply `materials/inbox/contact-email.txt` if you want one.
+
+```text
+You are the builder. Phase: L — final QA and a safe deploy path. Do not deploy.
+
+SETUP (do this first)
+- Work in C:\Users\chenz\OneDrive\Desktop\Github\zhuoxichen09.github.io on DC-Gaming, on main. (On DC-WORKING, use C:\Users\chenz\Desktop\Github\zhuoxichen09.github.io.)
+- Run: git pull --rebase   (main must contain Claude's commit "Brief L: final QA and launch")
+- Run: npm ci
+- Read AGENTS.md in full. Then read docs/UPGRADE-PLAN.md, section "L", in full: this prompt is a copy of it, and the notes above it list what Claude found. Read docs/PRD-v3.md §7 and §10 (the C and C2 audit blocks are your baseline), README.md "Deployment", .github/workflows/pages.yml and scripts/verify-public.mjs.
+- No Scrolltide prompt is needed.
+
+FILES YOU OWN
+- .github/workflows/pages.yml (the site target only), README.md "Deployment", docs/PRD-v3.md §10, a new scripts/smoke-browsers.mjs.
+- Any fix the audit needs, listed in your report. If a fix would change the look, the motion, a claim, a locked constant or a dependency rule, stop and ask instead.
+
+HOLDS
+- Never run the deploy workflow, and never with target site. The holding target stays the default.
+- No new dependency. Installing Playwright's Firefox and WebKit browsers (npx playwright install firefox webkit) is allowed. It changes no package file, and nothing it downloads is committed.
+- Every existing check stays as it is.
+
+ITEMS (one commit each; main must not go red: reproduce any CI failure locally before pushing a fix)
+
+0. A deploy path the gate has tested.
+   - In pages.yml, the site target no longer runs npm run materials:sync. It builds with npm run build, exactly as the gate does, and still runs verify-public on dist. The holding target is unchanged. Leave materials-sync.mjs itself as it is (owners use it on their own PCs).
+   - The site target refuses to build unless the "checks" workflow concluded success on the same commit (query it with the workflow's GITHUB_TOKEN, adding actions: read to the build job's permissions). A red or missing run stops the deploy with a clear message.
+   - Dry run on your PC: a fresh clone of main, npm ci, npm run build, node scripts/verify-public.mjs dist. Report dist's total size, its file count and its five largest files.
+   - README "Deployment": how to launch (Actions → Deploy site to GitHub Pages → Run workflow on main → target site), that it waits for green checks, and how to roll back (run it again with target holding).
+
+1. Lighthouse, mobile and desktop, on the built site served the way Pages serves it (status 404 with 404.html as the body, as in scripts/verify-holding.mjs), for /, /work/midi-composer, /cv and /nope. Use a fresh Chrome profile per run, and Lighthouse 12.8.2 as in C and C2 if you can (say which version you used). Fix anything below 90 for performance, accessibility or best practices that our code caused. For desktop /, say whether WebGL ran on hardware or in software.
+
+2. Keyboard and screen reader on everything built since C2, in a normal Chrome window with NVDA:
+   - Hero: the model card, "Let the model pick", the Output readout, the lens.
+   - Opening: the Skip / Replay button and the status line under the dial. Neither the readout nor the status line may announce every change. At most they announce the start and the end; otherwise they hold static text.
+   - Case pages: the cover pill, the evidence rail (aria-current), the read-along.
+   - The Letter and the 404 page.
+   Re-check the skip link, the header switch, the six proof links, the index, the shelf (Enter and Esc) and back. Focus is visible everywhere, including on green. Fix what fails.
+
+3. Contrast on what is new since C2. Sample each resting text colour against its real rendered background, as C2 did:
+   - the model card on the hero, at rest and with the head at both turn limits;
+   - the status line;
+   - the case caption band;
+   - the read-along's resting colour;
+   - the 404 page's text and link on green;
+   - the Letter's copy beside the dotted wordmark.
+   List each pair and its lowest ratio. Fix anything under 4.5:1 for body text or 3:1 for large type.
+
+4. Budgets: the public/media total and its five largest files. Bytes and requests for a cold first visit (as in C2) to /, /work/midi-composer and /nope at 1440×900 and 390×844, and the entry chunk raw and gzip, each next to the C2 numbers.
+
+5. Firefox and WebKit. scripts/smoke-browsers.mjs takes a base URL (default: the local Pages-style server) and runs Chromium, Firefox and WebKit, at 1440×900 and 390×844, through /, /work/midi-composer, /cv and /nope:
+   - no page errors;
+   - the h1 present;
+   - on /: six proof links and six specimen links, and the film reaches either "on" or the still layout, never blank;
+   - on the case: the title, the Question and the Limits;
+   - a screenshot of each.
+   It is not part of npm run verify (it stays out of the gate's time). Claude will run it against https://zhuoxichen09.github.io right after launch, so it must work against any base URL. Fix any failure in Firefox or WebKit that our code causes. If one browser cannot run WebGL2, the still layout must show.
+
+6. Content and privacy over the built dist:
+   - Every raster image in dist (media, og.jpg, posters, covers): list it with its size, and confirm none shows the owner's real photo. The only photo-derived file is ghost.png at 16×21.
+   - No email address appears anywhere in dist. No link points to a private repository, and nothing names a Signalor tenant or shows a customer payload.
+   - Every number visible on the landing and the six cases matches src/content.ts exactly (list them with their source).
+   - Every external link answers (record the status; LinkedIn may answer 999 to automated requests, which is fine).
+   - /cv prints in black and downloads as Zhuoxi-Chen-CV.pdf.
+   - The sitemap lists exactly /, the six cases and /cv. robots.txt allows crawling. Every route has its title, description and og.jpg; the 404 is noindex.
+
+7. docs/PRD-v3.md §10: add a "Phase L audit · <date>" block under C2 with the numbers from items 0–6, before and after any fix. Leave the C and C2 blocks as they are.
+
+ACCEPTANCE
+- npm run verify passes on a clean install. GitHub checks are green on your last push without a rerun, and main was not left red between pushes.
+- Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion: the whole landing forward and back, one case, /cv, /nope. Screenshots outside the repo, paths listed, including the item 5 screenshots per browser.
+- Commit messages say what changed and why (AGENTS.md §4).
+- Do not deploy. Claude reviews, then the owner decides and launches.
+- Report per AGENTS.md §5, plus every number in items 0–6 and any fix, with its before and after.
+```
+
+**After L is marked done:**
+1. The owner answers the three launch decisions above.
+2. The owner runs Actions → "Deploy site to GitHub Pages" → Run workflow on `main` → target `site`.
+3. The owner tells Claude "launched". Claude runs `scripts/smoke-browsers.mjs` against https://zhuoxichen09.github.io and checks the live site in a browser.
+4. If anything is wrong, the owner reruns the workflow with target `holding` to roll back.
 
 ## P8 — Cover loops (needs `materials/kling/cover-*.mp4`)
 
