@@ -15,7 +15,7 @@ interface LandingPosition {
   travel: string;
   readout: string;
   shade: string;
-  pins: { opacity: string; path: string; dash: string; x: string; y: string }[];
+  pins: { opacity: string; ring?: string; path: string; dash: string; x: string; y: string }[];
 }
 
 // Also serialized into the prerendered page. Keep this function self-contained.
@@ -56,7 +56,8 @@ export function restoreLandingShell(
       [saved.intro, saved.travel, saved.readout, saved.shade, saved.front].some(value => typeof value !== 'string') ||
       !Array.isArray(saved.pins) || saved.pins.length !== (labels?.length ?? contentShape?.pins) ||
       saved.pins.length !== (groups?.length ?? contentShape?.pins) ||
-      saved.pins.some(pin => !pin || [pin.opacity, pin.path, pin.dash, pin.x, pin.y].some(value => typeof value !== 'string'))
+      saved.pins.some(pin => !pin || (pin.ring !== undefined && typeof pin.ring !== 'string') ||
+        [pin.opacity, pin.path, pin.dash, pin.x, pin.y].some(value => typeof value !== 'string'))
     ) return discard();
     // A client-only entry must seed React before its first render. The mount
     // call below validates the same snapshot against the newly created DOM.
@@ -108,7 +109,8 @@ export function restoreLandingShell(
       circles.forEach(circle => {
         circle.setAttribute('cx', pin.x);
         circle.setAttribute('cy', pin.y);
-        circle.style.opacity = pin.opacity;
+        // Only older snapshots shared the label opacity with the ring.
+        circle.style.opacity = pin.ring ?? pin.opacity;
       });
     }
     shelf.dataset.shelf = saved.shelf ? 'live' : 'still';
@@ -169,6 +171,7 @@ export function rememberLanding(root: HTMLElement) {
         const dot = group.querySelector('circle')!;
         return {
           opacity: pins[i].style.getPropertyValue('--pin-opacity'),
+          ring: dot.style.opacity,
           path: path.getAttribute('d') || '',
           dash: path.style.strokeDashoffset,
           x: dot.getAttribute('cx') || '0',

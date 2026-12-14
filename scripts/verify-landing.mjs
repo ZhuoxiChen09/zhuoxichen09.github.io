@@ -50,6 +50,26 @@ function check(ok, message) {
   if (!ok) failures++;
 }
 
+// Pin text sits on the green opening. Composite each label and qualifier
+// at its computed opacity before testing the small text threshold.
+function measureLabelContrast(labels) {
+  const rgb = css => css.match(/\d+/g).slice(0,3).map(Number);
+  const luminance = channels => channels.reduce((sum, value, i) => {
+    const c = value / 255;
+    const linear = c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+    return sum + linear * [.2126, .7152, .0722][i];
+  }, 0);
+  const ground = rgb(getComputedStyle(labels[0].closest('.opening')).backgroundColor);
+  return Math.min(...labels.flatMap(label => {
+    const opacity = Number(getComputedStyle(label).opacity);
+    return ['.pin-label', 'small'].map(selector => {
+      const text = rgb(getComputedStyle(label.querySelector(selector)).color);
+      const visible = text.map((v,i) => Math.round(v * opacity + ground[i] * (1 - opacity)));
+      return (luminance(visible) + .05) / (luminance(ground) + .05);
+    });
+  }));
+}
+
 async function frozen(browser, label, options) {
   const page = await browser.newPage(options);
   await page.addInitScript(() => {
@@ -268,6 +288,8 @@ async function bustChecks(browser) {
     return frames;
   });
   check(neutral.flat().every(v=>Math.abs(v)<=.002),'Measure stays front-on when its centred pointer wakes: '+JSON.stringify(neutral));
+  const contrast = await page.locator('.proof-pins li').evaluateAll(measureLabelContrast);
+  check(contrast >= 4.5, 'Measure: resting labels and qualifiers ' + contrast.toFixed(3) + ':1');
   const readoutClear = await page.evaluate(() => {
     const { keepOutPainted } = window.__stage.probe();
     const canvas = document.querySelector('.print-stage'), gl = canvas.getContext('webgl2');
@@ -741,10 +763,12 @@ async function pinProjection(page, indices, landmarks = [], corner) {
         const n = values.subarray(k+4,k+7);
         const facing = eye.reduce((dot,v,j) => dot+v*n[j],0)/(Math.hypot(...eye)*Math.hypot(...n));
         const t = Math.min(1,Math.max(0,(facing-.08)/.32));
-        opacity = Math.max(opacity,Math.abs(Number(getComputedStyle(labels[i]).opacity)-(.42+.58*t*t*(3-2*t))));
+        const label = Math.max(.84, .42 + .58*t*t*(3-2*t));
+        opacity = Math.max(opacity,Math.abs(Number(getComputedStyle(labels[i]).opacity)-label));
         leaders = Math.max(leaders,Math.abs(Number(getComputedStyle(line).opacity)-.55*t*t*(3-2*t)));
         const inner = group.querySelector('circle:last-child'), lime = 'rgb(215, 242, 100)';
-        markers &&= dot.r.baseVal.value===5.5 && Math.abs(inner.r.baseVal.value-1.6)<.0001 &&
+        markers &&= [dot,inner].every(el => Math.abs(Number(getComputedStyle(el).opacity)-t*t*(3-2*t))<.001) &&
+          dot.r.baseVal.value===5.5 && Math.abs(inner.r.baseVal.value-1.6)<.0001 &&
           getComputedStyle(dot).stroke===lime && parseFloat(getComputedStyle(dot).strokeWidth)===1.2 &&
           getComputedStyle(inner).fill===lime;
       });
@@ -1806,6 +1830,7 @@ async function restoredLanding(browser) {
       if (shelf && film) window.landingFrames.push({
         y: scrollY, front: shelf.dataset.front, stage: film.dataset.stage, docked: film.dataset.docked,
         pin: Number(getComputedStyle(document.querySelector('.proof-pins li')).opacity),
+        rings: Array.from(document.querySelectorAll('.pin-leaders circle'), el => Number(getComputedStyle(el).opacity)),
         opening: document.querySelector('.opening').getBoundingClientRect().bottom > 0,
       });
       if (window.landingFrames.length < 120) requestAnimationFrame(sample);
@@ -1829,10 +1854,13 @@ async function restoredLanding(browser) {
     await page.waitForTimeout(1200);
     const front = await page.locator('.archive-stage').getAttribute('data-front');
     const pin = await page.locator('.proof-pins li').first().evaluate(el => Number(getComputedStyle(el).opacity));
+    const rings = await page.locator('.pin-leaders circle').evaluateAll(els => els.map(el => Number(getComputedStyle(el).opacity)));
     await page.reload({waitUntil:'networkidle'});
     await page.waitForFunction(() => window.landingFrames.length >= 10);
     const frames = await page.evaluate(() => window.landingFrames);
     const opening = scene === 'measure';
+    if (opening) check(rings.length === 12 && rings.every((v,i) => Math.abs(frames[0].rings[i] - v) < .001),
+      'reload Measure: the rings keep their own opacity independently of the text floor');
     const bad = frames.find(f => Math.abs(f.y-y) > 2 || f.opening !== opening || f.stage !== 'on' ||
       f.docked !== String(!opening) || Math.abs(f.pin - pin) > .01 || (scene === 'shelf' && f.front !== front));
     check(!bad, 'reload ' + scene + ': first frame at ' + frames[0].y + 'px; ' +

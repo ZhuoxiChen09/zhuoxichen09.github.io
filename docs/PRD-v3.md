@@ -76,7 +76,7 @@ Scroll budgets are for a wide screen with motion allowed. Section 7 covers phone
   | 6 | right cheek |
   | 7 | right collar |
 
-- **Label behaviour:** labels stay fixed in the gutters. Only the leader and ring move as the head turns. When a pin's point faces away, its label dims to 42% and never disappears.
+- **Label behaviour:** labels stay fixed in the gutters. Only the leader and ring move as the head turns. When a pin's point faces away, its label dims to a minimum of 84% so the qualifier stays readable. The scroll reveal, leaders and rings keep their original timing and opacity curves (owner, 14 Dec 2026).
 - A bottom readout reads `Selected evidence · 6 readings · each pin opens its source`.
 - **Links:** unchanged from `content.ts`. Signalor goes to `#experience`, Honors to `#education`, Spotify to the repository.
 
@@ -418,16 +418,16 @@ A clean main clone at `889c422` passed `npm ci`, `npm run build` and `verify-pub
 
 **LA · Study.** Removing the three empty rooms reduced Study from 1189.64 to 724.42 px at 1440×900 and reduced motion, 1085.41 to 663.19 at 1024×768 and 1567.80 to 656.86 at 390×844. Education retained its heights of 604.42, 567.52 and 592.86 px. The gap to Letter was 0 px throughout. The populated browser fixture kept the print within 0.00 px of its dock and 15.39 px clear of the header. Nine deliberate regressions failed the checks.
 
-**1 · Lighthouse.** Each run used Lighthouse 12.8.2 and a fresh Chrome 158 profile with gzip for text and the actual 404 status and body. Desktop home reached the live mesh on Intel UHD Graphics via ANGLE/D3D11. C2 used Intel Iris Xe. The table gives performance before and after the layout fix, then the audited build. C2 shows its final scores. Dashes mean C2 did not measure the route.
+**1 · Lighthouse.** Each run used Lighthouse 12.8.2 and a fresh Chrome 158 profile with gzip for text and the actual 404 status and body. Desktop home reached the live mesh on Intel UHD Graphics via ANGLE/D3D11. C2 used Intel Iris Xe. The table gives performance at four points in L. These are the baseline, the title fix, the content audit and the approved label fix. C2 shows its final scores. Dashes mean C2 did not measure the route.
 
 | Route | C2 mobile / desktop | L mobile | L desktop | Accessibility, both | Best practices, both |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `/` | 95 / 100 | 95 → 96 → 95 | 100 → 100 → 100 | 100 | 100 |
-| `/work/midi-composer` | 93 / 100 | 97 → 97 → 97 | 75 → 100 → 100 | 100 | 100 |
-| `/cv` | 95 / 100 | 95 → 95 → 95 | 100 → 100 → 100 | 100 | 100 |
-| `/nope` | — | 96 → 98 → 96 | 100 → 100 → 100 | 100 | 96 |
+| `/` | 95 / 100 | 95 → 96 → 95 → 95 | 100 → 100 → 100 → 100 | 100 | 100 |
+| `/work/midi-composer` | 93 / 100 | 97 → 97 → 97 → 97 | 75 → 100 → 100 → 100 | 100 | 100 |
+| `/cv` | 95 / 100 | 95 → 95 → 95 → 95 | 100 → 100 → 100 → 100 | 100 | 100 |
+| `/nope` | — | 96 → 98 → 96 → 96 | 100 → 100 → 100 → 100 | 100 | 96 |
 
-Reserving the desktop title space before hydration reduced MIDI cumulative layout shift from 1.000 to 0.002992. All five settled screenshots stayed pixel-identical. Mobile MIDI first contentful paint was 1.654 s before, 1.655 s after and 1.653 s on the audited build (C2 2.3 → 1.7 s). The 404 response explains the missing page's best-practices deduction.
+Reserving the desktop title space before hydration reduced MIDI cumulative layout shift from 1.000 to 0.002992. All five settled screenshots stayed pixel-identical. Mobile MIDI first contentful paint was 1.654 s before, 1.655 s after, 1.653 s at the content audit and 1.655 s on the audited build (C2 2.3 → 1.7 s). The 404 response explains the missing page's best-practices deduction.
 
 **2 · Keyboard and NVDA.** C2 used NVDA 2026.3 and tested six proof links, six index links, Replay and shelf return. In a normal Chrome window, NVDA 2026.3.2 read the model card, Output and the heading on request. With the lens active it read 0.95 and 0.05. Eleven Output changes produced one final result. Replay changed the heading 26 times and Output eight times in 2.625 s. Only the button names were announced at the endpoints. A keyboard Skip restored Replay in 86 ms.
 
@@ -435,7 +435,7 @@ Reserving the desktop title space before hydration reduced MIDI cumulative layou
 - The picker lost focus while disabled. It now restores focus after the 1.2 s pick unless the visitor has moved on. Fragment links and Back now resume at the chosen section or proof. NVDA distinguished the pin labels, values and units and read the case title without an initial blank.
 - Both model choices, all six pins, six index entries and the shelf worked by keyboard. Escape and Back restored the selected cover. NVDA read the cover caption and continuous question. All five rail positions set `aria-current="location"`. Education has no controls. The next stops were LinkedIn, GitHub, CV and PDF. The missing page's work link led back to the index.
 
-**3 · Contrast.** Transparent, black, white and normal captures located the backgrounds beneath glyphs. Across 28 frames, all 290 readings on the requested additions passed. Tests included the resting head and both ±1.25 rad limits on the two moving desktops, phone and reduced motion. Ratios are minima.
+**3 · Contrast.** Transparent, black, white and normal captures located the backgrounds beneath glyphs. Across 28 frames, all 290 readings on the requested additions passed before and after the label fix. C2 had 60 measurements. Tests included the resting head and both ±1.25 rad limits on the two moving desktops, phone and reduced motion. Ratios are minima.
 
 | Text | Foreground | Background | C2 same pair | L |
 | --- | --- | --- | ---: | ---: |
@@ -446,9 +446,11 @@ Reserving the desktop title space before hydration reduced MIDI cumulative layou
 | Read or static question | `#0d3523` | `#e9e3d0` | — | 10.553 |
 | Letter label | `#d7f264` | `#175236` | 7.304 | 7.304 |
 
-The additional 76 Measure readings found a pre-existing contrast failure at rest. On `#175236`, the Honors qualifier rendered as `#98ae97` at 1440 (3.848) and `#8fa791` at 1024 (3.529). Its small label reached `#a4b39d` at 1024 (4.142). Both are below 4.5. The 42% dimming rule in §3.2 and its exact check remain pending an owner decision.
+The 76 extra Measure readings found a contrast failure at rest. On `#175236`, the Honors qualifier rendered as `#98ae97` at 1440 (3.848) and `#8fa791` at 1024 (3.529). The small label reached `#a4b39d` at 1024 (4.142). The owner approved an 84% floor on the label's response to the angle. Compositing the declared colours at that opacity gives `#adbda7` (4.622) for the qualifier and `#c7ccb7` (5.551) for the label. Chrome’s strongest glyph pixels at both widths measured `#aebca8` (4.597) and `#c8cbb8` (5.526) respectively. The scroll reveal still fades to zero.
 
-**4 · Budgets.** The 25 files under `public/media/` total 2,529,174 B in Git and on disk (C2 1,760,288 and 1,760,396 B respectively). The audited dist has 65 files totalling 4,964,779 B. The five largest media files follow in descending order for each build. Before L, the entry was 329,946 B raw and 107,042 B gzip.
+Across 306 pin samples on three viewports, the label equation matched within 0.000001. Ring positions and opacities, leader paths, line opacity and dash offsets were unchanged. Saving ring opacity separately fixed nine mismatches in 18 pins on reload. Applying the previous opacity values again failed the new contrast check at all three sizes, including 900×1800 (2.766 before, 4.622 after).
+
+**4 · Budgets.** The 25 files under `public/media/` total 2,529,174 B in Git and on disk (C2 1,760,288 and 1,760,396 B respectively). Before the label fix, dist had 65 files totalling 4,964,779 B. The audited dist has 65 files totalling 4,964,937 B. The five largest media files follow in descending order for each build. Before L, the entry was 329,946 B raw and 107,042 B gzip.
 
 | C2 | Bytes | L | Bytes |
 | --- | ---: | --- | ---: |
@@ -460,19 +462,19 @@ The additional 76 Measure readings found a pre-existing contrast failure at rest
 
 Cold Chrome visits used a fresh context, caching disabled and no scrolling. Totals include every request through two seconds after network idle and the first live or still frame. Each cell is bytes (requests), using CDP `Network.loadingFinished.encodedDataLength`. C2 reported only home. The desktop reached the live frame, and the phone used the still layout.
 
-| Viewport and route | C2 before → after | L after keyboard fixes | L audited |
-| --- | ---: | ---: | ---: |
-| 1440×900 `/` | 1,823,986 (9) → 1,825,754 (11) | 1,845,916 (12) | 1,846,221 (12) |
-| 1440×900 `/work/midi-composer` | — | 376,409 (9) | 376,578 (9) |
-| 1440×900 `/nope` | — | 235,813 (7) | 236,112 (7) |
-| 390×844 `/` | 364,318 (13) → 350,791 (13) | 344,710 (12) | 345,012 (12) |
-| 390×844 `/work/midi-composer` | — | 376,409 (9) | 376,578 (9) |
-| 390×844 `/nope` | — | 235,813 (7) | 236,112 (7) |
+| Viewport and route | C2 before → after | L after keyboard fixes | L content audit | L after label fix |
+| --- | ---: | ---: | ---: | ---: |
+| 1440×900 `/` | 1,823,986 (9) → 1,825,754 (11) | 1,845,916 (12) | 1,846,221 (12) | 1,846,262 (12) |
+| 1440×900 `/work/midi-composer` | — | 376,409 (9) | 376,578 (9) | 376,588 (9) |
+| 1440×900 `/nope` | — | 235,813 (7) | 236,112 (7) | 236,123 (7) |
+| 390×844 `/` | 364,318 (13) → 350,791 (13) | 344,710 (12) | 345,012 (12) | 345,050 (12) |
+| 390×844 `/work/midi-composer` | — | 376,409 (9) | 376,578 (9) | 376,588 (9) |
+| 390×844 `/nope` | — | 235,813 (7) | 236,112 (7) | 236,123 (7) |
 
-| JavaScript, raw / Node 22 gzip in B | C2 after | L after keyboard fixes | L audited |
-| --- | ---: | ---: | ---: |
-| Entry | 317,497 / 102,819 | 330,326 / 107,482 | 330,829 / 107,675 |
-| Stage | 34,810 / 14,307 | 63,746 / 25,265 | 63,746 / 25,268 |
+| JavaScript, raw / Node 22 gzip in B | C2 after | L after keyboard fixes | L content audit | L after label fix |
+| --- | ---: | ---: | ---: | ---: |
+| Entry | 317,497 / 102,819 | 330,326 / 107,482 | 330,829 / 107,675 | 330,900 / 107,690 |
+| Stage | 34,810 / 14,307 | 63,746 / 25,265 | 63,746 / 25,268 | 63,766 / 25,271 |
 
 **5 · Browser smoke.** Chromium 153.0.8010.12, Firefox 155.0 and WebKit 26.6 passed all 24 visits across the four routes at 1440×900 and 390×844, with zero page errors. Six proof and six case links matched the content in every home visit. All three desktops reached the live film and all phones showed posters. With WebGL2 disabled and an explicit alternate base URL, another 24 visits passed, including all six still home visits.
 
