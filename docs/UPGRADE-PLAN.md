@@ -46,7 +46,8 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex on the owner's PC (no media needed); prompt below | **done with carry-over** (13 Dec 2026, reviewed on `79085d5`: items 1–7 accepted, GitHub green, 16.7 ms frames on the Intel GPU; the landing shard's GitHub time goes to the next phase) |
 | P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
 | P9 | Identity clips: paint-back and Letter handoff | D1-approved still + Kling A and E; runs on the owner's PC | waiting for D1 and clips |
-| **L** | Final QA, a deploy path the gate has tested, then the owner's launch | Codex on the owner's PC (no media needed); prompt below; then the owner's three decisions and the deploy | ready (brief written 13 Dec 2026) |
+| **L** | Final QA, a deploy path the gate has tested, then the owner's launch | Codex on the owner's PC (no media needed); run inside L-run | ready (brief written 13 Dec 2026) |
+| **L-run** | One persistent Codex session: L item 0, LA (hide the empty Aside), L items 1–7, a self-review, a tour and a local preview; then stop for Claude's review and the owner's launch | Codex on the owner's PC (no media needed); prompt below | ready (brief written 14 Dec 2026; owner decisions: Aside hidden while empty, no Kling, no email) |
 
 **Order:** B → H → A. S and C can run after B, one at a time or in parallel (they own different files). P11a and P11b need S. P8 and P9 run whenever the owner's clips exist.
 
@@ -58,6 +59,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 - C: whatever it fixes, listed in its report; it must not touch files of a running P11 phase
 - P11a: `src/components/CasePage.tsx`, new `src/components/case/*`, the case rules in `src/index.css`, an optional scale argument in `src/lib/covers.ts`, new `ui` strings in `src/content.ts`, `scripts/verify-case.mjs`, and the shard list in `scripts/verify.mjs`
 - P11b: `src/components/Contact.tsx`, `src/stage/letter.css`, an optional prop in `src/components/DotWord.tsx`, `ui.coverCaption` in `src/content.ts`, the Skip fix (in `src/stage/pass.ts`, `src/stage/Stage.ts` or `scripts/verify-pass.mjs`), new `scripts/verify-letter.mjs`, and the lists in `scripts/verify.mjs`
+- L-run: L's files (pages.yml site target, README "Deployment", PRD-v3 §10, scripts/smoke-browsers.mjs), plus for LA: `src/components/Aside.tsx`, `src/components/EmptyRoom.tsx` (removed), the Study view in `src/router.tsx`, the aside rules in `src/index.css` and `src/stage/rooms.css`, the aside dock in `src/stage/Stage.ts` and `src/stage/engine/layout.ts`, the `aside` block in `src/content.ts`, the Aside checks in `verify-rooms`, `verify-character` and `verify-landing`, PRD-v3 §3.6 (Aside); an optional `preview:pages` script
 - P11c: `src/components/NotFound.tsx`, a new component for the printed code, the `.missing` CSS, the 404 lines of `scripts/build.mjs` and of `metaTags` in `vite.config.ts`, new `scripts/verify-missing.mjs` and its step in `scripts/verify.mjs`; `src/lib/dotfont.ts` read only
 - P7-fix-a: `src/stage/**` (new `src/stage/engine/`), `src/components/HeroSlot.tsx`, `src/components/Proof.tsx` (markup), new fields in `public/media/bust.json`, `scripts/bust-meta.mjs`, `scripts/verify.mjs` (one line), the stage checks in `scripts/verify-landing.mjs`, renamed symbols in `scripts/template-check.mjs`, `docs/PRD-v3.md` §11
 - P7-fix-b: `src/stage/**`, `src/components/HeroSlot.tsx`, `src/components/Proof.tsx` (markup), new strings in the `arrival` block of `src/content.ts`, the stage checks in `scripts/verify-landing.mjs`, `vendor/scrolltide/manifest.json`
@@ -1611,6 +1613,88 @@ ACCEPTANCE
 - Report in the AGENTS.md §5 format. Push to main only; never push materials/.
 ```
 
+## L-run — one persistent Codex session from L to launch-ready
+
+Written 14 Dec 2026. Codex now has a persistent mode, so the owner asked for one prompt that carries the site from L to the point of launch in a single run. The owner is not adding new materials before launch. They want to see the finished site as a whole first.
+
+**The owner's launch decisions (14 Dec 2026), which settle the three questions in L:**
+1. **Aside rooms are hidden while empty.** A room with no items does not render. While all three are empty, the whole Aside section is gone. A room comes back on its own when the owner adds items. This is new item LA below.
+2. **No Kling clips.** P8 and P9 wait until after launch. The covers stay the drawn schematics and the figure stays the print.
+3. **No email.** `person.email` stays empty. `materials/inbox/contact-email.txt` exists on the owner's PC, left over from before 1 Dec, when the owner removed the address. It is **not** a request to show it. Never read it into the site.
+
+**Who deploys:** Codex stops when the site is launch-ready and leaves a local preview running. Claude reviews. The owner runs the `site` deploy by hand. Codex never runs the deploy workflow.
+
+**How it runs:** stages 0 – 4 in order, with no pause between them unless a stop condition below is met. Each stage ends with a short progress note in the Codex thread (stage, commits, gate result), not a full report. The full AGENTS.md §5 report comes once, at the end. If Claude's review then returns a fix list, it is added below as **L-fix**, and the owner pastes "Continue with L-fix" into the same Codex thread.
+
+```text
+You are the builder. Phase: L-run — L, the hidden empty Aside, a self-review and a launch-ready preview, in one persistent session. Do not deploy.
+
+SETUP (do this first)
+- Work in C:\Users\chenz\OneDrive\Desktop\Github\zhuoxichen09.github.io on DC-Gaming, on main. (On DC-WORKING, use C:\Users\chenz\Desktop\Github\zhuoxichen09.github.io.)
+- Run: git pull --rebase   (main must contain Claude's commit "Brief L-run: one persistent session from L to launch-ready")
+- Run: npm ci
+- Read AGENTS.md in full. Then read docs/UPGRADE-PLAN.md: the sections "How Claude reviews a push", "L-run" and "L", all three in full. The L prompt's items 0–7 are part of this run; this prompt says in which order and adds to them. Read docs/PRD-v3.md §3.6 (the Aside plates), §7 and §10, README.md "Deployment", .github/workflows/pages.yml and scripts/verify-public.mjs.
+- No Scrolltide prompt is needed.
+
+HOW TO RUN
+- Run stages 0 to 4 in order without waiting for me between them. After each stage, write a progress note of three to five lines in this thread (stage, commit hashes, gate result) and carry on.
+- One commit per item. Push after each item or a small group of items. The pre-push hook runs the full gate (about 20 minutes): never bypass it, and never push --no-verify.
+- Run git pull --rebase before each push. main must never be red on GitHub: if a run goes red, fixing it comes before anything else, and you reproduce the failure locally before pushing the fix.
+- Keep a running log outside the repo (for example %TEMP%\l-run\log.md) with every number you measure, so the final report and the §10 audit block use the same figures.
+
+STOP AND ASK ME (and do not guess) only if:
+- a fix would change the look, the motion, a claim, a locked constant (AGENTS.md §3) or a dependency rule;
+- a check can only pass by weakening it;
+- the brief and the PRD disagree in a way this prompt does not settle;
+- the same check fails three times in a row after three different fixes.
+Write down what is blocked, carry on with whatever does not depend on it, and ask at the end of the stage.
+Do NOT stop for: a slow gate, a flaky run you can reproduce and fix, a Lighthouse score you can fix in our own code, or choosing between two equal implementations.
+
+HOLDS (for the whole run)
+- Never run the "Deploy site to GitHub Pages" workflow, with either target. The holding page stays live.
+- No new dependency. Installing Playwright's Firefox and WebKit browsers (npx playwright install firefox webkit) is allowed; it changes no package file.
+- Use nothing from materials/. The owner is not supplying material before launch. Do not process materials/stills, materials/inbox/portrait or anything else there.
+- person.email stays ''. materials/inbox/contact-email.txt exists but is NOT a request to show an email (the owner removed it on 1 Dec 2026). Do not open it.
+- Every existing check stays. A check that changes because of item LA changes in that commit, and the commit message says why (AGENTS.md §4).
+- The owner's real photo never appears; ghost.png (16×21) is the only photo-derived file.
+
+STAGE 0 — A deploy path the gate has tested
+Do L item 0 exactly as written in the L prompt (the site target builds without materials, waits for a green "checks" run on the same commit, dry run from a fresh clone, README "Deployment" with launch and rollback).
+
+STAGE 1 — Item LA: hide the empty Aside (owner decision, 14 Dec 2026)
+Files you own for this item: src/components/Aside.tsx, src/components/EmptyRoom.tsx (remove it), the Study view in src/router.tsx, the aside and empty-room rules in src/index.css and src/stage/rooms.css, the aside dock handling in src/stage/Stage.ts and src/stage/engine/layout.ts, the aside block and AsideRoom type in src/content.ts, the Aside checks in scripts/verify-rooms.mjs, scripts/verify-character.mjs and scripts/verify-landing.mjs, and the Aside paragraph of docs/PRD-v3.md §3.6.
+1. A room with no items does not render: no h3, no empty line, no blank print backs. When no room has items, the whole #aside section does not render: no heading, no lede, no 24 px mark, no [data-dock="aside"]. The prerendered HTML and the live page agree (no hydration mismatch, no flash of the section).
+2. Remove the empty-state UI it leaves unused: EmptyRoom.tsx, its CSS, and the `empty` strings and field in content.ts. Keep `aside.lede`, the room titles and the RoomDeck path: they come back as soon as the owner adds an item.
+3. The figure and the scroll story without the Aside: the Study frame ends with Education and hands straight to the Letter. The stage skips the missing aside dock with no jump, no console error and no blank band of page. Education is not stretched to fill the gap; check the frame at 1440×900, 1024×768, 390×844 and with reduced motion. The Character's text-clearance sweep still passes over every remaining section.
+4. Checks. In the default build, assert that #aside and [data-dock="aside"] are absent and that no "will sit here" text is anywhere in dist. Keep the Aside coverage that exists today (the aside dock, its print, header clearance, the photo stack keys, the room fixtures): run those checks against a build or page that has the browser-only room fixture in scripts/verify-rooms.mjs, so a room with items is still tested end to end. If one of them cannot run on the fixture without a second full build, say so in the report and say how its coverage was kept. Prove each new assertion fails when the section is forced back on.
+5. docs/PRD-v3.md §3.6, Aside: replace the three "Empty state" lines with one line: "A room with no items is not shown; while all three are empty, the Aside section is not shown (owner, 14 Dec 2026)." Leave the rest of the section as it is.
+
+STAGE 2 — The final audit
+Do L items 1 to 7 exactly as written in the L prompt, on the site as it is after stage 1: Lighthouse (1), keyboard and NVDA (2), contrast (3), budgets (4), scripts/smoke-browsers.mjs in Chromium, Firefox and WebKit (5), content and privacy over dist (6), and the "Phase L audit · <date>" block in docs/PRD-v3.md §10 (7). In item 6, also confirm that dist contains no "will sit here" text and no #aside. In item 2, re-check the tab order from Education to the Letter now that the Aside is gone.
+
+STAGE 3 — Self-review as Claude will review it
+Pull main and run npm ci && npm run verify on a clean install. Then do the browser pass from "How Claude reviews a push" at 1440×900, 1024×768, 390×844 and 1440×900 with reduced motion: scroll the whole landing forward and back, then one case, /cv and /nope. Check each of the six review conditions in that section and write them down as pass or fail, with evidence. Fix every fail you can within the HOLDS and STOP rules, then run this stage again. Run it at most three times; whatever still fails after the third run goes in the report as open.
+
+STAGE 4 — Launch-ready, and stop
+1. A tour for the owner: build dist and take full-viewport screenshots of every landing beat in order (Arrive, the forward pass at its start, middle and end, Measure, the sheet, the shelf, the index, the dive into one specimen, Experience, Education, the Letter), then one case page, /cv and /nope. Do this at 1440×900 and 390×844. Save them outside the repo as %TEMP%\l-run\tour\<width>\NN-<beat>.png, numbered in scroll order.
+2. A local preview the owner can open: serve dist the way Pages serves it (unknown paths answer 404 with 404.html as the body, as in scripts/verify-holding.mjs) at http://localhost:4173, and leave it running. If a small "preview:pages" script in package.json makes this one command, add it in its own commit; otherwise give the exact command in the report.
+3. Final check: GitHub "checks" is green on your last push without a rerun, git status is clean, and the holding page is still what https://zhuoxichen09.github.io serves.
+4. Write the report per AGENTS.md §5, plus: every number from L items 0–7 next to the C2 numbers, each fix with its before and after, the stage 3 table of six conditions, the tour folder and the preview URL, and a list of anything open or deferred. Then stop. Do not deploy. Claude reviews, then the owner launches.
+
+ACCEPTANCE
+- npm run verify passes on a clean install; GitHub checks are green on every push without a rerun, and main was never left red.
+- Item LA: no empty room and no empty Aside anywhere in dist, at any size, in any motion mode; the stage and the Study frame have no gap or jump; the Aside checks still run on a room with items.
+- L items 0–7 are done as the L prompt asks, with numbers.
+- The deploy workflow was not run. person.email is ''. Nothing from materials/ was used.
+- The report, the tour screenshots and the running preview are ready for the owner.
+```
+
+**After L-run:**
+1. The owner tells Claude "L-run is done". Claude reviews on `main` (gate, the four-size browser pass, the tour) and marks L done or writes **L-fix** below.
+2. The owner looks at the tour and the local preview, then runs Actions → "Deploy site to GitHub Pages" → Run workflow on `main` → target `site`. The run waits for green checks.
+3. The owner tells Claude "launched". Claude runs `scripts/smoke-browsers.mjs` against https://zhuoxichen09.github.io and checks the live site in a browser.
+4. If anything is wrong, the owner reruns the workflow with target `holding` to roll back.
+
 ## L — Final QA and launch
 
 Written 13 Dec 2026. Every code phase is done (P11c reviewed on `48627b6`). L checks the finished site once more and makes the deploy path safe. Then the owner decides and launches. Codex builds and reports, Claude reviews, and only the owner runs the deploy with target `site`. L replaces the old P10 prompt; P8 and P9 can still follow after launch.
@@ -1622,7 +1706,7 @@ Written 13 Dec 2026. Every code phase is done (P11c reviewed on `48627b6`). L ch
 - **Not tested outside Chromium.** Every check and review so far ran in Chromium. Firefox and Safari (WebKit) have never loaded the site.
 - **Already right:** the share image (`og.jpg`, the name on green, no photo), `robots.txt` and the sitemap (`/`, six cases, `/cv`). The entry chunk is 329,946 bytes (107,042 gzip).
 
-**The owner's launch decisions (needed before launch, not before Codex starts):**
+**The owner's launch decisions** (answered on 14 Dec 2026: the Aside is hidden while empty, no Kling clips, no email; see L-run above):
 1. **Aside rooms:** the landing shows the three empty rooms with their `empty` lines ("Photographs will sit here.", and so on). Launch like that, supply items in `materials/inbox/`, or ask for a small phase that hides empty rooms.
 2. **Kling clips:** launch without P8 and P9. The covers stay the drawn schematics and the figure stays the print. The clips can follow later.
 3. **No email:** `person.email` stays empty, and contact is LinkedIn and GitHub. Supply `materials/inbox/contact-email.txt` if you want one.

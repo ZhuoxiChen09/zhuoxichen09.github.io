@@ -30,8 +30,8 @@ The visual reference is `docs/design-review/v3/index.html`. Serve `docs/design-r
 - Every visitor-facing string lives in `src/content.ts`. Do not hard-code copy in components.
 - Do not invent or round claims. 0.663 stays 0.663. Do not add metrics, testimonials, an email address, employers or company sites. Case Limits are mandatory.
 - Signalor: no customer data, tenant names, payloads or link to a private repo. ImageJ: no animal-identifying images.
-- `person.email` stays empty until the owner supplies `materials/inbox/contact-email.txt`.
-- Aside rooms stay empty (only their `empty` strings) until the owner supplies items. Never fill them with stock or generated content.
+- `person.email` stays empty. The owner removed the address on 1 Dec 2026. A `materials/inbox/contact-email.txt` left on a PC is not a request to show it: only the owner's message in your session can bring an email back.
+- An Aside room with no items is not shown, and the Aside section is not shown while all three are empty (owner, 14 Dec 2026). Rooms fill only from items the owner supplies. Never fill them with stock or generated content.
 
 **Dependencies and engine**
 - No GSAP, no Lenis, no `next`. Do not add any animation or smooth-scroll library. Use native scroll, one `requestAnimationFrame` loop and `motion` where it already fits.

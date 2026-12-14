@@ -153,7 +153,7 @@ The site shows you through two "models": the Specimen (the 3D scan, printed as d
 
 Then run `npm run materials:sync` on your PC. If P12a has already run, tell Codex: "The turn clip has arrived: run node scripts/character.mjs, switch on the Character follow and verify it."
 
-## 4. Aside rooms → `materials/aside/` (optional; the rooms stay empty without it)
+## 4. Aside rooms → `materials/aside/` (optional; a room with no items is hidden, and so is the whole Aside while all three are empty)
 
 - **Pictures:** 6 – 12 photos, 1600 px on the long side, sRGB, 2:3 portrait preferred, plus `pictures.md` with one line each:
   ```text
