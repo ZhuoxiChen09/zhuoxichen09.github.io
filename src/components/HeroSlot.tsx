@@ -99,7 +99,9 @@ export default function HeroSlot() {
           <dt>{modelCard.task}</dt><dd>{arrival.gloss}</dd>
           <dt>{modelCard.output}</dt><dd className="model-output" ref={output}>
             <span data-probabilities="">{readout.values(0)}</span>
-            <button type="button" disabled>{readout.pick}</button>
+            <span className="pick-control" tabIndex={-1}>
+              <button type="button" disabled>{readout.pick}</button>
+            </span>
             <span className="sr-only" aria-live="polite" aria-atomic="true" />
           </dd>
         </dl>

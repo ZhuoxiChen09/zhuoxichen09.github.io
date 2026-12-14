@@ -12,7 +12,7 @@ export default function Proof() {
       </svg>
       <ol className="proof-pins">
         {proof.map(p => <li key={p.label}>
-          <Link to={p.href}>
+          <Link to={p.href} aria-label={[p.label, p.value, p.qualifier].join(' ')}>
             <span className="pin-label">{p.label}</span>
             <span className="pin-value">{p.value}</span>
             <small>{p.qualifier}</small>

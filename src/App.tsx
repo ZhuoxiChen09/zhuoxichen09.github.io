@@ -28,6 +28,7 @@ export default function App() {
   const closing = useRef(false);
   const runwayY = useRef(0);
   const departedPlate = useRef('');
+  const proofReturn = useRef<{ key: string; index: number; y: number } | null>(null);
   const navigationType = useNavigationType();
   function onMode(mode: Mode, index: number) {
     const item = specimens[index];
@@ -86,10 +87,21 @@ export default function App() {
     document
       .querySelector('link[rel="canonical"]')
       ?.setAttribute('href', origin + path);
-    if (prev.current !== location.key)
-      document
-        .querySelector<HTMLElement>(home && location.state?.focusShelf ? '.archive-control' : '#main')
-        ?.focus({ preventScroll: true });
+    const fragment = location.hash ? document.getElementById(location.hash.slice(1)) : null;
+    const pin = home && navigationType === 'POP' && proofReturn.current?.key === location.key
+      ? proofReturn.current : null;
+    // A lazy case supplies its own heading when ready. Focusing its empty
+    // main first makes NVDA announce a blank document.
+    const openingCase = !location.hash && specimens.some(s => path === '/work/' + s.slug);
+    if (prev.current !== location.key && !pin && !openingCase) {
+      // Put the next Tab at the destination, including links from the 404.
+      const heading = fragment?.querySelector<HTMLElement>('h2, .plate-cover');
+      if (heading?.matches('h2')) heading.tabIndex = -1;
+      const target = home && location.state?.focusShelf
+        ? document.querySelector<HTMLElement>('.archive-control')
+        : heading;
+      (target || document.getElementById('main'))?.focus({ preventScroll: true });
+    }
     prev.current = location.key;
     if (!home && location.state?.plate)
       departedPlate.current = location.state.plate;
@@ -98,8 +110,17 @@ export default function App() {
     if (initialVisit.current && home && initialLanding) window.scrollTo(0, initialLanding.y);
     else if (path === '/' && (returning || Number.isFinite(location.state?.runwayY)))
       window.scrollTo(0, returning ? runwayY.current : location.state.runwayY);
-    else if (location.hash)
-      document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    else if (pin) {
+      proofReturn.current = null;
+      const link = document.querySelectorAll<HTMLAnchorElement>('.proof-pins a')[pin.index];
+      // Browser history restores an old fragment (e.g. #main) after popstate.
+      // Restore the pin once that task has finished.
+      window.setTimeout(() => {
+        if (!link?.isConnected) return;
+        link.focus({ preventScroll: true });
+        window.scrollTo(0, pin.y);
+      }, 0);
+    } else if (fragment) fragment.scrollIntoView();
     else if (home && navigationType === 'POP' && departedPlate.current)
       document
         .getElementById('plate-' + departedPlate.current)
@@ -120,7 +141,15 @@ export default function App() {
       >
         <SkipLink />
         <Header />
-        <main id="main" tabIndex={-1} data-archive-mode={phase}>
+        <main id="main" tabIndex={-1} data-archive-mode={phase}
+          onClickCapture={e => {
+            // Two pins share the same case. Keep the exact keyboard origin for Back.
+            if (e.detail || !(e.target instanceof Element)) return;
+            const pin = e.target.closest<HTMLAnchorElement>('.proof-pins a');
+            if (!pin) return;
+            const pins = e.currentTarget.querySelectorAll<HTMLAnchorElement>('.proof-pins a');
+            proofReturn.current = { key: location.key, index: Array.from(pins).indexOf(pin), y: scrollY };
+          }}>
           {(home || fromArchive) && (
             <div className="landing" hidden={!home && !transit}>
               <RouterView path="/" />

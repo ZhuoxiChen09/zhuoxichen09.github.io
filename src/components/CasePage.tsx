@@ -31,6 +31,12 @@ function Case({ slug }: { slug?: string }) {
     if (article.current) return bindCase(article.current, motion);
   }, [motion]);
   useEffect(() => {
+    // Announce the destination only once the shelf preview is no longer inert.
+    if (animateEntrance && !location.hash && !article.current?.closest('[inert]') &&
+        document.activeElement === document.body)
+      article.current?.querySelector('h1')?.focus({ preventScroll: true });
+  }, [animateEntrance, location.key, location.hash]);
+  useEffect(() => {
     if (index < 0) return;
     function key(e: KeyboardEvent) {
       if (e.key === 'Escape' && !e.defaultPrevented) {
@@ -48,7 +54,7 @@ function Case({ slug }: { slug?: string }) {
   const split = item.title.indexOf(' ');
   const context = <p className="eyebrow">{item.context} · {item.dates}</p>;
   const title = (
-    <h1 className="mask-rise">
+    <h1 className="mask-rise" tabIndex={-1} aria-label={item.title}>
       <span>
         <span>{item.title.slice(0, split)}</span>{' '}
         <i aria-hidden="true" />

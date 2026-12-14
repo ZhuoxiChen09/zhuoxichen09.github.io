@@ -73,6 +73,8 @@ main:not([data-archive-mode=shelf]) .print-stage { visibility:hidden; }
 .model-output { font-variant-numeric:tabular-nums; }
 .model-output button { display:inline-block; font:500 11px/1.45 var(--font-mono); border-bottom:1px solid; cursor:pointer; pointer-events:var(--intro-hit,auto); }
 .model-output button:disabled { cursor:default; }
+.pick-control:focus-visible { outline:none; box-shadow:none; }
+.pick-control:focus-visible button,
 .model-output button:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
 .model-output [data-probabilities] { display:block; white-space:pre; }
 @media (min-width:900px) and (max-height:745px) {

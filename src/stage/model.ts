@@ -31,6 +31,7 @@ export function attachPick(container:HTMLElement) {
   const output = container.querySelector<HTMLElement>('[data-probabilities]')!;
   const live = container.querySelector<HTMLElement>('[aria-live]')!;
   const button = container.querySelector('button')!;
+  const control = button.parentElement!;
   const film = container.closest<HTMLElement>('.film')!;
   let shown = Number(selectedModel()==='character'), frame = 0, timer = 0;
   let began:number | undefined, lastWrite = -Infinity;
@@ -49,6 +50,7 @@ export function attachPick(container:HTMLElement) {
     const changed = selectedModel()!==pick;
     began=undefined;
     button.disabled=false;
+    if (document.activeElement === control) button.focus({preventScroll:true});
     if (changed) chooseModel(pick);
     live.replaceChildren(document.createTextNode(readout.announce(pick,changed)));
     update();
@@ -63,6 +65,9 @@ export function attachPick(container:HTMLElement) {
   function press() {
     live.textContent='';
     if (film.dataset.stage!=='on') { finish(); return; }
+    // Disabling a focused native button drops focus to the document. Park
+    // keyboard focus on the same control unless the visitor moves on.
+    if (button.matches(':focus-visible')) control.focus({preventScroll:true});
     began=performance.now(); button.disabled=true;
     frame=nextFrame(tick);
   }

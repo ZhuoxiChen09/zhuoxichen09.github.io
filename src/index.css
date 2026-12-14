@@ -366,6 +366,7 @@ h3 {
   padding: 0.65rem;
 }
 .skip:focus {
+  z-index: 51;
   top: 8px;
 }
 .headline {
