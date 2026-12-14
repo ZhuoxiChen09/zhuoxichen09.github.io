@@ -402,6 +402,128 @@ Cold visits to `/` used a new Chrome context with caching disabled. Totals sum e
 
 Gzip sizes use Node 22's default `gzipSync` on the built files. Desktop fetched the engine and its shared frame clock. Phone and reduced-motion desktop skipped the engine. Temporarily reinstating the static import moved the mesh pass into the entry, and both browser checks failed on its URL. Restoring the split made both pass, and the motion desktop fetched the identified chunk and reached the live frame.
 
+### Phase L audit · 14 Dec 2026
+
+**0 · Launch path.** The site build now uses the same checked-in files as the gate. It waits up to 90 polls at 20 s intervals for successful main push checks on the selected SHA. Nine simulated outcomes and one read-only query passed. The holding build is unchanged. No deployment ran.
+
+A clean main clone at `889c422` passed `npm ci`, `npm run build` and `verify-public dist` without private inputs. The first attempt with installed Chrome returned before the PDF existed. Setting the build's existing `CHROME_PATH` to Chromium 153 headless shell produced the two-page PDF. The dry run scanned 116 files and found zero private inputs. Its 65 output files totalled 4,968,351 B. C2 has no dist inventory.
+
+| Largest dry-run files | Bytes |
+| --- | ---: |
+| `media/bust.bin` | 1,554,416 |
+| `media/character/idle.webp` | 761,548 |
+| `assets/Archive-DsiIiuYF.js` | 536,268 |
+| `assets/index-DSTeyxgY.js` | 329,946 |
+| `cv.pdf` | 184,856 |
+
+**LA · Study.** Removing the three empty rooms reduced Study from 1189.64 to 724.42 px at 1440×900 and reduced motion, 1085.41 to 663.19 at 1024×768 and 1567.80 to 656.86 at 390×844. Education retained its heights of 604.42, 567.52 and 592.86 px. The gap to Letter was 0 px throughout. The populated browser fixture kept the print within 0.00 px of its dock and 15.39 px clear of the header. Nine deliberate regressions failed the checks.
+
+**1 · Lighthouse.** Each run used Lighthouse 12.8.2 and a fresh Chrome 158 profile with gzip for text and the actual 404 status and body. Desktop home reached the live mesh on Intel UHD Graphics via ANGLE/D3D11. C2 used Intel Iris Xe. The table gives performance before and after the layout fix, then the audited build. C2 shows its final scores. Dashes mean C2 did not measure the route.
+
+| Route | C2 mobile / desktop | L mobile | L desktop | Accessibility, both | Best practices, both |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `/` | 95 / 100 | 95 → 96 → 95 | 100 → 100 → 100 | 100 | 100 |
+| `/work/midi-composer` | 93 / 100 | 97 → 97 → 97 | 75 → 100 → 100 | 100 | 100 |
+| `/cv` | 95 / 100 | 95 → 95 → 95 | 100 → 100 → 100 | 100 | 100 |
+| `/nope` | — | 96 → 98 → 96 | 100 → 100 → 100 | 100 | 96 |
+
+Reserving the desktop title space before hydration reduced MIDI cumulative layout shift from 1.000 to 0.002992. All five settled screenshots stayed pixel-identical. Mobile MIDI first contentful paint was 1.654 s before, 1.655 s after and 1.653 s on the audited build (C2 2.3 → 1.7 s). The 404 response explains the missing page's best-practices deduction.
+
+**2 · Keyboard and NVDA.** C2 used NVDA 2026.3 and tested six proof links, six index links, Replay and shelf return. In a normal Chrome window, NVDA 2026.3.2 read the model card, Output and the heading on request. With the lens active it read 0.95 and 0.05. Eleven Output changes produced one final result. Replay changed the heading 26 times and Output eight times in 2.625 s. Only the button names were announced at the endpoints. A keyboard Skip restored Replay in 86 ms.
+
+- The header obscured the skip link on seven visits. The selected index also covered its focus ring. After the focus fixes, all 258 tab targets were on top at their centres.
+- The picker lost focus while disabled. It now restores focus after the 1.2 s pick unless the visitor has moved on. Fragment links and Back now resume at the chosen section or proof. NVDA distinguished the pin labels, values and units and read the case title without an initial blank.
+- Both model choices, all six pins, six index entries and the shelf worked by keyboard. Escape and Back restored the selected cover. NVDA read the cover caption and continuous question. All five rail positions set `aria-current="location"`. Education has no controls. The next stops were LinkedIn, GitHub, CV and PDF. The missing page's work link led back to the index.
+
+**3 · Contrast.** Transparent, black, white and normal captures located the backgrounds beneath glyphs. Across 28 frames, all 290 readings on the requested additions passed. Tests included the resting head and both ±1.25 rad limits on the two moving desktops, phone and reduced motion. Ratios are minima.
+
+| Text | Foreground | Background | C2 same pair | L |
+| --- | --- | --- | ---: | ---: |
+| Model card title, terms, values, Output, picker and Replay | `#e9e3d0` | `#175236` | 7.125 | 7.125 |
+| Status and Letter caption | `#cad1bd` | `#175236` | 5.820 | 5.820 |
+| Case caption, 404 title, copy and link, Letter copy and links | `#e9e3d0` | `#175236` | 7.125 | 7.125 |
+| Read-along at rest | `#526b59` | `#e9e3d0` | — | 4.538 |
+| Read or static question | `#0d3523` | `#e9e3d0` | — | 10.553 |
+| Letter label | `#d7f264` | `#175236` | 7.304 | 7.304 |
+
+The additional 76 Measure readings found a pre-existing contrast failure at rest. On `#175236`, the Honors qualifier rendered as `#98ae97` at 1440 (3.848) and `#8fa791` at 1024 (3.529). Its small label reached `#a4b39d` at 1024 (4.142). Both are below 4.5. The 42% dimming rule in §3.2 and its exact check remain pending an owner decision.
+
+**4 · Budgets.** The 25 files under `public/media/` total 2,529,174 B in Git and on disk (C2 1,760,288 and 1,760,396 B respectively). The audited dist has 65 files totalling 4,964,779 B. The five largest media files follow in descending order for each build. Before L, the entry was 329,946 B raw and 107,042 B gzip.
+
+| C2 | Bytes | L | Bytes |
+| --- | ---: | --- | ---: |
+| `bust.bin` | 1,554,416 | `bust.bin` | 1,554,416 |
+| `schematics/cover-imagej.webp` | 36,242 | `character/idle.webp` | 761,548 |
+| `bust-motion-900.webp` | 35,946 | `schematics/cover-imagej.webp` | 36,242 |
+| `schematics/cover-leadsheet.webp` | 26,592 | `bust-motion-900.webp` | 35,946 |
+| `bust-motion-700.webp` | 25,216 | `schematics/cover-leadsheet.webp` | 26,592 |
+
+Cold Chrome visits used a fresh context, caching disabled and no scrolling. Totals include every request through two seconds after network idle and the first live or still frame. Each cell is bytes (requests), using CDP `Network.loadingFinished.encodedDataLength`. C2 reported only home. The desktop reached the live frame, and the phone used the still layout.
+
+| Viewport and route | C2 before → after | L after keyboard fixes | L audited |
+| --- | ---: | ---: | ---: |
+| 1440×900 `/` | 1,823,986 (9) → 1,825,754 (11) | 1,845,916 (12) | 1,846,221 (12) |
+| 1440×900 `/work/midi-composer` | — | 376,409 (9) | 376,578 (9) |
+| 1440×900 `/nope` | — | 235,813 (7) | 236,112 (7) |
+| 390×844 `/` | 364,318 (13) → 350,791 (13) | 344,710 (12) | 345,012 (12) |
+| 390×844 `/work/midi-composer` | — | 376,409 (9) | 376,578 (9) |
+| 390×844 `/nope` | — | 235,813 (7) | 236,112 (7) |
+
+| JavaScript, raw / Node 22 gzip in B | C2 after | L after keyboard fixes | L audited |
+| --- | ---: | ---: | ---: |
+| Entry | 317,497 / 102,819 | 330,326 / 107,482 | 330,829 / 107,675 |
+| Stage | 34,810 / 14,307 | 63,746 / 25,265 | 63,746 / 25,268 |
+
+**5 · Browser smoke.** Chromium 153.0.8010.12, Firefox 155.0 and WebKit 26.6 passed all 24 visits across the four routes at 1440×900 and 390×844, with zero page errors. Six proof and six case links matched the content in every home visit. All three desktops reached the live film and all phones showed posters. With WebGL2 disabled and an explicit alternate base URL, another 24 visits passed, including all six still home visits.
+
+**6 · Dist audit.** All ten HTML documents matched the expected title, description, share metadata and `og.jpg`. This includes the `/work` redirect and the noindex 404. The sitemap contains exactly eight URLs (home, six cases and CV). Robots allows crawling. No email address, `#aside`, Aside dock or old empty-room sentence occurred in the 65 files. Signalor shows read-only counts and reason codes without identifying tenants or exposing payloads. The CV printed 69 text elements in black on white and downloaded as `Zhuoxi-Chen-CV.pdf`, byte-identical to the 184,856 B two-page file.
+
+Of 21 external destinations, 20 returned HTTP 200. These covered the GitHub profile, seven public repositories, the MIDI writeup, runbook and three predictions, two leadsheet files plus the MP3, both Allen files and both Syllabus tests. LinkedIn returned 999. All seven repository visibility checks returned 200 and public.
+
+The 23 rasters below were visually inspected, including the cartoon sprite sheet. Only `ghost.png` derives from a photo. No recognizable photograph appears.
+
+| Raster in dist | Pixels | Bytes |
+| --- | ---: | ---: |
+| `og.jpg` | 1200×630 | 56,556 |
+| `media/bust-fallback.webp` | 540×700 | 17,462 |
+| `media/bust-motion-700.webp` | 700×907 | 25,216 |
+| `media/bust-motion-900.webp` | 900×1167 | 35,946 |
+| `media/bust-still-216.webp` | 216×280 | 4,484 |
+| `media/bust-still-270.webp` | 270×350 | 6,408 |
+| `media/bust-still-324.webp` | 324×420 | 8,262 |
+| `media/ghost.png` | 16×21 | 372 |
+| `media/character/idle.webp` | 1536×1992 | 761,548 |
+| `media/character/poster-216.webp` | 216×280 | 724 |
+| `media/character/poster-24.webp` | 24×31 | 132 |
+| `media/character/poster-270.webp` | 270×350 | 988 |
+| `media/character/poster-324.webp` | 324×420 | 1,266 |
+| `media/character/poster-540.webp` | 540×700 | 2,670 |
+| `media/character/poster-72.webp` | 72×72 | 284 |
+| `media/character/poster-88.webp` | 88×114 | 518 |
+| `media/character/poster-96.webp` | 96×96 | 434 |
+| `media/schematics/cover-cells.webp` | 1024×1024 | 20,208 |
+| `media/schematics/cover-imagej.webp` | 1024×1024 | 36,242 |
+| `media/schematics/cover-leadsheet.webp` | 1024×1024 | 26,592 |
+| `media/schematics/cover-midi.webp` | 1024×1024 | 10,022 |
+| `media/schematics/cover-signalor.webp` | 1024×1024 | 6,180 |
+| `media/schematics/cover-syllabus.webp` | 1024×1024 | 6,362 |
+
+The 116 digit-bearing text nodes comprised 64 on home, 33 on cases, 18 on CV and one on the 404. Three task and four region ordinals moved into `src/content.ts`. All 116 now match the source or a direct composition of its fields. The ten extracted page texts and all six live articles, controls and captions matched before and after. The table includes dynamic readings and artwork separately.
+
+| Surface | Displayed numbers | Source in `src/content.ts` |
+| --- | --- | --- |
+| Arrive, pass and Letter | Class and seeking 2027, Fig. 1 and 3, Input 16×21, Conv 1–3 at 3×3, loading 0–100%, signed heading in whole degrees (036° at rest), complementary probabilities 0.00–1.00 | `person.eyebrow/seeking`, `arrival.caption/loading/heading`, `forwardPass.input/conv`, `letter.caption/held`, `readout.values` |
+| Measure | 6 readings, 66.3% and 8 classes, 0.637 and 10 labels, `~58%` top-1 and `~91%` top-5, 796 and R² 0.65, 6 topics, 7 quarters | `ui.proofReadout`, `proof[0..5].value/qualifier` |
+| Work | 01–06 and the corresponding evidence below. Spotify 796 and R² 0.6536 retain the original precision of this note | `ui.specimenNumber/indexNumber/coverCaption`, `specimens[].evidence`, `also[0].note` |
+| Experience | 01–07 / 07. Jul 2026–present, Jun–Sep 2026, Jan–Jun 2026, Apr 2025–Mar 2026, Aug–Sep 2025, Sep 2024–Aug 2025, Sep 2024–Jun 2026. Six topics, eight criteria, five components and six calculations | `rooms.number/plate`, `experience[0..6]` |
+| Education | 2023–2027, expected June 2027, seven quarters, Mar 2025 twice and Apr 2025 | `rooms.start/finish`, `education.dates/honors/certificates` |
+| MIDI | May 2026, tasks 1–3, ten tags and ten seconds, 280 features, five layers, eight composers, ResNet34, 0.663, 0.637, predictions1–3.json | `specimens[0].dates/inquiry/method/evidence/links`, `methodUI.task` |
+| Leadsheet | June 2026, four layers, 256, ≈ 4.0, Top-1 ≈ 58%, Top-5 ≈ 91%, ≈ 9 from 22, 16 kHz | `specimens[1].dates/method/evidence/limits` |
+| ImageJ | April 2025 – March 2026, regions 1–4, 4 calibrated ROIs | `specimens[2].dates/question/evidence`, `ui.ordinal`, `methodUI.region` |
+| Allen | June 2026, 2,333 metadata records, 1,920 mouse and 413 human | `specimens[3].dates/evidence` |
+| Signalor | July 2026 – present, 6 topics in both readout and evidence | `specimens[4].dates/method/evidence` |
+| Syllabus and lists | December 2025. The existing cover draws 1–4, matching `ui.ordinal`. Native method lists number the source steps 1–3 (Allen 1–2) | `specimens[5].dates`, `ui.ordinal`, `specimens[].method` |
+
 ## 11. Owner decisions
 
 - **Photo privacy (2 Dec 2026).** The owner's real photo is never shown recognisably anywhere (site, share image, docs, repo). It exists only as `public/media/ghost.png` (16x21). The 3D scan print and the cartoon are allowed.
