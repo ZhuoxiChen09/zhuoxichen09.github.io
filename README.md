@@ -36,9 +36,8 @@ The build prints `/cv` to `dist/cv.pdf` when it finds Chrome or Edge. Set `CHROM
 
 ## Deployment
 
-Deploys are manual. In GitHub Actions, open **Deploy site to GitHub Pages**, choose **Run workflow** on `main`, and select the target.
+**Launch (owner only).** In GitHub Actions, open **Deploy site to GitHub Pages**, choose **Run workflow** on `main`, select the **site** target and run it. The workflow waits up to 30 minutes for the `checks` push run on that exact commit to pass. Missing or unsuccessful checks stop the launch. Once green, it builds `dist/` with `npm run build` using only checked-in media, just like CI, and checks the output with `verify-public`.
 
-- **holding** is the default and the current public page. It publishes `dist-holding/`, including the holding page at old case and CV URLs.
-- **site** launches the full portfolio from `dist/`. Only the owner runs this target.
+**Roll back.** Run the same workflow again on `main` with **holding**, the default target. It publishes `dist-holding/` and restores the holding page at the root and old case and CV URLs.
 
 The [product requirements](docs/PRD.md) and [design study](docs/design-review/index.html) document the design. Local Scrolltide sources stay under the ignored vendor directory.

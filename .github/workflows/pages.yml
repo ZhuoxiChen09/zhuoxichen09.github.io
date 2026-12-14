@@ -23,21 +23,48 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     steps:
+      - if: inputs.target == 'site'
+        name: Require green checks for this commit on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Launch the site from main."
+            exit 1
+          fi
+          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/checks.yml/runs"
+          query="branch=main&event=push&head_sha=$GITHUB_SHA&per_page=1"
+          for attempt in {1..90}; do
+            run=$(gh api "$endpoint?$query" --jq '.workflow_runs[0] | select(. != null) | [.head_sha, .status, .conclusion, .html_url] | join(" ")')
+            read -r sha status result url <<< "$run"
+            if [[ "$sha" != "$GITHUB_SHA" ]]; then
+              echo "::error::No checks run found for $GITHUB_SHA on main. Check Actions before launching."
+              exit 1
+            fi
+            if [[ "$status" == completed ]]; then
+              if [[ "$result" != success ]]; then
+                echo "::error::Checks for $sha ended with $result. See $url"
+                exit 1
+              fi
+              echo "Checks passed for $sha at $url"
+              exit 0
+            fi
+            echo "Waiting for checks on $sha ($status)..."
+            sleep 20
+          done
+          echo "::error::Checks for $GITHUB_SHA still pending after 30 minutes. Launch again once green."
+          exit 1
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Raw media lives in the private repo ZhuoxiChen09/site-materials. Pull it into
-      # the gitignored materials/ so the build can use it. The secret is a fine-grained
-      # token with read-only Contents access to that repo only (see materials/README.md).
-      - if: inputs.target == 'site'
-        name: Sync private materials
-        env:
-          MATERIALS_TOKEN: ${{ secrets.MATERIALS_TOKEN }}
-        run: npm run materials:sync
       - if: inputs.target == 'holding'
         run: npm run build:holding
       - if: inputs.target == 'site'
