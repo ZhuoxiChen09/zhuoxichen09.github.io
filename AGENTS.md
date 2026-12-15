@@ -4,7 +4,7 @@ Codex, Cursor, Claude Code and any other agent: read this file first. It sets th
 
 ## 1. What this repo is
 
-The personal site of **Zhuoxi (Derrick) Chen**, served at https://zhuoxichen09.github.io by GitHub Pages. **The full site is not public yet.** Deploys are manual only (`.github/workflows/pages.yml`, "Run workflow"). Until the owner says "launch", only the holding page may be deployed. Never deploy the full site on your own. It serves two readers:
+The personal site of **Zhuoxi (Derrick) Chen**, served at https://zhuoxichen09.github.io by GitHub Pages. **The full site launched on 15 Dec 2026.** Deploys are manual only (`.github/workflows/pages.yml`, "Run workflow"). Never run a deploy, with either target, unless the owner asks in your session. It serves two readers:
 
 1. A 2027 new-grad ML / data / backend recruiter, who should reach the name, role, numbers, projects and CV in under a minute.
 2. An MS/PhD reader, who opens a case and finds Question, Method, Evidence and Limits.

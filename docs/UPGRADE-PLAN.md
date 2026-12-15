@@ -6,7 +6,7 @@
 - **Claude designs and reviews.** Claude writes these briefs, checks every push in a browser at four sizes and writes fix lists. A phase is done only when Claude marks it done below.
 - **The owner supplies media and decisions**, and is the only one who can launch.
 - **`main` only.** No feature branches. Every push must pass `npm run verify` (see `AGENTS.md` §4).
-- **Not public yet.** Deploys are manual. Only the holding page may go online until the owner says "launch".
+- **Launched 15 Dec 2026.** The full site is live from `a73b893` (deploy run 49465194473, started by Claude at the owner's request). Deploys stay manual: run the workflow with target `site` to publish, or `holding` to roll back.
 
 Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build).
 
@@ -44,6 +44,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **P12b-fix** | The ghost as a layer, not a box; the still layout's hero back in the first screen; the readout's two values; a cheaper lens and ghost; an intermittent reduced-motion reload | Codex on the owner's PC (no media needed); prompt below | **done with carry-over** (12 Dec 2026, reviewed on `9985b2f`: the ghost, the CPU ghost, the still fold, the Output lines, the reload and the checks accepted; the lens readout is cheap now, but it shows the wrong model while the print dissolves back in). Carry-over in P12b-fix-b |
 | **P12b-fix-b** | The lens readout through dissolves: an area average, not a few taps | Codex on the owner's PC (no media needed); prompt below | **done** (12 Dec 2026, reviewed on `e4b4ab4`: the box-filter reduction and its check accepted; the readout follows the shown print through the scroll return and the opening reveal, at no measurable frame cost) |
 | **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex on the owner's PC (no media needed); prompt below | **done with carry-over** (13 Dec 2026, reviewed on `79085d5`: items 1–7 accepted, GitHub green, 16.7 ms frames on the Intel GPU; the landing shard's GitHub time goes to the next phase) |
+| **Launch** | The full site goes public | The owner's request; Claude ran the deploy | **live** (15 Dec 2026, `a73b893`, run 49465194473: checks green before the build, build and deploy green. `smoke-browsers.mjs` against https://zhuoxichen09.github.io: 24 of 24 visits pass in Chromium 153, Firefox 155 and WebKit 26.6, live film on desktop and the still layout on phones. A 1440 scroll forward and back logged no console errors. No Aside, no email) |
 | P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
 | P9 | Identity clips: paint-back and Letter handoff | D1-approved still + Kling A and E; runs on the owner's PC | waiting for D1 and clips |
 | **L** | Final QA, a deploy path the gate has tested, then the owner's launch | Codex on the owner's PC (no media needed); run inside L-run | **done** (15 Dec 2026, inside L-run; numbers in PRD-v3 §10 "Phase L audit") |
