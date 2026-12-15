@@ -526,6 +526,23 @@ The 116 digit-bearing text nodes comprised 64 on home, 33 on cases, 18 on CV and
 | Signalor | July 2026 – present, 6 topics in both readout and evidence | `specimens[4].dates/method/evidence` |
 | Syllabus and lists | December 2025. The existing cover draws 1–4, matching `ui.ordinal`. Native method lists number the source steps 1–3 (Allen 1–2) | `specimens[5].dates`, `ui.ordinal`, `specimens[].method` |
 
+#### Keyboard follow-up · 14 Dec 2026
+
+With Character selected, Tab moved focus to the first proof while the 450 ms dissolve still hid its label and outline. The owner approved finishing the handoff on keyboard entry once the scan is ready. Ordinary scrolling keeps the dissolve. The first visible frame arrived after 449 → 6 ms at 1440×900 and 452 → 7 ms at 1024×768. The new Character test failed on the original build at both widths with zero label opacity and disabled hit testing. Both now show the complete Specimen and an interactive link on the first focused frame.
+
+In Chrome with NVDA 2026.3.2, one of 56 checkpoints failed before the change and all 56 passed afterward. The picker made 13 probability updates and announced one result. Character Replay changed the status seven times with no live-region updates. Education led directly to the Letter links. All 366 contrast samples passed again.
+
+Lighthouse 12.8.2 scores matched the final L scores above on both builds. Desktop MIDI CLS measured 0.002992 and 0.013594 in these runs. Mobile MIDI first contentful paint measured 1.655 and 1.653 s. The entry stayed at 330,900 B (107,690 gzip). Stage grew from 63,766 to 63,848 B (25,271 → 25,304 gzip). The 65-file build grew from 4,964,937 to 4,965,019 B. Media and request counts stayed unchanged.
+
+| Cold visit | C2 final B (requests) | Before B (requests) | After B (requests) |
+| --- | ---: | ---: | ---: |
+| 1440×900 home | 1,825,754 (11) | 1,846,262 (12) | 1,846,296 (12) |
+| 390×844 home | 350,791 (13) | 345,050 (12) | 345,051 (12) |
+| MIDI at either size | — | 376,588 (9) | 376,592 (9) |
+| Missing page at either size | — | 236,123 (7) | 236,126 (7) |
+
+The three engines passed all 24 visits again and all 24 with WebGL2 disabled. The 23 rasters, ten page texts, 116 numeric nodes, metadata and sources matched the previous build. The privacy scan found no email, empty room copy, Aside section or dock.
+
 ## 11. Owner decisions
 
 - **Photo privacy (2 Dec 2026).** The owner's real photo is never shown recognisably anywhere (site, share image, docs, repo). It exists only as `public/media/ghost.png` (16x21). The 3D scan print and the cartoon are allowed.

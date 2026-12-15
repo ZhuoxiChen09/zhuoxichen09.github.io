@@ -120,6 +120,12 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     }).finally(() => { waitingForCharacter=false; });
   }
 
+  // Pins are hidden until the Specimen is whole. Finish the handoff for
+  // keyboard focus, including when the mesh arrives after the Tab press.
+  function revealFocusedProof() {
+    if (scanReady && opening.querySelector('#proof a:focus-visible')) modelMix = 0;
+  }
+
   function prepareScan() {
     if (scanReady || scanRequest || scanUnavailable) return scanRequest;
     const token = generation;
@@ -130,6 +136,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     }).then(data=>{
       if (generation!==token || !print) return;
       print.useMesh(data); scanReady=true; mesh=data.info;
+      revealFocusedProof();
       measureLayout=heroLayout(root,mesh,data);
       layout=undefined;
       if (root.dataset.stage==='on') schedule();
@@ -601,6 +608,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       const rect = opening.getBoundingClientRect();
       const p = progress(rect);
       const proof = !!e.target.closest('#proof');
+      if (proof) revealFocusedProof();
       if ((proof && (p < 0.6 || p > 0.65)) || (!proof && p > 0.08))
         window.scrollTo(
           0,

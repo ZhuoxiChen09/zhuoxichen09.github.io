@@ -346,6 +346,35 @@ async function populatedPrints(url) {
   }
 }
 
+async function checkProofFocus(page, width) {
+  // With the mesh already resident, Tab must not leave focus on a hidden
+  // link for the duration of the Character-to-Specimen dissolve.
+  await page.locator('.model-output button').focus();
+  await page.evaluate(() => {
+    const link = document.querySelector('.proof-pins a');
+    link.addEventListener('focus', () => {
+      requestAnimationFrame(() => {
+        const style = getComputedStyle(link.parentElement);
+        window.proofFocus = {
+          visible: link.matches(':focus-visible') && getComputedStyle(link).outlineStyle !== 'none',
+          opacity: Number(style.opacity),
+          interactive: style.pointerEvents === 'auto',
+          print: document.querySelector('.film').dataset.print,
+        };
+      });
+    }, {once:true});
+  });
+  await page.keyboard.press('Tab');
+  await page.waitForFunction(() => window.proofFocus);
+  const frame = await page.evaluate(() => window.proofFocus);
+  assert.ok(frame.visible && frame.opacity >= .84 && frame.interactive && frame.print === 'specimen',
+    'first focused proof frame: ' + JSON.stringify(frame));
+  log(width + ' first focused proof frame ' + JSON.stringify(frame));
+  await page.keyboard.press('Shift+Tab');
+  await page.locator('.film[data-print=character]').waitFor();
+  await page.waitForTimeout(500);
+}
+
 async function motion(width,height,dpr=1) {
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr});
   await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
@@ -430,6 +459,7 @@ async function motion(width,height,dpr=1) {
   },{shot:face.toString('base64'),palette,dpr});
   assert.ok(display.edges && !display.off && !display.broken,'displayed face grid: '+JSON.stringify(display));
   log(width+' DPR '+dpr+' composite '+JSON.stringify(result));
+  if (dpr===1) await checkProofFocus(page,width);
 
   // Sample the same frame submission as the pins; a jump can cross both
   // the handoff and the first reveal threshold in a single scroll event.
