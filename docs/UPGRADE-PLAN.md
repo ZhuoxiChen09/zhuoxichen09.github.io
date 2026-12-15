@@ -45,6 +45,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 | **P12b-fix-b** | The lens readout through dissolves: an area average, not a few taps | Codex on the owner's PC (no media needed); prompt below | **done** (12 Dec 2026, reviewed on `e4b4ab4`: the box-filter reduction and its check accepted; the readout follows the shown print through the scroll return and the opening reveal, at no measurable frame cost) |
 | **P12c** | The forward pass: a once-per-visit opening animation (ghost → pixels → feature maps → flatten → cartoon → bust) | Codex on the owner's PC (no media needed); prompt below | **done with carry-over** (13 Dec 2026, reviewed on `79085d5`: items 1–7 accepted, GitHub green, 16.7 ms frames on the Intel GPU; the landing shard's GitHub time goes to the next phase) |
 | **Launch** | The full site goes public | The owner's request; Claude ran the deploy | **live** (15 Dec 2026, `a73b893`, run 49465194473: checks green before the build, build and deploy green. `smoke-browsers.mjs` against https://zhuoxichen09.github.io: 24 of 24 visits pass in Chromium 153, Firefox 155 and WebKit 26.6, live film on desktop and the still layout on phones. A 1440 scroll forward and back logged no console errors. No Aside, no email) |
+| **M** | Character by default: a first visit opens on the Character; a stored choice wins | Codex on the owner's PC (no media needed); prompt below | ready (brief written 15 Dec 2026) |
 | P8 | Cover loops on the shelf, plates and case pills | six Kling cover MP4s; runs on the owner's PC | waiting for clips |
 | P9 | Identity clips: paint-back and Letter handoff | D1-approved still + Kling A and E; runs on the owner's PC | waiting for D1 and clips |
 | **L** | Final QA, a deploy path the gate has tested, then the owner's launch | Codex on the owner's PC (no media needed); run inside L-run | **done** (15 Dec 2026, inside L-run; numbers in PRD-v3 §10 "Phase L audit") |
@@ -60,6 +61,7 @@ Every agent first reads `AGENTS.md` (rules) and `docs/PRD-v3.md` (what to build)
 - C: whatever it fixes, listed in its report; it must not touch files of a running P11 phase
 - P11a: `src/components/CasePage.tsx`, new `src/components/case/*`, the case rules in `src/index.css`, an optional scale argument in `src/lib/covers.ts`, new `ui` strings in `src/content.ts`, `scripts/verify-case.mjs`, and the shard list in `scripts/verify.mjs`
 - P11b: `src/components/Contact.tsx`, `src/stage/letter.css`, an optional prop in `src/components/DotWord.tsx`, `ui.coverCaption` in `src/content.ts`, the Skip fix (in `src/stage/pass.ts`, `src/stage/Stage.ts` or `scripts/verify-pass.mjs`), new `scripts/verify-letter.mjs`, and the lists in `scripts/verify.mjs`
+- M: `src/stage/model.ts`, the pre-paint lines in `src/prerender.tsx`, the `sync()` fallback in `src/components/Header.tsx`, the model and pass parts of `src/stage/Stage.ts` and `src/stage/pass.ts` only if needed, the check scripts (model pins and new default checks only), one line and the "Phase M" block in `docs/PRD-v3.md`
 - L-run: L's files (pages.yml site target, README "Deployment", PRD-v3 §10, scripts/smoke-browsers.mjs), plus for LA: `src/components/Aside.tsx`, `src/components/EmptyRoom.tsx` (removed), the Study view in `src/router.tsx`, the aside rules in `src/index.css` and `src/stage/rooms.css`, the aside dock in `src/stage/Stage.ts` and `src/stage/engine/layout.ts`, the `aside` block in `src/content.ts`, the Aside checks in `verify-rooms`, `verify-character` and `verify-landing`, PRD-v3 §3.6 (Aside); an optional `preview:pages` script
 - P11c: `src/components/NotFound.tsx`, a new component for the printed code, the `.missing` CSS, the 404 lines of `scripts/build.mjs` and of `metaTags` in `vite.config.ts`, new `scripts/verify-missing.mjs` and its step in `scripts/verify.mjs`; `src/lib/dotfont.ts` read only
 - P7-fix-a: `src/stage/**` (new `src/stage/engine/`), `src/components/HeroSlot.tsx`, `src/components/Proof.tsx` (markup), new fields in `public/media/bust.json`, `scripts/bust-meta.mjs`, `scripts/verify.mjs` (one line), the stage checks in `scripts/verify-landing.mjs`, renamed symbols in `scripts/template-check.mjs`, `docs/PRD-v3.md` §11
@@ -1613,6 +1615,64 @@ ACCEPTANCE
 - Browser pass per AGENTS.md (1440×900, 1024×768, 390×844, reduced motion), scrolling forward and back. Save screenshots outside the repo and list their paths. Add a short screen recording of the turn if you can.
 - Report in the AGENTS.md §5 format. Push to main only; never push materials/.
 ```
+
+## M — Character by default (owner decision, 15 Dec 2026)
+
+Written 15 Dec 2026, after launch. The owner wants a first visit to open on the **Character** instead of the **Specimen**. The runtime already supports both models everywhere: the opening animation has a Character ending (2.25 s, on the cartoon), the header switch, the readout, the still posters and Measure all handle Character. So this phase changes the default and the checks, not the behaviour.
+
+**What Claude found while writing this (on `cfd7774`):**
+- The default is decided in four places, each written as "stored value is `character`, otherwise `specimen`": the pre-paint script in `src/prerender.tsx`, the `sync()` fallback in `src/components/Header.tsx`, `selectedModel()` and the server snapshot of `useModel()` in `src/stage/model.ts`.
+- `chooseModel()` stores a choice only when the visitor clicks. Visitors who never clicked have nothing stored, so they get the new default.
+- Most landing, pass, hero and stage checks start from a fresh profile and assume the Specimen. They will fail until they say which model they test.
+- Measure keeps the bust: the pins sit on the mesh, and `Stage.ts` already shows the bust in Measure whatever model is chosen. That stays.
+
+```text
+You are the builder. Phase: M — Character by default. Do not deploy.
+
+SETUP (do this first)
+- Work in C:\Users\chenz\OneDrive\Desktop\Github\zhuoxichen09.github.io on DC-Gaming, on main. (On DC-WORKING, use C:\Users\chenz\Desktop\Github\zhuoxichen09.github.io.)
+- Run: git pull --rebase   (main must contain Claude's commit "Brief M: Character by default")
+- Run: npm ci
+- Read AGENTS.md in full, then docs/UPGRADE-PLAN.md, section "M", in full, then the P12a, P12b and P12c sections for how the two models and the opening work.
+- No Scrolltide prompt is needed.
+
+FILES YOU OWN
+- src/stage/model.ts, the pre-paint lines in src/prerender.tsx, the sync() fallback in src/components/Header.tsx, the model and pass parts of src/stage/Stage.ts and src/stage/pass.ts only if item 1 needs them.
+- Every check script, but only to say which model a check tests and to add the item 2 checks.
+- docs/PRD-v3.md: one line where the two models are described.
+
+HOLDS
+- Never run the deploy workflow. The live site stays on a73b893 until Claude reviews and the owner asks for a deploy.
+- No new dependency. No change to the prints, the motion, the opening's timing, a locked constant or any copy in src/content.ts.
+- The portrait alt text stays "Two-tone dotted portrait of Zhuoxi Chen".
+- A visitor's stored choice always wins, in both directions.
+
+ITEMS (one commit each; main must not go red: reproduce any CI failure locally before pushing a fix)
+
+1. One default. Add `export const defaultModel: Model = 'character'` in src/stage/model.ts and use it in all four places that decide the default today: the pre-paint script (build it from the constant, not a second literal), the Header sync() fallback, selectedModel() and the useModel() server snapshot. When nothing is stored, or storage throws, the page is Character. A stored 'specimen' gives the Specimen. The prerendered HTML must match a first visit: the header switch has Character pressed before any script runs, and hydration does not flip it. In the still layout (phones, reduced motion, no WebGL2), the first paint shows the Character poster and does not download a Specimen poster as well.
+
+2. Checks for the new default. From a fresh profile with nothing stored, at 1440×900, 1024×768, 390×844 and 1440 with reduced motion:
+   - <html data-model="character"> before hydration and after it, and Character pressed in the header;
+   - the hero shows the Character print (motion) or the Character poster (still), with no Specimen frame in between;
+   - the readout's Output reads p(character) 1.00 and the dial line reads the Character idle text;
+   - the automatic opening ends on the cartoon at 2.25 s and the print that follows matches the normal Character rest print;
+   - Measure still shows the bust with all six pins, and scrolling back up returns to the Character;
+   - a stored 'specimen' still opens on the Specimen, with no Character frame first.
+   Prove each new assertion fails when defaultModel is set back to 'specimen'.
+
+3. Existing checks. Every check that tests the Specimen from a fresh profile now pins it with an init script, localStorage.setItem('portrait-model','specimen'), in the same place it already sets the "pass seen" key. Change nothing else in those checks: no threshold, no timing, no sampling. List every check you pinned in the report. A check that cannot pass on either model by pinning alone means the code changed behaviour: stop and ask.
+
+4. Cost of the new first visit. Cold first visit to / at 1440×900 and 390×844, measured the way the L audit did (docs/PRD-v3.md §10, "Phase L audit"): bytes and requests, next to the L numbers. Lighthouse 12.8.2 on /, mobile and desktop, next to L. Performance, accessibility and best practices stay at 90 or above. If the Character makes the bust mesh load earlier than before, say so with numbers. Add a short "Phase M" block under the L audit in §10.
+
+5. docs/PRD-v3.md: where the two models are introduced, add "A first visit opens on the Character; a stored choice wins (owner, 15 Dec 2026)."
+
+ACCEPTANCE
+- npm run verify passes on a clean install. GitHub checks are green on every push without a rerun, and main was never left red.
+- Browser pass at 1440×900, 1024×768, 390×844 and 1440 with reduced motion, from a fresh profile: the whole landing forward and back, then the same with 'specimen' stored. Screenshots outside the repo, paths listed.
+- Do not deploy. Report per AGENTS.md §5, with the item 3 list and the item 4 numbers. Claude reviews, then the owner asks for the deploy.
+```
+
+**After M:** Claude reviews on `main`. The owner then asks for a deploy with target `site`, and Claude runs `scripts/smoke-browsers.mjs` against the live site.
 
 ## L-run — one persistent Codex session from L to launch-ready
 
