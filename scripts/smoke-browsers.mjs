@@ -74,6 +74,7 @@ for (const engine of [chromium, firefox, webkit]) {
       for (const [name, path] of Object.entries(routes)) {
         const label = [engine.name(), width, name].join(' ');
         const page = await browser.newPage({ viewport: { width, height } });
+        if (name === 'home') await page.addInitScript(()=>localStorage.setItem('portrait-model','specimen'));
         const errors = [];
         page.on('pageerror', e => errors.push(e.message));
         try {

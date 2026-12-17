@@ -1,3 +1,4 @@
+import { specimenVisit } from './specimen-visit.mjs';
 import assert from 'node:assert/strict';
 import {preview} from 'vite';
 import {chromium} from 'playwright';
@@ -584,7 +585,7 @@ try {
     await stillHero({viewport:{width:1024,height:768},reducedMotion:'reduce'},model,'reduced-1024-'+model);
   }
   const touch=await browser.newPage({viewport:{width:1024,height:768},hasTouch:true});
-  await touch.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
+  await touch.addInitScript(specimenVisit);
   await touch.goto(base);await touch.locator('.film[data-stage=on]').waitFor();
   await touch.locator('[data-dock=arrive]').tap();
   assert.ok(await touch.locator('.lens-ring').isHidden());

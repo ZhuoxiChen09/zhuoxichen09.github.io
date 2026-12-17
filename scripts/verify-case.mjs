@@ -1,4 +1,5 @@
 // Exercise the production HTML and the three ways the case title reaches the screen.
+import { specimenVisit } from './specimen-visit.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -532,7 +533,7 @@ try {
   checkShards();
   browser = await chromium.launch();
   const home = await browser.newPage({viewport:{width:1440,height:900}});
-  await home.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
+  await home.addInitScript(specimenVisit);
   await home.goto(base);
   const paths = await home.locator('.plate-cover').evaluateAll(links => links.map(a => a.pathname));
   assert.ok(paths.length > 0 && paths.every(path => path.startsWith('/work/')));

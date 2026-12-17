@@ -1,3 +1,4 @@
+import { specimenVisit } from './specimen-visit.mjs';
 import assert from 'node:assert/strict';
 import { readdir, stat, readFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -333,7 +334,7 @@ async function checkDockPrints(page,width,docks=printDocks) {
 async function populatedPrints(url) {
   for (const [width,height] of [[1440,900],[1024,768]]) {
     const page = await browser.newPage({viewport:{width,height}});
-    await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
+    await page.addInitScript(specimenVisit);
     await page.goto(url+'?debug',{waitUntil:'networkidle'});
     await page.locator('#aside .photo-pile').waitFor();
     await page.locator('.film[data-print=specimen]').waitFor();
@@ -377,7 +378,7 @@ async function checkProofFocus(page, width) {
 
 async function motion(width,height,dpr=1) {
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr});
-  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
+  await page.addInitScript(specimenVisit);
   const requests=[], specimenPosters=[];
   page.on('request',r=>{const p=new URL(r.url()).pathname;if(p.startsWith('/media/character')) requests.push(p);
     if (/^\/media\/bust-[^/]+\.webp$/.test(p)) specimenPosters.push(p);});
@@ -403,7 +404,7 @@ async function motion(width,height,dpr=1) {
     await walk(page,width+'-specimen');
     await roomStops(page,width,'specimen');
   }
-  assert.deepEqual(requests,[],'Character requested under the default Specimen');
+  assert.deepEqual(requests,[],'Character requested under the pinned Specimen');
   const character=page.getByRole('button',{name:'Character',exact:true});
   const specimen=page.getByRole('button',{name:'Specimen',exact:true});
   await character.focus();await page.keyboard.press('Space');
@@ -572,7 +573,7 @@ async function firstPaint(page) {
 
 async function still(url,width,height,dpr,reduce,noWebGL=false) {
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr,reducedMotion:reduce?'reduce':'no-preference'});
-  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
+  await page.addInitScript(specimenVisit);
   const requested=[];
   page.on('request',r=>{const url=new URL(r.url()).pathname; if(url.startsWith(path)) requested.push(url);});
   if(noWebGL) await page.addInitScript(()=>Object.defineProperty(window,'WebGL2RenderingContext',{value:undefined}));

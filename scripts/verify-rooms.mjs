@@ -1,4 +1,5 @@
 // Browser-only fixture. These records are never imported into the site or prerender.
+import { specimenVisit } from './specimen-visit.mjs';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -282,7 +283,7 @@ function scrollStops(populated) {
 
 async function sweepPrint(browser, url, width, height, model, populated) {
   const page = await browser.newPage({viewport:{width,height}});
-  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
+  await page.addInitScript(specimenVisit);
   try {
     await page.addInitScript(installArchiveHold);
     await page.goto(url + '?debug', {waitUntil:'networkidle'});
@@ -373,7 +374,7 @@ async function stillDocks(browser, url, width, height, dpr, model, populated) {
 
 async function checkDrawRecovery(browser, url) {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
-  await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
+  await page.addInitScript(specimenVisit);
   try {
     await page.goto(url);
     await page.locator('.film[data-stage=on]').waitFor();

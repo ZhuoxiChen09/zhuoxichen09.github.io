@@ -1,4 +1,5 @@
 // Audit Rollup's rendered modules without writing a second dist or changing its chunking.
+import { specimenVisit } from './specimen-visit.mjs';
 import { build, preview } from 'vite';
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -39,7 +40,7 @@ try {
     ['motion desktop', 1440, 900, 'no-preference', 'on'],
   ]) {
     const page = await browser.newPage({ viewport: { width, height }, reducedMotion });
-    await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
+    await page.addInitScript(specimenVisit);
     let requested = false;
     page.on('request', req => { if (new URL(req.url()).pathname === stagePath) requested = true; });
     await page.goto(base, { waitUntil: 'networkidle' });

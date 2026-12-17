@@ -41,6 +41,7 @@ async function captions() {
 // append, so a selector inside clearRect would miss the initial impression.
 function instrument() {
   sessionStorage.setItem('forward-pass','seen');
+  localStorage.setItem('portrait-model','specimen');
   const draws = new WeakMap(), masks = new Map(), append = Element.prototype.append;
   const proto = CanvasRenderingContext2D.prototype, clear = proto.clearRect, arc = proto.arc;
   const fillText = proto.fillText;
