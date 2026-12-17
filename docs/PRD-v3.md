@@ -543,6 +543,19 @@ Lighthouse 12.8.2 scores matched the final L scores above on both builds. Deskto
 
 The three engines passed all 24 visits again and all 24 with WebGL2 disabled. The 23 rasters, ten page texts, 116 numeric nodes, metadata and sources matched the previous build. The privacy scan found no email, empty room copy, Aside section or dock.
 
+### Phase M · 16 Dec 2026
+
+Three cold visits to `/` per viewport in Chrome 159 gave identical totals using the L method above. Each cell gives CDP bytes (requests).
+
+| Viewport | L final | Keyboard follow-up | M · Character |
+| --- | ---: | ---: | ---: |
+| 1440×900 | 1,846,262 (12) | 1,846,296 (12) | 1,036,253 (12) |
+| 390×844 | 345,050 (12) | 345,051 (12) | 339,840 (12) |
+
+At 1440×900, `85e8608` requested `bust.bin` (1,554,416 B) at 505 ms in Chrome 159. The Character hero skipped the mesh. In a separate keyboard pass, Tab entered Measure at 3,453 ms and the mesh request began at 3,471 ms. The phone fetched only the 270 px Character poster for the portrait.
+
+Lighthouse 12.8.2 on `/` matched L and the keyboard follow-up in all three runs. Performance was 95 on mobile and 100 on desktop. Accessibility and best practices were 100 on both.
+
 ## 11. Owner decisions
 
 - **Photo privacy (2 Dec 2026).** The owner's real photo is never shown recognisably anywhere (site, share image, docs, repo). It exists only as `public/media/ghost.png` (16x21). The 3D scan print and the cartoon are allowed.
