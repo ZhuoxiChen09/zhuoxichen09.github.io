@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {chromium} from 'playwright';
 import {preview} from 'vite';
+import {verifyDefault} from './verify-default.mjs';
 
 // Reuse the room gate's exact visibility, clipping and text-fragment sampler
 // without changing its CLI or its existing scroll tests.
@@ -406,6 +407,7 @@ try {
   await never();
   await inspectPass();
   await usable();
+  await verifyDefault(browser,base,sample);
   assert.deepEqual(errors,[]);
 } finally {
   await browser.close();
