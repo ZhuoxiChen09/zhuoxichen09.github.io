@@ -559,6 +559,7 @@ Lighthouse 12.8.2 on `/` matched L and the keyboard follow-up in all three runs.
 ## 11. Owner decisions
 
 - **Photo privacy (2 Dec 2026).** The owner's real photo is never shown recognisably anywhere (site, share image, docs, repo). It exists only as `public/media/ghost.png` (16x21). The 3D scan print and the cartoon are allowed.
+- **Specimen and Character.** A first visit opens on the Character; a stored choice wins (owner, 15 Dec 2026).
 
 - **D1 — source still:** photo-real reference (recommended) or cartoon. See §6.1.
 - **D2 — scan resumed.** The owner paused P7 on 1 Dec 2026 and resumed it on 2 Dec 2026. The final bust is `materials/scan/head-final-grey.glb` (from the private repo via `npm run materials:sync`): the owner's scanned face with Meshy 7.5 hair and a 6% jaw slim, grey geometry only, not mirrored. It replaces §5.1's `head-raw.glb`, and §5.2 starts from it. Kling clip A remains optional for the Arrive paint-back.
