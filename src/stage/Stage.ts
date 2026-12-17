@@ -120,10 +120,16 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     }).finally(() => { waitingForCharacter=false; });
   }
 
-  // Pins are hidden until the Specimen is whole. Finish the handoff for
-  // keyboard focus, including when the mesh arrives after the Tab press.
+  // A first Tab from Character can precede the scan download. Expose just
+  // the focused link until the mesh is ready for the full set of pins.
   function revealFocusedProof() {
-    if (scanReady && opening.querySelector('#proof a:focus-visible')) modelMix = 0;
+    const label = opening.querySelector('#proof a:focus-visible')?.parentElement;
+    if (!label) return;
+    if (scanReady) modelMix = 0;
+    else {
+      label.style.setProperty('--pin-opacity','1');
+      label.style.pointerEvents = 'auto';
+    }
   }
 
   function prepareScan() {
@@ -360,6 +366,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const renderedRoll = Math.round(roll*arrive*1000)/1000;
     const chestYaw = seal ? 0 : NECK.chest*(pointerTurn+roleYaw);
     syncPins(modelMix===0 ? p : 0,renderedYaw,renderedPitch,renderedRoll,chestYaw,mesh,view);
+    if (inMeasure && !scanReady) revealFocusedProof();
     const keep = [];
     if (!docked && (exit<1 || readoutOpacity>0)) {
       const region = box(openingPin);

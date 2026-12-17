@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useLocation } from 'react-router';
 import { models, nav, person, socials, ui } from '../content';
-import { chooseModel, modelEvent, modelKey, useModel, type Model } from '../stage/model';
+import { chooseModel, defaultModel, modelEvent, modelKey, storedModel, useModel, type Model } from '../stage/model';
 
 // The same dots move between a dither diamond and a solid pixel tile.
 const dots = [[1,0,0,0],[3,0,1,0],[0,1,2,0],[2,1,0,1],[4,1,1,1],
@@ -50,8 +50,7 @@ function ModelSwitch() {
 export default function Header() {
   useLayoutEffect(() => {
     function sync() {
-      try { document.documentElement.dataset.model=localStorage.getItem(modelKey)==='character' ? 'character' : 'specimen'; }
-      catch { document.documentElement.dataset.model ??= 'specimen'; }
+      document.documentElement.dataset.model = storedModel(modelKey, defaultModel);
       window.dispatchEvent(new Event(modelEvent));
     }
     sync();

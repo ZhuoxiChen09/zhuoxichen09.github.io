@@ -1,13 +1,24 @@
 import {useSyncExternalStore} from 'react';
-import {readout} from '../content';
+import {models, readout} from '../content';
 import {cancelFrame, nextFrame} from './clock';
 
 export type Model = 'specimen' | 'character';
+export const defaultModel: Model = 'character';
 export const modelKey = 'portrait-model';
 export const modelEvent = 'portrait-model-change';
 
+// Also embedded in the pre-paint script, so keep this independent of module state.
+export function storedModel(key: string, fallback: Model): Model {
+  try {
+    const value = localStorage.getItem(key);
+    if (value === 'specimen' || value === 'character') return value;
+  } catch { /* Storage is optional. */ }
+  return fallback;
+}
+
 export function selectedModel(): Model {
-  return document.documentElement.dataset.model === 'character' ? 'character' : 'specimen';
+  const model = document.documentElement.dataset.model;
+  return model === 'specimen' || model === 'character' ? model : defaultModel;
 }
 
 function subscribe(listener:()=>void) {
@@ -15,7 +26,7 @@ function subscribe(listener:()=>void) {
   return () => window.removeEventListener(modelEvent,listener);
 }
 export function useModel() {
-  return useSyncExternalStore(subscribe,selectedModel,():'specimen'=>'specimen');
+  return useSyncExternalStore(subscribe,selectedModel,()=>defaultModel);
 }
 
 export function chooseModel(model: Model) {
@@ -33,6 +44,8 @@ export function attachPick(container:HTMLElement) {
   const button = container.querySelector('button')!;
   const control = button.parentElement!;
   const film = container.closest<HTMLElement>('.film')!;
+  const heading = film.querySelector<HTMLElement>('[data-heading]')!;
+  const restHeading = heading.textContent;
   let shown = Number(selectedModel()==='character'), frame = 0, timer = 0;
   let began:number | undefined, lastWrite = -Infinity;
   function write(fraction:number) {
@@ -72,12 +85,17 @@ export function attachPick(container:HTMLElement) {
     frame=nextFrame(tick);
   }
   const sync = () => {
-    if (film.dataset.stage!=='on') { shown=Number(selectedModel()==='character'); update(); }
+    if (film.dataset.stage==='on') return;
+    shown=Number(selectedModel()==='character');
+    // The still layout has no stage renderer to update the dial line.
+    if (film.dataset.stage==='still') heading.textContent=shown ? models.idle : restHeading;
+    update();
   };
   const mode = new MutationObserver(sync);
   mode.observe(film,{attributes:true,attributeFilter:['data-stage']});
   onPrint = value => { if (shown!==value) { shown=value; update(); } };
   update(); button.disabled=false;
+  document.getElementById('first-output')?.remove();
   window.addEventListener(modelEvent,sync);
   button.addEventListener('click',press);
   return () => {
