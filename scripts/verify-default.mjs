@@ -169,7 +169,8 @@ async function coldMeasure(browser,base,width,height) {
 }
 
 // Hold the entry module so a later stage draw cannot repair a broken first frame.
-async function reloadMeasure(browser,base,width,height,stored,legacyFade = false) {
+async function reloadMeasure(browser,base,width,height,stored,variant = 'complete') {
+  const legacyFade = variant === 'legacy fade';
   const page = await browser.newPage({viewport:{width,height}});
   const entry = Promise.withResolvers();
   try {
@@ -196,6 +197,21 @@ async function reloadMeasure(browser,base,width,height,stored,legacyFade = false
         sessionStorage.setItem('landing-position',JSON.stringify(saved));
       });
     }
+    if (variant === 'streaming') {
+      // Stop the parser after Measure. A fast local response can otherwise
+      // hide a frame where native scroll has resumed but the shelf is absent.
+      await page.route('**/pause-after-proof.js',async route=>{
+        await entry.promise;
+        await route.fulfill({contentType:'text/javascript',body:''});
+      });
+      await page.route(page.url(),async route=>{
+        const response = await route.fetch();
+        const html = await response.text();
+        const cut = html.lastIndexOf('<',html.indexOf('id="specimens"'));
+        await route.fulfill({response,body:html.slice(0,cut)+
+          '<script src="/pause-after-proof.js"></script>'+html.slice(cut)});
+      });
+    }
     await page.route('**/assets/index-*.js',async route=>{
       await entry.promise;
       await route.continue();
@@ -216,11 +232,13 @@ async function reloadMeasure(browser,base,width,height,stored,legacyFade = false
     await page.reload({waitUntil:'commit'});
     await page.waitForFunction(()=>window.firstProof);
     const frame = await page.evaluate(()=>window.firstProof);
+    if (variant === 'streaming')
+      assert.equal(await page.locator('#specimens').count(),0,'parser paused before the shelf');
     entry.resolve();
     await page.waitForLoadState('domcontentloaded');
     assert.deepEqual(frame,{y,model:stored ?? 'character',restoring:true,visible:6,hits:6},
       width+' '+(stored ?? 'fresh')+' first restored Measure frame');
-    console.log('PASS',width,'first restored Measure frame',JSON.stringify(frame),legacyFade ? 'legacy fade' : '');
+    console.log('PASS',width,'first restored Measure frame',JSON.stringify(frame),variant);
   } finally {
     entry.resolve();
     await page.close();
@@ -325,7 +343,11 @@ export async function verifyDefault(browser,base,sample) {
       await coldMeasure(browser,base,width,height);
       await reloadMeasure(browser,base,width,height);
       await reloadMeasure(browser,base,width,height,'specimen');
-      await reloadMeasure(browser,base,width,height,'character',true);
+      await reloadMeasure(browser,base,width,height,'character','legacy fade');
+      if (width === 1440) {
+        await reloadMeasure(browser,base,width,height,undefined,'streaming');
+        await reloadMeasure(browser,base,width,height,'specimen','streaming');
+      }
     }
   }
 }

@@ -20,7 +20,7 @@ interface LandingPosition {
 
 // Also serialized into the prerendered page. Keep this function self-contained.
 export function restoreLandingShell(
-  mode: 'prerender' | 'seed' | 'mount',
+  mode: 'opening' | 'prerender' | 'seed' | 'mount',
   contentShape?: { pins: number; roles: number; fronts: string[] }
 ) {
   function discard() {
@@ -44,7 +44,7 @@ export function restoreLandingShell(
     const shelf = film?.querySelector<HTMLElement>('#specimens');
     const stage = shelf?.querySelector<HTMLElement>('.archive-stage');
     const ledger = film?.querySelector<HTMLElement>('#experience');
-    const rows = ledger?.querySelectorAll<HTMLElement>('.ledger-row');
+    const rows = mode === 'opening' ? undefined : ledger?.querySelectorAll<HTMLElement>('.ledger-row');
     const labels = film?.querySelectorAll<HTMLElement>('.proof-pins li');
     const groups = film?.querySelectorAll<SVGGElement>('.pin-leaders g');
     if (
@@ -63,14 +63,53 @@ export function restoreLandingShell(
     // A client-only entry must seed React before its first render. The mount
     // call below validates the same snapshot against the newly created DOM.
     if (!film && mode === 'seed' && contentShape?.fronts.includes(saved.front)) return saved;
-    if (!film || !opening || !shelf || !stage || !ledger || !rows || !labels || !groups) return discard();
-    const pins = [];
+    if (!film || !opening || !labels || !groups) return discard();
+    const pins: {
+      pin: LandingPosition['pins'][number]; label: HTMLElement;
+      path: SVGPathElement; circles: NodeListOf<SVGCircleElement>;
+    }[] = [];
     for (const [i, pin] of saved.pins.entries()) {
       const path = groups[i].querySelector('path');
       const circles = groups[i].querySelectorAll('circle');
       if (!path || !circles.length) return discard();
       pins.push({ pin, label: labels[i], path, circles });
     }
+    const restoreOpening = () => {
+      document.querySelector('.topbar')?.setAttribute('data-scrolled', 'true');
+      film.dataset.stage = saved.stage ? 'on' : 'still';
+      film.dataset.docked = String(saved.docked);
+      film.dataset.resuming = 'true';
+      film.style.setProperty('--intro-opacity', saved.intro);
+      film.style.setProperty('--name-travel', saved.travel);
+      film.style.setProperty('--readout-opacity', saved.readout);
+      opening.style.setProperty('--sheet-shade', saved.shade);
+      for (const { pin, label, path, circles } of pins) {
+        label.style.setProperty('--pin-opacity', pin.opacity);
+        // measurePins enables links above .3 reveal. Older saves have 1 - reveal
+        // in the dash offset. Label opacity also includes the viewing angle.
+        const interactive = pin.interactive ?? (pin.dash ? Number(pin.dash) < .7 : Number(pin.opacity) > .3);
+        if (saved.stage && Number(pin.opacity) > 0 && interactive) label.style.pointerEvents = 'auto';
+        if (pin.path) path.setAttribute('d', pin.path);
+        path.style.strokeDashoffset = pin.dash;
+        circles.forEach(circle => {
+          circle.setAttribute('cx', pin.x);
+          circle.setAttribute('cy', pin.y);
+          // Only older snapshots shared the label opacity with the ring.
+          circle.style.opacity = pin.ring ?? pin.opacity;
+        });
+      }
+    };
+
+    // The browser can restore scroll while the shelf and ledger are still in
+    // transit. Validate against the build's content until those nodes arrive.
+    if (mode === 'opening') {
+      if (!contentShape?.fronts.includes(saved.front)) return discard();
+      if (!saved.stage || saved.y > opening.offsetHeight - innerHeight) return;
+      restoreOpening();
+      window.scrollTo(0, saved.y);
+      return saved;
+    }
+    if (!shelf || !stage || !ledger || !rows) return discard();
     const plate = document.getElementById('plate-' + saved.front);
     const cover = plate?.querySelector<HTMLImageElement>('.plate-cover img');
     const control = stage.querySelector<HTMLElement>('.archive-control');
@@ -96,28 +135,7 @@ export function restoreLandingShell(
       }, { once: true });
       history.scrollRestoration = 'manual';
     }
-    film.dataset.stage = saved.stage ? 'on' : 'still';
-    film.dataset.docked = String(saved.docked);
-    film.dataset.resuming = 'true';
-    film.style.setProperty('--intro-opacity', saved.intro);
-    film.style.setProperty('--name-travel', saved.travel);
-    film.style.setProperty('--readout-opacity', saved.readout);
-    opening.style.setProperty('--sheet-shade', saved.shade);
-    for (const { pin, label, path, circles } of pins) {
-      label.style.setProperty('--pin-opacity', pin.opacity);
-      // measurePins enables links above .3 reveal. Older saves have 1 - reveal
-      // in the dash offset. Label opacity also includes the viewing angle.
-      const interactive = pin.interactive ?? (pin.dash ? Number(pin.dash) < .7 : Number(pin.opacity) > .3);
-      if (saved.stage && Number(pin.opacity) > 0 && interactive) label.style.pointerEvents = 'auto';
-      if (pin.path) path.setAttribute('d', pin.path);
-      path.style.strokeDashoffset = pin.dash;
-      circles.forEach(circle => {
-        circle.setAttribute('cx', pin.x);
-        circle.setAttribute('cy', pin.y);
-        // Only older snapshots shared the label opacity with the ring.
-        circle.style.opacity = pin.ring ?? pin.opacity;
-      });
-    }
+    restoreOpening();
     shelf.dataset.shelf = saved.shelf ? 'live' : 'still';
     if (saved.stage) {
       ledger.dataset.roleIndex = String(saved.role);
@@ -128,7 +146,6 @@ export function restoreLandingShell(
       stage.dataset.front = saved.front;
       control.style.backgroundImage = 'url("' + cover.src + '")';
     }
-    document.querySelector('.topbar')?.setAttribute('data-scrolled', 'true');
     window.scrollTo(0, saved.y);
     return saved;
   } catch {
@@ -136,9 +153,10 @@ export function restoreLandingShell(
   }
 }
 
+export const landingShape = { pins: proof.length, roles: experience.length, fronts: specimens.map(s => s.slug) };
 let firstLandingMount = typeof window !== 'undefined' && location.pathname === '/';
 export let initialLanding = firstLandingMount
-  ? restoreLandingShell('seed', { pins: proof.length, roles: experience.length, fronts: specimens.map(s => s.slug) })
+  ? restoreLandingShell('seed', landingShape)
   : undefined;
 
 // React replaces the prerendered DOM. Revalidate against its new elements

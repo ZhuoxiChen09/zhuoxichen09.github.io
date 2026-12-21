@@ -5,7 +5,7 @@ import { specimens, origin, metadata, readout, ui } from './content';
 import { responsivePosters } from './components/HeroSlot';
 import { defaultModel, modelKey, storedModel } from './stage/model';
 import { motionQuery } from './stage/query';
-import { restoreLandingShell } from './lib/landing-reload';
+import { landingShape, restoreLandingShell } from './lib/landing-reload';
 // Run as soon as the film opens, even when the rest of the HTML is still streaming.
 const filmStart = '<div class="film">';
 // Unscripted visits keep the bust and its readout. Show the matching value
@@ -37,15 +37,27 @@ const firstPaint = `<script>
     preload.media=poster.media;
     document.head.append(preload);
   }
+  const resumeLanding = mode => {
+    const shape = mode === 'opening' ? ${JSON.stringify(landingShape)} : undefined;
+    if ((${restoreLandingShell.toString()})(mode, shape) && character) {
+      const opening = document.querySelector('.opening').getBoundingClientRect();
+      if (-opening.top >= .16 * (opening.height - innerHeight) && opening.bottom > 0)
+        document.documentElement.dataset.resumeMeasure = '';
+    }
+  };
+  if (document.currentScript.parentElement.dataset.stage === 'loading' && performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+    const film = document.currentScript.parentElement;
+    const observer = new MutationObserver(() => {
+      if (!film.querySelector('.proof-pins li:nth-child(${landingShape.pins})')) return;
+      observer.disconnect();
+      resumeLanding('opening');
+    });
+    observer.observe(film, {childList:true, subtree:true});
+  }
   document.currentScript.remove();
 </script>`;
-export const reloadScript = `<script>
-  if ((${restoreLandingShell.toString()})("prerender") && document.documentElement.dataset.model === "character") {
-    const opening = document.querySelector(".opening").getBoundingClientRect();
-    if (-opening.top >= .16 * (opening.height - innerHeight) && opening.bottom > 0)
-      document.documentElement.dataset.resumeMeasure = "";
-  }
-</script>`;
+// Once the rest of the document arrives, validate and restore the entire shell.
+export const reloadScript = `<script>resumeLanding('prerender')</script>`;
 export const pages = [
   '/',
   '/work',
