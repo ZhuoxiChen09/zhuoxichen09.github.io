@@ -549,14 +549,14 @@ Three cold visits to `/` per viewport in Chrome 159 gave identical totals using 
 
 | Viewport | L final | Keyboard follow-up | M · Character |
 | --- | ---: | ---: | ---: |
-| 1440×900 | 1,846,262 (12) | 1,846,296 (12) | 1,036,469 (12) |
-| 390×844 | 345,050 (12) | 345,051 (12) | 339,990 (12) |
+| 1440×900 | 1,846,262 (12) | 1,846,296 (12) | 1,036,728 (12) |
+| 390×844 | 345,050 (12) | 345,051 (12) | 340,249 (12) |
 
 At 1440×900, `85e8608` requested `bust.bin` (1,554,416 B) at 505 ms in Chrome 159. The Character hero skipped the mesh. In the 16 Dec keyboard pass, Tab entered Measure at 3,453 ms and the mesh request began at 3,471 ms. The phone fetched only the 270 px Character poster for the portrait.
 
-On 21 Dec, all six readings stayed usable while the scan downloaded and the Character dissolved into the bust. The leaders and rings appeared on the finished bust. Reloading Measure restored all six links on the first frame with either portrait selected. Positions saved by the live version kept the same clickable links during the fade.
+On 21 Dec, all six readings stayed usable while the scan downloaded and the Character dissolved into the bust. The leaders and rings appeared on the finished bust. Reloading Measure restored all six links on the first frame with either portrait selected, even when HTML delivery paused before the shelf. Positions saved by the live version kept the same clickable links during the fade.
 
-Lighthouse 12.8.2 on `/` matched L and the keyboard follow-up in all three runs. Performance was 95 on mobile and 100 on desktop. Accessibility and best practices were 100 on both.
+Lighthouse 12.8.2 on `/` scored 94, 94 and 95 for mobile performance, compared with 95 for L and the keyboard follow-up. Desktop performance, accessibility and best practices stayed at 100 in all three runs. Mobile accessibility and best practices also stayed at 100.
 
 ## 11. Owner decisions
 
