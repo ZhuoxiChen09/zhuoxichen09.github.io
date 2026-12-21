@@ -118,6 +118,56 @@ async function measure(page,motion) {
   return {focused,proof,returned};
 }
 
+// Scroll without visiting the lens or a proof link first. Hold the scan until
+// Measure has actually painted, then follow every frame through the dissolve.
+async function coldMeasure(browser,base,width,height) {
+  const page = await browser.newPage({viewport:{width,height}});
+  const hold = Promise.withResolvers();
+  try {
+    await page.goto(base+'/?debug');
+    await page.waitForFunction(()=>window.__stage?.pass().done && document.querySelector('.film').dataset.print==='character');
+    await page.route('**/bust.bin',async route=>{
+      await hold.promise;
+      await route.continue();
+    });
+    const scroll = () => page.evaluate(()=>{
+      const labels = [...document.querySelectorAll('.proof-pins a')];
+      const markers = [...document.querySelectorAll('.pin-leaders path,.pin-leaders circle')];
+      const gl = document.querySelector('.print-stage').getContext('webgl2');
+      window.proofFrames = [];
+      function sample() {
+        const program = gl.getParameter(gl.CURRENT_PROGRAM);
+        const uniform = name=>gl.getUniform(program,gl.getUniformLocation(program,name));
+        const whole = !uniform('uCharacter') && !uniform('uImage') && !uniform('uDissolve');
+        const links = labels.filter(a=>{
+          const r = a.getBoundingClientRect();
+          return Number(getComputedStyle(a.parentElement).opacity)>=.84 &&
+            a.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        }).length;
+        const visible = markers.filter(el=>el.checkVisibility({visibilityProperty:true,opacityProperty:true})).length;
+        window.proofFrames.push({links,visible,whole});
+        if (!whole) requestAnimationFrame(sample);
+      }
+      const opening = document.querySelector('.opening');
+      scrollTo({top:.61*(opening.offsetHeight-innerHeight),behavior:'instant'});
+      requestAnimationFrame(sample);
+    });
+    await Promise.all([page.waitForRequest('**/bust.bin'),scroll()]);
+    await page.waitForFunction(()=>window.proofFrames.length>=2);
+    hold.resolve();
+    await page.waitForFunction(()=>window.proofFrames.at(-1).whole);
+    const frames = await page.evaluate(()=>window.proofFrames);
+    // Each of the six readings has a leader, a ring and its centre dot.
+    const mismatch = frames.find(f=>f.links!==6 || f.visible!==(f.whole ? 6*3 : 0));
+    assert.equal(mismatch,undefined,
+      width+' six usable readings throughout the handoff, leaders and rings only on the whole bust');
+    console.log('PASS',width,'cold Measure through the scan handoff',frames.length,'frames');
+  } finally {
+    hold.resolve();
+    await page.close();
+  }
+}
+
 // A client-side return mounts the ordinary idle print with no opening or
 // poster reveal. Capture its very first draw, even on a slow renderer.
 async function normalRest(page) {
@@ -212,5 +262,6 @@ export async function verifyDefault(browser,base,sample) {
     }
     console.log('PASS',label,'fresh Character, first focus, Measure and return, saved Specimen',
       motion?'2.25 s, matching rest pixels '+JSON.stringify(first.end.image):'still poster');
+    if (motion) await coldMeasure(browser,base,width,height);
   }
 }

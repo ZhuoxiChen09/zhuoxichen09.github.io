@@ -45,6 +45,8 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   const docks = Object.fromEntries(Array.from(root.querySelectorAll<HTMLElement>('[data-dock]'),
     element => [element.dataset.dock, element])) as Record<RoomPose['name'], HTMLElement>;
   const syncPins = measurePins(root);
+  const leaders = opening.querySelector<SVGSVGElement>('.pin-leaders')!;
+  let labelsOnly = false;
   const readout = root.querySelector<HTMLElement>('[data-heading]')!;
   const needle = root.querySelector<HTMLElement>('.heading-needle')!;
   const nodIndicator = root.querySelector<HTMLElement>('.nod-indicator')!;
@@ -120,8 +122,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     }).finally(() => { waitingForCharacter=false; });
   }
 
-  // A first Tab from Character can precede the scan download. Expose just
-  // the focused link until the mesh is ready for the full set of pins.
+  // Tab can land before the scroll into Measure has painted its first frame.
   function revealFocusedProof() {
     const label = opening.querySelector('#proof a:focus-visible')?.parentElement;
     if (!label) return;
@@ -365,7 +366,15 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const renderedPitch = Math.round(nod*1000)/1000;
     const renderedRoll = Math.round(roll*arrive*1000)/1000;
     const chestYaw = seal ? 0 : NECK.chest*(pointerTurn+roleYaw);
-    syncPins(modelMix===0 ? p : 0,renderedYaw,renderedPitch,renderedRoll,chestYaw,mesh,view);
+    // A cold scan can take longer than the whole scroll through Measure.
+    // Keep the gutter links on their usual scroll curve through the dissolve.
+    // Only their SVG lines and rings need the finished bust.
+    const preview = inMeasure && modelMix!==0 && (!scanReady || labelsOnly);
+    if (labelsOnly!==preview) {
+      labelsOnly = preview;
+      leaders.style.visibility = labelsOnly ? 'hidden' : '';
+    }
+    syncPins(modelMix===0 || labelsOnly ? p : 0,renderedYaw,renderedPitch,renderedRoll,chestYaw,mesh,view);
     if (inMeasure && !scanReady) revealFocusedProof();
     const keep = [];
     if (!docked && (exit<1 || readoutOpacity>0)) {
@@ -501,6 +510,8 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     delete root.dataset.meshProgress;
     delete root.dataset.print;
     modelMix=undefined;
+    labelsOnly=false;
+    leaders.style.removeProperty('visibility');
     root
       .querySelectorAll<HTMLElement>('.proof-pins li')
       .forEach((li) => li.style.removeProperty('pointer-events'));
