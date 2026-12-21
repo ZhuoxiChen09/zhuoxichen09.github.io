@@ -169,20 +169,33 @@ async function coldMeasure(browser,base,width,height) {
 }
 
 // Hold the entry module so a later stage draw cannot repair a broken first frame.
-async function reloadMeasure(browser,base,width,height,stored) {
+async function reloadMeasure(browser,base,width,height,stored,legacyFade = false) {
   const page = await browser.newPage({viewport:{width,height}});
   const entry = Promise.withResolvers();
   try {
     if (stored) await page.addInitScript(model=>localStorage.setItem('portrait-model',model),stored);
     await page.goto(base+'/?debug');
     await page.waitForFunction(()=>window.__stage?.pass().done && document.querySelector('.film').dataset.stage==='on');
-    const y = await page.evaluate(()=>{
-      const top = Math.round(.61*(document.querySelector('.opening').offsetHeight-innerHeight));
+    const y = await page.evaluate(p=>{
+      const top = Math.round(p*(document.querySelector('.opening').offsetHeight-innerHeight));
       scrollTo({top,behavior:'instant'});
       return top;
-    });
+    },legacyFade ? .681 : .61);
     await page.waitForFunction(()=>document.querySelector('.film').dataset.print==='specimen' &&
       document.querySelector('.pin-leaders path').checkVisibility({visibilityProperty:true,opacityProperty:true}));
+    if (legacyFade) {
+      // At this fade the surface angle can dim a live link below .3 opacity.
+      const hits = await page.locator('.proof-pins a').evaluateAll(links=>links.filter(a=>{
+        const r = a.getBoundingClientRect();
+        return a.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      }).length);
+      assert.equal(hits,6,width+' live Measure links during fade');
+      await page.addInitScript(()=>{
+        const saved = JSON.parse(sessionStorage.getItem('landing-position'));
+        for (const pin of saved.pins) delete pin.interactive;
+        sessionStorage.setItem('landing-position',JSON.stringify(saved));
+      });
+    }
     await page.route('**/assets/index-*.js',async route=>{
       await entry.promise;
       await route.continue();
@@ -207,7 +220,7 @@ async function reloadMeasure(browser,base,width,height,stored) {
     await page.waitForLoadState('domcontentloaded');
     assert.deepEqual(frame,{y,model:stored ?? 'character',restoring:true,visible:6,hits:6},
       width+' '+(stored ?? 'fresh')+' first restored Measure frame');
-    console.log('PASS',width,'first restored Measure frame',JSON.stringify(frame));
+    console.log('PASS',width,'first restored Measure frame',JSON.stringify(frame),legacyFade ? 'legacy fade' : '');
   } finally {
     entry.resolve();
     await page.close();
@@ -312,6 +325,7 @@ export async function verifyDefault(browser,base,sample) {
       await coldMeasure(browser,base,width,height);
       await reloadMeasure(browser,base,width,height);
       await reloadMeasure(browser,base,width,height,'specimen');
+      await reloadMeasure(browser,base,width,height,'character',true);
     }
   }
 }

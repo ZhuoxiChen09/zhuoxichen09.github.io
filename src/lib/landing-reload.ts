@@ -105,9 +105,10 @@ export function restoreLandingShell(
     opening.style.setProperty('--sheet-shade', saved.shade);
     for (const { pin, label, path, circles } of pins) {
       label.style.setProperty('--pin-opacity', pin.opacity);
-      // The scene itself ignores clicks. Older snapshots only saved opacity.
-      if (saved.stage && (pin.interactive ?? Number(pin.opacity) > .3))
-        label.style.pointerEvents = 'auto';
+      // measurePins enables links above .3 reveal. Older saves have 1 - reveal
+      // in the dash offset. Label opacity also includes the viewing angle.
+      const interactive = pin.interactive ?? (pin.dash ? Number(pin.dash) < .7 : Number(pin.opacity) > .3);
+      if (saved.stage && Number(pin.opacity) > 0 && interactive) label.style.pointerEvents = 'auto';
       if (pin.path) path.setAttribute('d', pin.path);
       path.style.strokeDashoffset = pin.dash;
       circles.forEach(circle => {
