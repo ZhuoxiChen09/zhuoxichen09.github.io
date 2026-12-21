@@ -168,6 +168,52 @@ async function coldMeasure(browser,base,width,height) {
   }
 }
 
+// Hold the entry module so a later stage draw cannot repair a broken first frame.
+async function reloadMeasure(browser,base,width,height,stored) {
+  const page = await browser.newPage({viewport:{width,height}});
+  const entry = Promise.withResolvers();
+  try {
+    if (stored) await page.addInitScript(model=>localStorage.setItem('portrait-model',model),stored);
+    await page.goto(base+'/?debug');
+    await page.waitForFunction(()=>window.__stage?.pass().done && document.querySelector('.film').dataset.stage==='on');
+    const y = await page.evaluate(()=>{
+      const top = Math.round(.61*(document.querySelector('.opening').offsetHeight-innerHeight));
+      scrollTo({top,behavior:'instant'});
+      return top;
+    });
+    await page.waitForFunction(()=>document.querySelector('.film').dataset.print==='specimen' &&
+      document.querySelector('.pin-leaders path').checkVisibility({visibilityProperty:true,opacityProperty:true}));
+    await page.route('**/assets/index-*.js',async route=>{
+      await entry.promise;
+      await route.continue();
+    });
+    await page.addInitScript(()=>{
+      requestAnimationFrame(function firstFrame() {
+        const links = [...document.querySelectorAll('.proof-pins a')];
+        if (!links.length) return requestAnimationFrame(firstFrame);
+        const visible = links.filter(a=>a.checkVisibility({visibilityProperty:true,opacityProperty:true})).length;
+        const hits = links.filter(a=>{
+          const r = a.getBoundingClientRect();
+          return a.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        }).length;
+        window.firstProof = {y:scrollY,model:document.documentElement.dataset.model,
+          restoring:document.querySelector('.film').hasAttribute('data-resuming'),visible,hits};
+      });
+    });
+    await page.reload({waitUntil:'commit'});
+    await page.waitForFunction(()=>window.firstProof);
+    const frame = await page.evaluate(()=>window.firstProof);
+    entry.resolve();
+    await page.waitForLoadState('domcontentloaded');
+    assert.deepEqual(frame,{y,model:stored ?? 'character',restoring:true,visible:6,hits:6},
+      width+' '+(stored ?? 'fresh')+' first restored Measure frame');
+    console.log('PASS',width,'first restored Measure frame',JSON.stringify(frame));
+  } finally {
+    entry.resolve();
+    await page.close();
+  }
+}
+
 // A client-side return mounts the ordinary idle print with no opening or
 // poster reveal. Capture its very first draw, even on a slow renderer.
 async function normalRest(page) {
@@ -262,6 +308,10 @@ export async function verifyDefault(browser,base,sample) {
     }
     console.log('PASS',label,'fresh Character, first focus, Measure and return, saved Specimen',
       motion?'2.25 s, matching rest pixels '+JSON.stringify(first.end.image):'still poster');
-    if (motion) await coldMeasure(browser,base,width,height);
+    if (motion) {
+      await coldMeasure(browser,base,width,height);
+      await reloadMeasure(browser,base,width,height);
+      await reloadMeasure(browser,base,width,height,'specimen');
+    }
   }
 }

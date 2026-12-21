@@ -32,7 +32,8 @@ html[data-model=character] .film[data-resuming] #portrait-mount::before {
   background:var(--first-portrait) center/100% 100% no-repeat; image-rendering:pixelated;
 }
 html[data-resume-measure] .film[data-resuming] #portrait-mount { --first-portrait:url('/media/bust-fallback.webp'); }
-html[data-model=character] .film[data-resuming] :is(.proof-pins,.pin-leaders) { visibility:hidden; }
+/* Restored readings already have their scroll opacity. Only the annotations need the live scan. */
+html[data-model=character] .film[data-resuming] .pin-leaders { visibility:hidden; }
 .print-stage { display:none; }
 /* Native scroll anchoring can move a restored frame when a font swaps.
    The live film already positions every scene from its saved scroll offset. */

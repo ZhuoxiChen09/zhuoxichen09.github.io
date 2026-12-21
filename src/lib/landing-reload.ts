@@ -15,7 +15,7 @@ interface LandingPosition {
   travel: string;
   readout: string;
   shade: string;
-  pins: { opacity: string; ring?: string; path: string; dash: string; x: string; y: string }[];
+  pins: { opacity: string; interactive?: boolean; ring?: string; path: string; dash: string; x: string; y: string }[];
 }
 
 // Also serialized into the prerendered page. Keep this function self-contained.
@@ -57,6 +57,7 @@ export function restoreLandingShell(
       !Array.isArray(saved.pins) || saved.pins.length !== (labels?.length ?? contentShape?.pins) ||
       saved.pins.length !== (groups?.length ?? contentShape?.pins) ||
       saved.pins.some(pin => !pin || (pin.ring !== undefined && typeof pin.ring !== 'string') ||
+        (pin.interactive !== undefined && typeof pin.interactive !== 'boolean') ||
         [pin.opacity, pin.path, pin.dash, pin.x, pin.y].some(value => typeof value !== 'string'))
     ) return discard();
     // A client-only entry must seed React before its first render. The mount
@@ -104,6 +105,9 @@ export function restoreLandingShell(
     opening.style.setProperty('--sheet-shade', saved.shade);
     for (const { pin, label, path, circles } of pins) {
       label.style.setProperty('--pin-opacity', pin.opacity);
+      // The scene itself ignores clicks. Older snapshots only saved opacity.
+      if (saved.stage && (pin.interactive ?? Number(pin.opacity) > .3))
+        label.style.pointerEvents = 'auto';
       if (pin.path) path.setAttribute('d', pin.path);
       path.style.strokeDashoffset = pin.dash;
       circles.forEach(circle => {
@@ -171,6 +175,7 @@ export function rememberLanding(root: HTMLElement) {
         const dot = group.querySelector('circle')!;
         return {
           opacity: pins[i].style.getPropertyValue('--pin-opacity'),
+          interactive: pins[i].style.pointerEvents === 'auto',
           ring: dot.style.opacity,
           path: path.getAttribute('d') || '',
           dash: path.style.strokeDashoffset,
