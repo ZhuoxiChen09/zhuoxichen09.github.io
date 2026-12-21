@@ -17,23 +17,35 @@ const js = ts.transpileModule(source, {
 }).outputText;
 const { proof, specimens, ui, arrival } = await import('data:text/javascript,' + encodeURIComponent(js));
 const midi = specimens.find(s => s.slug === 'midi-composer');
-const routes = { home: '', midi: 'work/' + midi.slug, cv: 'cv', missing: 'nope' };
+const routes = [
+  { name: 'home', path: '' },
+  { name: 'home-specimen', path: '', stored: 'specimen' },
+  { name: 'midi', path: 'work/' + midi.slug },
+  { name: 'cv', path: 'cv' },
+  { name: 'missing', path: 'nope' },
+];
 
-async function landing(page, width) {
+async function landing(page, width, stored = null) {
+  const model = stored ?? 'character';
   const film = page.locator('.film:is([data-stage=on], [data-stage=still])');
   await film.waitFor();
   const stage = await film.getAttribute('data-stage');
   if (width < 900) assert.equal(stage, 'still');
+  assert.equal(await page.locator('html').getAttribute('data-model'), model, 'home portrait selection');
   if (stage === 'on') {
     await page.waitForFunction(label =>
       document.querySelector('[data-replay]')?.getAttribute('aria-label') === label, arrival.replayLabel);
     await page.locator('.print-stage').waitFor({ state: 'visible' });
+    assert.equal(await film.getAttribute('data-print'), model, 'home print after opening');
   } else {
-    const poster = page.locator('#portrait-mount img[data-portrait=specimen]');
+    const poster = page.locator(`#portrait-mount img[data-portrait="${model}"]`);
     await poster.waitFor({ state: 'visible' });
     await poster.evaluate(img => img.decode());
     assert.ok(await poster.evaluate(img => img.naturalWidth > 0 && getComputedStyle(img).opacity === '1'));
   }
+  const pressed = await page.locator('.model-switch [aria-pressed=true]').evaluateAll(buttons => buttons.map(b => b.value));
+  assert.deepEqual(pressed, [model, model], 'desktop and mobile portrait switches');
+  assert.equal(await page.evaluate(() => localStorage.getItem('portrait-model')), stored, 'saved portrait choice');
 
   const hrefs = selector => page.locator(selector).evaluateAll(links => links.map(a => a.getAttribute('href')));
   const pins = await hrefs('#proof a[href]');
@@ -71,10 +83,11 @@ for (const engine of [chromium, firefox, webkit]) {
     browser = await engine.launch();
     console.log(engine.name(), browser.version());
     for (const [width, height] of [[1440, 900], [390, 844]]) {
-      for (const [name, path] of Object.entries(routes)) {
+      for (const { name, path, stored } of routes) {
         const label = [engine.name(), width, name].join(' ');
+        // Each visit gets an isolated context. Leave the first home visit untouched.
         const page = await browser.newPage({ viewport: { width, height } });
-        if (name === 'home') await page.addInitScript(()=>localStorage.setItem('portrait-model','specimen'));
+        if (stored) await page.addInitScript(model => localStorage.setItem('portrait-model', model), stored);
         const errors = [];
         page.on('pageerror', e => errors.push(e.message));
         try {
@@ -83,7 +96,7 @@ for (const engine of [chromium, firefox, webkit]) {
           await page.locator('main h1').waitFor();
           await page.evaluate(() => document.fonts.ready);
           let stage = '';
-          if (name === 'home') stage = await landing(page, width);
+          if (path === '') stage = await landing(page, width, stored);
           if (name === 'midi') {
             const title = await page.locator('article h1').textContent();
             assert.equal(title.replace(/\s+/g, ' ').trim(), midi.title);
