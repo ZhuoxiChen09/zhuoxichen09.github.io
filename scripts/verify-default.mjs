@@ -124,6 +124,9 @@ async function coldMeasure(browser,base,width,height) {
   const page = await browser.newPage({viewport:{width,height}});
   const hold = Promise.withResolvers();
   try {
+    // The bust turns toward a pointer, and the pin on its far side then hides
+    // its leader and ring. Keep a stray pointer event from changing the count.
+    await page.addInitScript(()=>addEventListener('pointermove',e=>e.stopImmediatePropagation(),true));
     await page.goto(base+'/?debug');
     await page.waitForFunction(()=>window.__stage?.pass().done && document.querySelector('.film').dataset.print==='character');
     await page.route('**/bust.bin',async route=>{
