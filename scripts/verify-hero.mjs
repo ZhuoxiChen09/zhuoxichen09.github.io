@@ -9,7 +9,7 @@ import ts from 'typescript';
 const moduleText=ts.transpileModule(readFileSync('src/content.ts','utf8'),{
   compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022},
 }).outputText;
-const {person,arrival,modelCard,readout}=await import('data:text/javascript,'+encodeURIComponent(moduleText));
+const {person,arrival}=await import('data:text/javascript,'+encodeURIComponent(moduleText));
 const captures=process.env.P12B_CAPTURES;
 if (captures) mkdirSync(captures,{recursive:true});
 async function shot(page,label) {
@@ -38,39 +38,6 @@ function instrument() {
     ...draws.get(el),cell:Number(el.dataset.cell),hidden:getComputedStyle(el.previousElementSibling).opacity==='0',
     painted:el.getContext('2d').getImageData(0,0,el.width,el.height).data.some((v,i)=>i%4===3 && v>=210),
   }));
-  // Track every presented pair, including ticks between Playwright samples.
-  window.pairs=[];
-  window.writeTimes=[];
-  const text=Object.getOwnPropertyDescriptor(Node.prototype,'textContent');
-  Object.defineProperty(Node.prototype,'textContent',{...text,set(value){
-    if (this instanceof HTMLElement && this.hasAttribute('data-probabilities'))
-      window.writeTimes.push(performance.now());
-    text.set.call(this,value);
-  }});
-  const observer=new MutationObserver(()=>{
-    const text=document.querySelector('[data-probabilities]')?.textContent;
-    if (text && text!==window.pairs.at(-1)) window.pairs.push(text);
-  });
-  observer.observe(document,{subtree:true,childList:true,characterData:true});
-}
-
-async function checkOutput(page) {
-  const rows=await page.locator('[data-probabilities]').evaluate(el=>{
-    const range=document.createRange(), lines=new Map();
-    const text=el.firstChild;
-    for (let i=0;i<text.length;i++) {
-      const ch=text.data[i];
-      if (ch==='\n') continue;
-      range.setStart(text,i); range.setEnd(text,i+1);
-      const {top}=range.getBoundingClientRect();
-      lines.set(top,(lines.get(top)??'')+ch);
-    }
-    return [...lines.values()];
-  });
-  assert.equal(rows.length,2,'Output must occupy two rendered lines');
-  assert.ok(rows.every(line=>!line.trimEnd().endsWith('·')),JSON.stringify(rows));
-  assert.match(rows[0],/^p\(specimen\) \d\.\d\d$/);
-  assert.match(rows[1],/^p\(character\) \d\.\d\d$/);
 }
 
 async function checkStillPlacement(page,label) {
@@ -87,13 +54,14 @@ async function checkStillPlacement(page,label) {
     const rect=s=>document.querySelector(s).getBoundingClientRect();
     const ghost=rect('.arrival-ghost'), step=ghost.height/21;
     return {top:b.top,bottom:b.bottom,fold:innerHeight,
-      name:rect('.name-left .name-type').left,eyebrow:rect('.name-left .eyebrow').left,
+      name:rect('.name-left .name-type').left,lede:rect('.arrival-lede').left,actions:rect('.arrival-lede .actions').bottom,
       base:b.top+Math.floor(last/(4*c.width))+1,foot:ghost.bottom,step,
       centered:Math.abs(ghost.left+ghost.width/2-b.left-b.width/2)<=1 && ghost.width<=b.width+2*step};
   });
   const detail=label+' '+JSON.stringify(result);
-  assert.ok(result.top>=0 && result.bottom<=result.fold,'still fold '+detail);
-  assert.ok(Math.abs(result.name-result.eyebrow)<=1,'still name '+detail);
+  // Both the actions and the whole portrait stay above the fold.
+  assert.ok(result.top>=0 && result.actions<=result.fold && result.bottom<=result.fold,'still fold '+detail);
+  assert.ok(Math.abs(result.name-result.lede)<=1,'still name '+detail);
   assert.ok(result.centered && result.foot<=result.base && result.base-result.foot<=result.step,'still ghost '+detail);
   console.log('PASS',detail);
 }
@@ -134,8 +102,8 @@ async function checkDissolves(page,label,model) {
       window.lensFrames.push(frame);
       // Stage publishes to the throttled card just after characterShare returns.
       queueMicrotask(()=>{
-        const pair=document.querySelector('[data-probabilities]').textContent.match(/\d\.\d\d/g);
-        frame.shown=Number(pair[Number(frame.character)]);
+        const share=Number(document.querySelector('.film').dataset.share);
+        frame.shown=frame.character ? share : 1-share;
       });
     });
     function park() {
@@ -150,8 +118,8 @@ async function checkDissolves(page,label,model) {
   await page.goto(base+'/?debug&lens');
   for (const pass of ['opening','return']) {
     if (pass==='return') {
-      await page.evaluate(()=>scrollTo(0,1400));
-      await page.waitForFunction(()=>scrollY===1400 && document.querySelector('.lens-ring').hidden &&
+      await page.evaluate(()=>scrollTo(0,900));
+      await page.waitForFunction(()=>scrollY===900 && document.querySelector('.lens-ring').hidden &&
         document.querySelector('.film').dataset.print==='specimen');
       await page.waitForTimeout(500);
       await page.evaluate(()=>{window.lensFrames=[];scrollTo(0,0);});
@@ -167,7 +135,7 @@ async function checkDissolves(page,label,model) {
     assert.ok(readings.length>=2 && readings.at(-1).character===(model==='character'),details);
     if (pass==='opening') assert.ok(readings.some(m=>m.intro<1),'missed reveal '+details);
     assert.ok(worst<=.05 && readings.every(m=>m.measured<=.5 && m.measured>=0),details);
-    assert.ok(minimum>=.5,'stale probability for the current print '+details);
+    assert.ok(minimum>=.5,'stale share for the current print '+details);
     console.log('PASS',details);
   }
 }
@@ -224,12 +192,15 @@ async function checkStaticCard(browser) {
   const page=await browser.newPage({javaScriptEnabled:false,viewport:{width:1440,height:900}});
   await page.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await page.goto(base);
-  assert.equal(await page.locator('.definition h2').innerText(),modelCard.title);
-  assert.deepEqual(await page.locator('.model-card dt').allTextContents(),[modelCard.model,modelCard.training,modelCard.task,modelCard.output]);
-  assert.deepEqual(await page.locator('.model-card dd').allInnerTexts(),[person.fullName,modelCard.trainingValue,arrival.gloss,readout.values(0)]);
+  // The whole introduction reads without JavaScript or animation.
+  assert.equal(await page.locator('#identity').textContent(),person.fullName);
+  assert.equal(await page.locator('.arrival-lede .headline').innerText(),arrival.field+' '+arrival.measurement);
+  assert.equal(await page.locator('.arrival-lede .support').innerText(),person.support);
+  assert.equal(await page.locator('.arrival-lede .current').innerText(),person.current);
+  assert.deepEqual(await page.locator('.arrival-lede a').evaluateAll(els=>els.map(el=>el.getAttribute('href'))),
+    ['#specimens','#contact']);
   assert.deepEqual(await page.locator('.name-type').allInnerTexts(),[arrival.first,arrival.last]);
   assert.equal(await page.locator('.name-type[data-painted]').count(),0);
-  await checkOutput(page);
   await page.close();
 }
 
@@ -261,10 +232,10 @@ async function checkNames(page,label) {
     const ink='rgb(215, 242, 100)';
     const visible=el=>{const r=el.getBoundingClientRect();return r.width && r.height && r.left<innerWidth &&
       r.right>0 && r.top<innerHeight && r.bottom>0 && el.checkVisibility({opacityProperty:true,visibilityProperty:true});};
-    const nodes=[...document.querySelectorAll('header *,#hero *, .arrival-notes *')].filter(visible);
+    const nodes=[...document.querySelectorAll('header *,#hero *')].filter(visible);
     const dom=nodes.filter(el=>{const css=getComputedStyle(el);return css.backgroundColor===ink ||
       (css.color===ink && [...el.childNodes].some(n=>n.nodeType===3 && n.textContent.trim()));});
-    return dom.length+Number(getComputedStyle(document.querySelector('.definition'),'::before').backgroundColor===ink)+
+    return dom.length+
       Number(visible(document.querySelector('.print-stage')))+window.nameDraws().filter(d=>d.lime).length;
   });
   assert.ok(accents<=4,label+' lime elements '+accents);
@@ -285,13 +256,13 @@ async function checkGhost(page) {
   assert.deepEqual(ghost.size,[16,21]);
   assert.deepEqual(ghost.colors,[0xff365217,0xff3e5c1f].sort());
   assert.ok(ghost.step>=ghost.min && ghost.filter==='pixelated');
-  const contrast=await page.locator('.definition').evaluate(el=>{
+  const contrast=await page.locator('.arrival-lede').evaluate(el=>{
     function y(rgb) { const c=rgb.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
       return .2126*c[0]+.7152*c[1]+.0722*c[2]; }
-    return Math.min(...[...el.querySelectorAll('h2,dt,dd,button')].map(node=>
+    return Math.min(...[...el.querySelectorAll('.headline,.support,.current,.textlink')].map(node=>
       (y(getComputedStyle(node).color.match(/\d+/g).slice(0,3).map(Number))+.05)/(y([31,92,62])+.05)));
   });
-  assert.ok(contrast>=4.5,'card contrast '+contrast);
+  assert.ok(contrast>=4.5,'introduction contrast '+contrast);
   const overlap=await page.evaluate(()=>{
     const gl=document.querySelector('.print-stage').getContext('webgl2');
     const draw=gl.drawArrays;
@@ -302,7 +273,7 @@ async function checkGhost(page) {
         gl.drawArrays=draw;
         let ink=0;
         const range=document.createRange();
-        const labels=document.createTreeWalker(document.querySelector('.definition'),NodeFilter.SHOW_TEXT);
+        const labels=document.createTreeWalker(document.querySelector('.arrival-lede'),NodeFilter.SHOW_TEXT);
         while(labels.nextNode()) {
           if(!labels.currentNode.textContent.trim()) continue;
           range.selectNodeContents(labels.currentNode);
@@ -318,7 +289,7 @@ async function checkGhost(page) {
       };
     });
   });
-  assert.equal(overlap,0,'portrait pixels inside model-card text');
+  assert.equal(overlap,0,'portrait pixels inside the introduction');
 }
 
 async function checkLens(page,model,requests,label) {
@@ -329,10 +300,9 @@ async function checkLens(page,model,requests,label) {
   });
   await page.mouse.move(point.x,point.y);
   await page.waitForFunction(()=>!document.querySelector('.lens-ring').hidden);
-  await page.waitForFunction(()=>!document.querySelector('[data-probabilities]').textContent.includes('1.00'));
+  await page.waitForFunction(()=>!['0.00','1.00'].includes(document.querySelector('.film').dataset.share));
   // Finish recording application reads before the pixel oracle reads its own references.
   if (label==='1440-specimen') await checkReadback(page,true);
-  await checkOutput(page);
   // Composite both reference prints from the very same pose, idle frame and
   // wake textures. Compare every fragment on each side of the real circle.
   const stats=await page.evaluate(()=>{
@@ -374,15 +344,14 @@ async function checkLens(page,model,requests,label) {
         }
         // Stage publishes the sampled share after its draw call returns.
         queueMicrotask(()=>{
-          const other=Number(document.querySelector('[data-probabilities]').textContent.match(chosen ?
-            /p\(specimen\) ([\d.]+)/ : /p\(character\) ([\d.]+)/)[1]);
+          const share=Number(document.querySelector('.film').dataset.share), other=chosen ? 1-share : share;
           resolve({wrong,swapped,share:interior/both,readout:other});
         });
       };
     });
   });
   assert.ok(stats.wrong<=2 && stats.swapped>100 && stats.share>0,JSON.stringify(stats));
-  // The DOM samples at most ten times per second and rounds to hundredths.
+  // The attribute rounds to hundredths.
   assert.ok(Math.abs(stats.share-stats.readout)<=.015,JSON.stringify(stats));
   await shot(page,label+'-lens');
   await page.mouse.move(15,20);
@@ -436,57 +405,9 @@ async function sealSettles(page, model) {
   console.log('PASS',page.viewportSize().width,model,'seal settled in',Math.ceil(result.lastChange),'ms');
 }
 
-async function picks(page,count,motion,label) {
-  await page.evaluate(()=>{
-    let state=91;window.drawnChoices=[];
-    const original=crypto.getRandomValues.bind(crypto);
-    crypto.getRandomValues=bytes=>{
-      if (!(bytes instanceof Uint8Array) || bytes.length!==1) return original(bytes);
-      state=(Math.imul(state,1664525)+1013904223)>>>0;
-      bytes[0]=state>>>24;
-      window.drawnChoices.push(bytes[0]<128?'specimen':'character');
-      return bytes;
-    };
-  });
-  const button=page.getByRole('button',{name:readout.pick,exact:true});
-  const outcomes=new Set(), drawn=new Set();
-  for(let i=0;i<count || (captures && outcomes.size<2);i++) {
-    assert.ok(i<32,'missing pick outcome');
-    const previous=await page.locator('html').getAttribute('data-model');
-    await button.evaluate(b=>{
-      window.pickStart=window.pairs.length;
-      document.addEventListener('click',()=>{window.pickDisabled=b.disabled;},{once:true});
-    });
-    await button.click();
-    const run=await page.evaluate(()=>({disabled:window.pickDisabled,start:window.pickStart}));
-    assert.equal(run.disabled,motion);
-    if(motion && i===0) {
-      await page.waitForFunction(n=>window.pairs.length>=n+2,run.start);
-      await shot(page,label+'-inference');
-    }
-    await page.waitForFunction(i=>window.drawnChoices.length===i+1 && !document.querySelector('.model-output button').disabled,i);
-    const picked=await page.evaluate(()=>window.drawnChoices.at(-1));
-    const changed=picked!==previous;
-    assert.equal(await page.locator('html').getAttribute('data-model'),picked);
-    assert.equal(await page.evaluate(()=>localStorage.getItem('portrait-model')),picked);
-    assert.equal(await page.locator('.model-output [aria-live]').textContent(),readout.announce(picked,changed));
-    await page.waitForFunction(expected=>document.querySelector('[data-probabilities]').textContent===expected,readout.values(picked==='character'?100:0));
-    if(!outcomes.has(changed)) await shot(page,label+(changed?'-picked':'-kept'));
-    outcomes.add(changed);drawn.add(picked);
-  }
-  if(count===20) assert.ok(outcomes.size===2 && drawn.size===2);
-  const samples=await page.evaluate(()=>window.pairs);
-  assert.ok(samples.every(s=>{
-    const m=/^p\(specimen\) (\d\.\d\d)\np\(character\) (\d\.\d\d)$/.exec(s);
-    return m && Math.round(Number(m[1])*100)+Math.round(Number(m[2])*100)===100;
-  }));
-  const times=await page.evaluate(()=>window.writeTimes);
-  assert.ok(times.every((t,i)=>i<10 || t-times[i-10]>=999),'more than ten readout writes per second');
-}
-
 async function scrollPass(page,model) {
   if(!captures) return;
-  await page.locator('.header-tools button[value='+model+']').evaluate(b=>b.click());
+  await page.locator('.print-controls button[value='+model+']').evaluate(b=>b.click());
   const sections=await page.locator('[data-scene]').all();
   for (const section of [...sections,...sections.reverse()]) {
     await section.evaluate(el=>el.scrollIntoView({behavior:'instant'}));await page.waitForTimeout(140);
@@ -507,8 +428,6 @@ async function stillHero(options,model,label) {
     getComputedStyle(el).backgroundImage.includes('image/png') && getComputedStyle(el.firstElementChild).opacity==='0'));
   assert.ok(impression);
   await checkStillPlacement(page,label);
-  await checkOutput(page);
-  assert.equal(await page.locator('[data-probabilities]').textContent(),readout.values(model==='character'?100:0));
   await shot(page,label+'-still');
   await page.locator('.name-right .name-type').hover();await shot(page,label+'-chen');
   const dock=page.locator('[data-dock=arrive]');
@@ -526,7 +445,6 @@ async function stillHero(options,model,label) {
   assert.deepEqual(staticTones,[0xff365217,0xff3e5c1f].sort(),label+' static ghost tones');
   assert.ok(await page.locator('.lens-ring').isHidden());
   assert.deepEqual(await page.evaluate(()=>window.heroContexts()),[]);
-  await picks(page,3,false,label);
   await scrollPass(page,model);
   await page.close();
 }
@@ -555,22 +473,19 @@ try {
     await page.locator('.name-type canvas').first().waitFor();
     await page.waitForTimeout(2300);
     await shot(page,label+'-rest');
-    await checkOutput(page);
-    if (label==='1440-specimen') {
+      if (label==='1440-specimen') {
       await page.mouse.move(15,20);
       await Promise.all([checkReadback(page,false),checkNeighbors(page)]);
     }
-    assert.equal(await page.locator('[data-probabilities]').textContent(),readout.values(model==='character'?100:0));
     await checkNames(page,label);
     await checkGhost(page);
     await checkLens(page,model,requests,label);
-    await picks(page,width===1440 && model==='specimen'?20:3,true,label);
-    await page.locator('.header-tools button[value=character]').evaluate(b=>b.click());
-    await page.evaluate(()=>scrollTo(0,.61*(document.querySelector('.opening').offsetHeight-innerHeight)));
+    await page.locator('.print-controls button[value=character]').evaluate(b=>b.click());
+    await page.evaluate(()=>scrollTo(0,.4436*(document.querySelector('.opening').offsetHeight-innerHeight)));
     await page.locator('.film[data-print=specimen]').waitFor();
-    await page.waitForFunction(()=>[...document.querySelectorAll('.proof-pins li a')].filter(a=>getComputedStyle(a).pointerEvents==='auto').length===6);
+    await page.waitForFunction(()=>[...document.querySelectorAll('.proof-pins li a')].filter(a=>getComputedStyle(a).pointerEvents==='auto').length===1);
     assert.ok(await page.locator('.lens-ring').isHidden());
-    await page.locator('.header-tools button[value='+model+']').evaluate(b=>b.click());
+    await page.locator('.print-controls button[value='+model+']').evaluate(b=>b.click());
     await page.evaluate(()=>scrollTo(0,0));
     await page.locator('.film[data-print='+model+']').waitFor();
     await sealSettles(page,model);

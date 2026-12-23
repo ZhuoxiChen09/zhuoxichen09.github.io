@@ -9,7 +9,7 @@ import {
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { Link } from 'react-router';
 import SpecimenSheet, { poster } from './SpecimenSheet';
-import { glyph, also, limits, specimens, ui, type Specimen } from '../content';
+import { glyph, also, specimens, ui, type Specimen } from '../content';
 import { ArchiveBridge, ordinary } from '../lib/archive';
 import type { Archive, Hover, Mode } from '../engine/Archive';
 import ArchiveCursor from './ArchiveCursor';
@@ -276,7 +276,7 @@ export default function Specimens() {
                     loading="lazy"
                   />
                   <span>
-                    <small>{ui.indexNumber(i, s.evidence[0][1])}</small>
+                    <small>{ui.indexNumber(i, s.topic)}</small>
                     <strong>{s.title}</strong>
                   </span>
                 </>
@@ -390,14 +390,6 @@ export default function Specimens() {
           </p>
         ))}
       </div>
-      <aside className="limits-note">
-        <h3>{ui.limitsHeading}</h3>
-        <ul>
-          {limits.map((l) => (
-            <li key={l}>{l}</li>
-          ))}
-        </ul>
-      </aside>
     </section>
   );
 }

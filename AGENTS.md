@@ -9,7 +9,7 @@ The personal site of **Zhuoxi (Derrick) Chen**, served at https://zhuoxichen09.g
 1. A 2027 new-grad ML / data / backend recruiter, who should reach the name, role, numbers, projects and CV in under a minute.
 2. An MS/PhD reader, who opens a case and finds Question, Method, Evidence and Limits.
 
-**Stack:** React 19, Vite, TypeScript, three `0.187.0`, `motion`, Tailwind 4. Routes: `/`, `/work/:slug`, `/cv`, 404.
+**Stack:** React 19, Vite, TypeScript, three `0.187.0`, `motion`, Tailwind 4. Routes: `/`, `/work/:slug`, 404. `/cv` and retired cases forward to a section of the home page.
 
 ## 2. Which document wins
 
@@ -31,6 +31,7 @@ The visual reference is `docs/design-review/v3/index.html`. Serve `docs/design-r
 - Do not invent or round claims. 0.663 stays 0.663. Do not add metrics, testimonials, an email address, employers or company sites. Case Limits are mandatory.
 - Signalor: no customer data, tenant names, payloads or link to a private repo. ImageJ: no animal-identifying images.
 - `person.email` stays empty. The owner removed the address on 1 Dec 2026. A `materials/inbox/contact-email.txt` left on a PC is not a request to show it: only the owner's message in your session can bring an email back.
+- Owner decisions, 23 Dec 2026: Measure shows one comparison instead of six readings; the model card and compass are gone; no résumé file or résumé link is published; the Signalor entry stays general and names no internal systems; NoCrastination reads "Led a team of eight students".
 - An Aside room with no items is not shown, and the Aside section is not shown while all three are empty (owner, 14 Dec 2026). Rooms fill only from items the owner supplies. Never fill them with stock or generated content.
 
 **Dependencies and engine**

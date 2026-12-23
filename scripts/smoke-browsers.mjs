@@ -44,13 +44,13 @@ async function landing(page, width, stored = null) {
     assert.ok(await poster.evaluate(img => img.naturalWidth > 0 && getComputedStyle(img).opacity === '1'));
   }
   const pressed = await page.locator('.model-switch [aria-pressed=true]').evaluateAll(buttons => buttons.map(b => b.value));
-  assert.deepEqual(pressed, [model, model], 'desktop and mobile portrait switches');
+  assert.deepEqual(pressed, [model], 'portrait switch');
   assert.equal(await page.evaluate(() => localStorage.getItem('portrait-model')), stored, 'saved portrait choice');
 
   const hrefs = selector => page.locator(selector).evaluateAll(links => links.map(a => a.getAttribute('href')));
   const pins = await hrefs('#proof a[href]');
   const covers = await hrefs('.plate-cover[href]');
-  assert.equal(pins.length, 6);
+  assert.equal(pins.length, proof.length);
   assert.equal(covers.length, 6);
   assert.deepEqual(pins, proof.map(p => p.href));
   assert.deepEqual(covers, specimens.map(s => '/work/' + s.slug));

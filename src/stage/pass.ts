@@ -1,4 +1,4 @@
-import { arrival, forwardPass } from '../content';
+import { arrival } from '../content';
 import { selectedModel, type Model } from './model';
 import { enteredInMotion, motionQuery } from './query';
 
@@ -15,13 +15,6 @@ function beatAt(t: number) {
   if (t < 1.50) return 'conv';
   if (t < 1.85) return 'flatten';
   return 'output';
-}
-
-function label(t: number) {
-  if (t < .80) return forwardPass.input;
-  if (t < 1.50) return forwardPass.conv(t < 1 ? 1 : t < 1.2 ? 2 : 3);
-  if (t < 1.85) return forwardPass.flatten;
-  return forwardPass.output(t < 2.25 ? 'character' : 'specimen');
 }
 
 export function passTimeline(button: HTMLButtonElement, query: URLSearchParams, resuming: boolean) {
@@ -87,8 +80,8 @@ export function passTimeline(button: HTMLButtonElement, query: URLSearchParams, 
       began = performance.now();
       active = true;
       try { sessionStorage.setItem(key,'seen'); } catch { /* Replay also works without storage. */ }
-      button.textContent = forwardPass.skip;
-      button.setAttribute('aria-label',forwardPass.skipLabel);
+      button.textContent = arrival.skip;
+      button.setAttribute('aria-label',arrival.skipLabel);
     },
     // Measure from navigation's monotonic clock even if the renderer misses frames.
     tick() {
@@ -100,8 +93,7 @@ export function passTimeline(button: HTMLButtonElement, query: URLSearchParams, 
       const output = !skipped && !done && time>=1.85;
       const share = model==='character' ? 1 : output ? Math.min(1,(2.60-time)/.35) : 0;
       const flight = !skipped && !done && (!output || share>=.5);
-      const frame = {time,model,manual,skipped,fade,done,output,share,flight,
-        heading:done ? undefined : label(time)};
+      const frame = {time,model,manual,skipped,fade,done,output,share,flight};
       if (done) finish();
       return frame;
     },

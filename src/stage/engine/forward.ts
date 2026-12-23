@@ -8,12 +8,15 @@ export interface PassView {
   time: number;
   block: number;
   head: number;
+  cx: number;
   eye: number;
   keep: Rect[];
 }
 
 const squares = `
 uniform vec2 viewport;
+// The figure's own axis. The introduction sits beside it.
+uniform float cx;
 uniform float seconds;
 flat out vec4 paint;
 const vec3 deep = ${ink(INKS.deep)}, green = ${ink(INKS.ink)};
@@ -32,8 +35,8 @@ ${squares}
 void main() {
   ivec2 site = ivec2(gl_InstanceID%16,gl_InstanceID/16);
   float gray = texelFetch(uGhost,site,0).r;
-  vec2 axis = vec2(viewport.x*.5,eye);
-  vec2 origin = vec2(viewport.x*.5,viewport.y) + block*(vec2(site)-vec2(7.5,20.5));
+  vec2 axis = vec2(cx,eye);
+  vec2 origin = vec2(cx,viewport.y) + block*(vec2(site)-vec2(7.5,20.5));
   vec2 ray = origin-axis;
   float seed = fract(float(gl_InstanceID)*.618034);
   float stagger = .8*(1.-min(1.,length(ray)/(block*14.)))+.2*seed;
@@ -53,7 +56,7 @@ void main() {
 const column = `
 uniform float head, eye;
 vec2 slot(float order) {
-  return vec2(.5*viewport.x,eye+head*(.13+1.30*(order-.5)));
+  return vec2(cx,eye+head*(.13+1.30*(order-.5)));
 }`;
 
 const mapVS = `#version 300 es
@@ -75,7 +78,7 @@ void main() {
   float angle = depth*.28;
   float distanceToCamera = 3.4*head;
   float perspective = distanceToCamera/(distanceToCamera+depth*head-local.y*sin(angle));
-  vec2 axis = vec2(viewport.x*.5,eye+head*(.14-.27*depth));
+  vec2 axis = vec2(cx,eye+head*(.14-.27*depth));
   vec2 plane = axis+vec2(local.x,local.y*cos(angle))*perspective;
   vec2 pos = mix(plane,slot(order),flatten);
   float arc = 4.*flatten*(1.-flatten);
@@ -100,7 +103,7 @@ void main() {
   if (paint.a<.5) {gl_Position=vec4(2.,2.,0.,1.); return;}
   vec2 dest=(vec2(site)+.5)*cell;
   dest.y=viewport.y-dest.y;
-  vec2 relative = (dest-vec2(.5*viewport.x,eye))/head;
+  vec2 relative = (dest-vec2(cx,eye))/head;
   vec2 region = clamp(floor(16.*relative+vec2(8.,9.)),vec2(0.),vec2(15.,20.));
   float order=(region.y*16.+region.x+.5)/336.;
   vec2 start=slot(order);
@@ -180,6 +183,7 @@ export function forwardRenderer(gl: WebGL2RenderingContext) {
     gl.uniform1f(u.pitch,PRINT.cellCss);
     gl.uniform1f(u.seconds,view.time);
     gl.uniform1f(u.eye,view.eye);
+    gl.uniform1f(u.cx,view.cx);
     if (program===unfold) {
       gl.uniform1f(u.head,view.head);
       gl.uniform1f(u.cell,cell);

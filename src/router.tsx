@@ -1,8 +1,7 @@
 import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
-import CvPage from './components/CvPage';
 import NotFound from './components/NotFound';
-import HeroSlot, { ArrivalNotes } from './components/HeroSlot';
+import HeroSlot from './components/HeroSlot';
 import Proof from './components/Proof';
 import Specimens from './components/Specimens';
 import Experience from './components/Experience';
@@ -15,6 +14,7 @@ import './stage/sheet.css';
 import './stage/shelf.css';
 import './stage/rooms.css';
 import './stage/letter.css';
+import { moved } from './content';
 import { motionQuery, printContext } from './stage/query';
 import { consumeLandingPosition, rememberLanding } from './lib/landing-reload';
 const CasePage = lazy(() => import('./components/CasePage'));
@@ -22,7 +22,7 @@ const CasePage = lazy(() => import('./components/CasePage'));
 function Shelf() {
   return <div className="frame"><Specimens /></div>;
 }
-function Roles() { return <Experience ledger />; }
+function Roles() { return <Experience />; }
 function Study() {
   return <div className="frame study-rooms"><Education plate /><Aside /></div>;
 }
@@ -118,7 +118,7 @@ function Landing() {
   return (
     <div className="film" ref={film}>
       <canvas className="print-stage" aria-hidden="true" />
-      <div className="opening"><div className="opening-pin">{blocks.slice(0,2)}<ArrivalNotes /></div></div>
+      <div className="opening"><div className="opening-pin">{blocks.slice(0,2)}</div></div>
       {blocks.slice(2)}
     </div>
   );
@@ -127,9 +127,9 @@ export function RouterView({ path }: { path?: string }) {
   return (
     <Routes location={path}>
       <Route path="/" element={<Landing />} />
+      {Object.entries(moved).map(([from, to]) => <Route key={from} path={from} element={<Navigate to={to} replace />} />)}
       <Route path="/work" element={<Navigate to="/#specimens" replace />} />
       <Route path="/work/:slug" element={<Suspense fallback={null}><CasePage /></Suspense>} />
-      <Route path="/cv" element={<CvPage />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

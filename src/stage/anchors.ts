@@ -23,9 +23,8 @@ export function measurePins(root: HTMLElement) {
     links.forEach((li,i)=>{
       const reveal = beat(p,.24+i*.044,.34+i*.05)*fade;
       const anchor=projectAnchor(info.anchors[landmarks[i]],yaw,pitch,roll,chestYaw,info.nod,view);
-      // Floor only the facing response. The scroll reveal still fades to zero.
-      const labelOpacity = Math.max(.84, .42 + .58 * anchor.visibility);
-      li.style.setProperty('--pin-opacity',String(reveal * labelOpacity));
+      // The reading stays fully opaque while the head turns. Only its marker fades.
+      li.style.setProperty('--pin-opacity',String(reveal));
       li.style.pointerEvents=reveal>.3?'auto':'none';
       const group=groups[i];
       const rect=labels[i].getBoundingClientRect();

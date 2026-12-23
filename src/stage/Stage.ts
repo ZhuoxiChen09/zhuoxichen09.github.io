@@ -1,8 +1,8 @@
 import { LIGHT, REST, NECK, lightDirection } from './engine/look';
 import { clickRings, scanBand } from './engine/effects';
 import { spring, unit } from './engine/motion';
-import { arrival, models } from '../content';
-import { selectedModel, modelEvent, reportPrint } from './model';
+import { experience } from '../content';
+import { selectedModel, modelEvent } from './model';
 import type { Character } from './character';
 import { letterPlayback } from './letter';
 import { makePrint } from './print';
@@ -13,7 +13,7 @@ import type { BustInfo } from './deform';
 import { camera, project } from './engine/camera';
 import { box, characterRect, dockedLayout, heroLayout, imageRect, roomDock, type RoomPose } from './engine/layout';
 import { measurePins } from './anchors';
-import { progress, beat } from './scenes';
+import { openingProgress, openingScroll, beat } from './scenes';
 import { nextFrame, cancelFrame } from './clock';
 import { motionQuery } from './query';
 import { passTimeline } from './pass';
@@ -47,9 +47,11 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   const syncPins = measurePins(root);
   const leaders = opening.querySelector<SVGSVGElement>('.pin-leaders')!;
   let labelsOnly = false;
-  const readout = root.querySelector<HTMLElement>('[data-heading]')!;
-  const needle = root.querySelector<HTMLElement>('.heading-needle')!;
-  const nodIndicator = root.querySelector<HTMLElement>('.nod-indicator')!;
+  // How much of the print is the cartoon. Styles and checks read it from the film.
+  function reportShare(share: number) {
+    const value = share.toFixed(2);
+    if (root.dataset.share !== value) root.dataset.share = value;
+  }
   const motion = matchMedia(motionQuery);
   const events = new AbortController();
   const opts = { signal: events.signal };
@@ -139,7 +141,6 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     scanRequest = residentMesh((bytes,total)=>{
       if (token!==generation || root.dataset.stage==='on') return;
       root.dataset.meshProgress=String(bytes/total);
-      readout.textContent=arrival.loading(Math.round(100*bytes/total));
     }).then(data=>{
       if (generation!==token || !print) return;
       print.useMesh(data); scanReady=true; mesh=data.info;
@@ -235,7 +236,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     const elapsed = Math.max(0, (time - last) / 1000);
     const dt = Math.min(0.05, elapsed);
     last = time;
-    const p = progress(opening.getBoundingClientRect());
+    const p = openingProgress(opening.getBoundingClientRect());
     const intro = introStart === undefined ? 1 : Math.min(1, Math.max(0,(time-introStart)/1100));
     if (introStart!==undefined && intro>=1) {
       introStart = undefined;
@@ -246,7 +247,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     wasHolding = hold;
     const idle = !fixedPose && (hold || time-lastMove>=3400);
     const {cx,eyeY} = layout.hero;
-    const u = fixedPose ? 0 : unit((pointer[0]-cx)/(width/2));
+    const u = fixedPose ? 0 : unit((pointer[0]-cx)/(pointer[0]<cx ? cx : width-cx));
     const v = fixedPose ? 0 : unit((pointer[1]-eyeY)/(pointer[1]<eyeY ? eyeY : height-eyeY));
     const light = lightDirection(LIGHT.azimuth + lampX(idle ? 0 : .45*u, elapsed),
       LIGHT.elevation + lampY(idle ? 0 : -.25*v, elapsed));
@@ -314,7 +315,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       if (previousRole !== -1) { scanner.start(time,450,'role'); lastScan=time; }
       previousRole = index;
     } else if (!inLedger) previousRole = -1;
-    const roleTarget = inLedger ? (index - 3) * Math.PI / 36 : 0;
+    const roleTarget = inLedger ? (index - (experience.length - 1) / 2) * Math.PI / 36 : 0;
     const roleYaw = followRole(roleTarget, elapsed);
     let pose = {...layout.hero};
     let roomDissolve = 0;
@@ -430,17 +431,12 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       backdrop.draw(time);
     }
     const flight = openingFrame && (openingFrame.flight || gridBust)
-      ? {time:openingFrame.time,block,eye:eyeY,head:pose.headPx,keep:layout.passCopy} : undefined;
+      ? {time:openingFrame.time,block,cx,eye:eyeY,head:pose.headPx,keep:layout.passCopy} : undefined;
     const reveal = replayBust ? 1-modelDissolve : docked || p>=.08 ? 1 : intro;
     print.render({character:tile,cartoon,lens,pass:flight,intro:reveal,band,pose,view,rect,keep,
       yaw:renderedYaw,pitch:renderedPitch,roll:renderedRoll,chestYaw,light:seal ? sealLight : light,
       rings:rings.frame(time),dissolve:Math.max(dissolve,roomDissolve,modelDissolve),cellCss,seal},time);
-    reportPrint(openingFrame && !openingFrame.skipped ? openingFrame.share : print.characterShare());
-    const degrees = Math.round(renderedYaw * 180 / Math.PI);
-    needle.style.transform = 'rotate(' + degrees + 'deg)';
-    nodIndicator.style.transform = 'translateY('+(-Math.sign(nod)*Math.round(Math.abs(nod)*8/.16))+'px)';
-    const heading = openingFrame?.heading ?? (tile ? (tile.asset.yaw ? models.follow : models.idle) : arrival.heading(degrees, idle));
-    if (readout.textContent !== heading) readout.textContent = heading;
+    reportShare(openingFrame && !openingFrame.skipped ? openingFrame.share : print.characterShare());
     frame = nextFrame(renderFrame);
   }
   function prepareOpening() {
@@ -482,8 +478,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   }
   function leaveOpening() {
     if (pass.active) {
-      reportPrint(Number(selectedModel()==='character'));
-      readout.textContent=selectedModel()==='character' ? models.idle : arrival.heading(Math.round(REST.yaw*180/Math.PI),true);
+      reportShare(Number(selectedModel()==='character'));
     }
     pass.cancel();
     clearOpening();
@@ -509,6 +504,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     root.dataset.source = 'still';
     delete root.dataset.meshProgress;
     delete root.dataset.print;
+    delete root.dataset.share;
     modelMix=undefined;
     labelsOnly=false;
     leaders.style.removeProperty('visibility');
@@ -550,7 +546,6 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
       }
       const loading = (fraction: number) => {
         root.dataset.meshProgress = String(fraction);
-        readout.textContent = selectedModel()==='character' ? models.idle : arrival.loading(Math.round(100*Number(root.dataset.meshProgress)));
       };
       loading(0);
       if (characterFirst) {
@@ -577,7 +572,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     schedule();
   },opts);
   function enterDock() {
-    if (!fine.matches || !motion.matches || fixedPose || progress(opening.getBoundingClientRect())>=.16) return;
+    if (!fine.matches || !motion.matches || fixedPose || openingProgress(opening.getBoundingClientRect())>=.16) return;
     lensRequested=true; prepareCharacter();
     if (print && selectedModel()==='character') void prepareScan();
   }
@@ -607,7 +602,7 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
   window.addEventListener('wheel',pass.skip,{...opts,passive:true});
   window.addEventListener('scroll',pass.skip,opts);
   const skipControl = (e: Event) => {
-    if (e.target instanceof Element && e.target.closest('.model-switch,.model-output button')) pass.skip();
+    if (e.target instanceof Element && e.target.closest('.model-switch')) pass.skip();
   };
   window.addEventListener('click',skipControl,{...opts,capture:true});
   window.addEventListener('pointerdown',skipControl,opts);
@@ -624,13 +619,13 @@ export function mountStage(root: HTMLElement, resuming = false, openingPointer?:
     (e) => {
       if (!print || !(e.target instanceof HTMLElement)) return;
       const rect = opening.getBoundingClientRect();
-      const p = progress(rect);
+      const p = openingProgress(rect);
       const proof = !!e.target.closest('#proof');
       if (proof) revealFocusedProof();
       if ((proof && (p < 0.6 || p > 0.65)) || (!proof && p > 0.08))
         window.scrollTo(
           0,
-          scrollY + rect.top + (proof ? 0.61 : 0) * (rect.height - innerHeight)
+          scrollY + rect.top + (proof ? openingScroll(0.61) : 0) * (rect.height - innerHeight)
         );
     },
     opts

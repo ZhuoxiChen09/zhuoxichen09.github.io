@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import type { MouseEventHandler } from 'react';
-import { ui, type Specimen } from '../content';
+import { glyph, ui, type Specimen } from '../content';
 import { RollText } from './RollText';
 
 export function poster(item: Specimen) {
@@ -40,16 +40,17 @@ export default function SpecimenSheet({
           )}
         </Link>
       </h3>
-      <p className="sheet-question">{item.question}</p>
-      <dl>
-        {item.evidence.slice(0, 2).map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <p className="sheet-question">{item.summary}</p>
+      {item.result && (
+        <p className="sheet-result">
+          <strong>{item.result.value}</strong> {item.result.versus}
+          <small>{item.result.note}</small>
+        </p>
+      )}
       <div className="sheet-links">
+        {item.action && (
+          <a className="sheet-action" href={item.action.href}>{item.action.label} {glyph.outbound}</a>
+        )}
         <Link to={href} state={state} onClick={onOpen}>
           {ui.openCase}
         </Link>

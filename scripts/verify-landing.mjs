@@ -30,6 +30,18 @@ try {
   process.exit(2);
 }
 
+// The opening remaps scroll so a three-screen runway keeps the authored beats.
+const scenes = ts.transpileModule(readFileSync('src/stage/scenes.ts', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const { openingScroll } = await import('data:text/javascript,' + encodeURIComponent(scenes));
+const measureAt = openingScroll(.61);
+// The portrait's axis at 1440 px. Pointer checks are written around it.
+const axis1440 = 1440 * .71;
+const pins = content.proof.length;
+// Full turn at either edge of the window, measured from the portrait's own axis.
+const turnAt = (x,axis,width) => { const u=(x-axis)/(x<axis ? axis : width-axis); return 1.25*Math.sign(u)*Math.abs(u)**1.3; };
+
 const port = 4179;
 const base = 'http://localhost:' + port;
 const server = await preview({ preview: { port, strictPort: true } });
@@ -106,13 +118,15 @@ async function frozen(browser, label, options) {
   // innerText reflects CSS text-transform, so compare case-insensitively.
   const text = found.text.toLowerCase();
   const has = (s) => text.includes(String(s).toLowerCase());
-  check(found.h1.some((h) => h.includes(content.person.legalName)), `${label}: name in an h1`);
+  check(found.h1.some((h) => h.includes(content.person.fullName)), `${label}: name in an h1`);
   const proofMissing = content.proof.filter((p) => !has(p.value) || !found.links.includes(p.href));
-  check(!proofMissing.length, `${label}: six proof values shown as links` + (proofMissing.length ? ' · missing ' + proofMissing.map((p) => p.value).join(', ') : ''));
+  check(!proofMissing.length, `${label}: every proof value shown as a link` + (proofMissing.length ? ' · missing ' + proofMissing.map((p) => p.value).join(', ') : ''));
   const specMissing = content.specimens.filter((s) => !found.allLinks.includes('/work/' + s.slug));
-  check(!specMissing.length, `${label}: six specimen links` + (specMissing.length ? ' · missing ' + specMissing.map((s) => s.slug).join(', ') : ''));
+  check(!specMissing.length, `${label}: every project link` + (specMissing.length ? ' · missing ' + specMissing.map((s) => s.slug).join(', ') : ''));
   const roleMissing = content.experience.filter((r) => !has(r.org) || !has(r.dates));
   check(!roleMissing.length, `${label}: every role with its dates` + (roleMissing.length ? ' · missing ' + roleMissing.map((r) => r.org).join(', ') : ''));
+  const leadMissing = content.leadership.filter((r) => !has(r.org) || !has(r.dates));
+  check(!leadMissing.length, `${label}: leadership and teaching with dates`);
   check(has(content.education.school), `${label}: education`);
   check(content.socials.every((s) => found.links.includes(s.href)), `${label}: contact links`);
   check(found.overflow <= 0, `${label}: no horizontal scroll (${found.overflow}px)`);
@@ -131,19 +145,25 @@ async function arrivalGap(browser) {
     const gap = await page.evaluate(() => {
       const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
       const canvas = document.querySelector('.print-stage'), gl = canvas.getContext('webgl2');
-      const left = rect('.name-left .name-type'), right = rect('.name-right .name-type');
+      const row = ['.name-left .name-type','.name-right .name-type'].map(rect);
       const dpr = canvas.width/canvas.clientWidth;
-      const top = Math.floor(dpr*Math.min(left.top,right.top));
-      const bottom = Math.ceil(dpr*Math.max(left.bottom,right.bottom));
+      const top = Math.floor(dpr*Math.min(...row.map(r=>r.top)));
+      const bottom = Math.ceil(dpr*Math.max(...row.map(r=>r.bottom)));
       const pixels = new Uint8Array(canvas.width*(bottom-top)*4);
       window.__stage.probe();
       gl.readPixels(0,canvas.height-bottom,canvas.width,bottom-top,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
-      let first = Infinity, last = -Infinity;
+      let first = Infinity;
       for (let i=3; i<pixels.length; i+=4) if (pixels[i]) {
         const x = ((i-3)/4)%canvas.width;
-        first = Math.min(first,x); last = Math.max(last,x);
+        first = Math.min(first,x);
       }
-      return Number.isFinite(first) ? Math.min(first/dpr-left.right,right.left-(last+1)/dpr) : -1;
+      if (Number.isFinite(first)) return first/dpr-Math.max(...row.map(r=>r.right));
+      // On a narrower screen the head starts below the name: measure down to it.
+      const {width,height} = canvas, below = new Uint8Array(width*(height-bottom)*4);
+      gl.readPixels(0,0,width,height-bottom,gl.RGBA,gl.UNSIGNED_BYTE,below);
+      for (let i=below.length-1; i>0; i-=4) if (below[i])
+        return (height-bottom-1-Math.floor((i-3)/4/width))/dpr;
+      return -1;
     });
     check(gap >= 16, width + 'px: smallest name–figure gap ' + gap.toFixed(2) + 'px');
     await page.close();
@@ -198,7 +218,7 @@ async function bustChecks(browser) {
       if (peak/255>=.5 || frames===2) probe.wake = {peak:peak/255,frames,observed};
     }
     addEventListener('pointermove',e => {
-      if (probe.drawTimes && probe.sweepEnd===undefined && e.clientX===974) {
+      if (probe.drawTimes && probe.sweepEnd===undefined && e.clientX===1276) {
         probe.sweepEnd = e.timeStamp;
         probe.frames = 0;
         // The previous eleven inputs can already have raised the field.
@@ -273,13 +293,13 @@ async function bustChecks(browser) {
     ...performance.getEntriesByType('resource')].reduce((sum,e) => sum + e.transferSize, 0));
   check(bytes >= bin.length && bytes <= 4_000_000, 'cold desktop first load: ' + bytes + ' transfer bytes');
   await printChecks(page,indices,landmarks);
-  await page.locator('.opening').evaluate(el => scrollTo(0,(el.offsetHeight-innerHeight)*.61));
-  await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.proof-readout')).opacity)>.99);
+  await page.locator('.opening').evaluate((el,at) => scrollTo(0,(el.offsetHeight-innerHeight)*at),measureAt);
+  await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.proof-pins li')).opacity)>.99);
   const neutral=await page.evaluate(async()=>{
     const gl=document.querySelector('.print-stage').getContext('webgl2'), {lit}=window.bustProbe;
     const read=()=>['uTurn','uPitch','uRoll'].map(key=>gl.getUniform(lit,gl.getUniformLocation(lit,key)));
     const eye=window.__stage.probe().eyeY;
-    const center=()=>dispatchEvent(new PointerEvent('pointermove',{clientX:innerWidth/2,clientY:eye,pointerType:'mouse'}));
+    const center=()=>dispatchEvent(new PointerEvent('pointermove',{clientX:window.__stage.placement().css[0],clientY:eye,pointerType:'mouse'}));
     center();
     const start=performance.now();
     do { await window.nextPrint(); } while (document.timeline.currentTime-start<5000);
@@ -294,14 +314,14 @@ async function bustChecks(browser) {
   const readoutClear = await page.evaluate(() => {
     const { keepOutPainted } = window.__stage.probe();
     const canvas = document.querySelector('.print-stage'), gl = canvas.getContext('webgl2');
-    const rect = document.querySelector('.proof-readout').getBoundingClientRect();
+    const rect = document.querySelector('.proof-pins a').getBoundingClientRect();
     const x = Math.floor(rect.left), y = Math.floor(rect.top);
     const w = Math.ceil(rect.right)-x, h = Math.ceil(rect.bottom)-y;
     const pixels = new Uint8Array(w*h*4);
     gl.readPixels(x,canvas.height-y-h,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
     return keepOutPainted===0 && !pixels.some((v,i) => i%4===3 && v!==0);
   });
-  check(readoutClear,'Measure: the evidence caption clears the printed chest');
+  check(readoutClear,'Measure: the comparison clears the printed figure');
   for (const x of [20,1420]) {
     await page.mouse.move(x,400);
     await page.waitForFunction(sign => {
@@ -310,15 +330,16 @@ async function bustChecks(browser) {
     }, x < 720 ? -1 : 1);
     const result = await pinProjection(page,indices);
     check(result.pixels < .1 && result.opacity < .001,
-      'six pins during ' + (x<720?'left':'right') + ' turn: GPU error ' + result.pixels.toFixed(3) +
+      'pins during ' + (x<720?'left':'right') + ' turn: GPU error ' + result.pixels.toFixed(3) +
       'px, label opacity error ' + result.opacity.toFixed(5));
-    check(result.markers && result.leaders<.001,'six lime ring-and-dot pairs, leader opacity error '+result.leaders.toFixed(5));
+    check(result.markers && result.leaders<.001,'lime ring-and-dot pairs, leader opacity error '+result.leaders.toFixed(5));
   }
   // Reuse the independent GPU corner projection with Character preferred on Measure.
-  await page.getByRole('button',{name:'Character',exact:true}).click();
+  // The switch belongs to the first screen. A DOM click keeps the page on Measure.
+  await page.locator('.print-controls button[value=character]').evaluate(b=>b.click());
   await page.waitForFunction(()=>document.documentElement.dataset.model==='character' && document.querySelector('.film').dataset.print==='specimen');
   await rolledCorners(page,indices);
-  await page.getByRole('button',{name:'Specimen',exact:true}).click();
+  await page.locator('.print-controls button[value=specimen]').evaluate(b=>b.click());
   await page.evaluate(() => document.querySelector('.print-stage').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
   await page.locator('.film[data-stage="still"][data-source="still"]').waitFor();
   await page.waitForFunction(() => document.querySelector('#portrait-mount img').currentSrc.endsWith('bust-still-324.webp'));
@@ -418,7 +439,7 @@ async function posterFiles(browser) {
   const page = await browser.newPage();
   for (const file of readdirSync('public/media').filter(name => /^bust-.*\.webp$/.test(name))) {
     // Highest supported base row measured on the uncropped mesh print.
-    const cutRows = {216:261, 270:326, 324:392, 540:653, 700:847, 900:1090};
+    const cutRows = {216:261, 270:326, 324:392, 400:484, 540:653, 700:847, 900:1090};
     const result = await page.evaluate(async ({data, inks, cutRows}) => {
       const img = new Image();
       img.src = 'data:image/webp;base64,' + data;
@@ -518,9 +539,10 @@ async function firstPaint(browser) {
     });
     await page.goto(base,{waitUntil:'commit'});
     const first = await heroPrint(page);
-    const dockWidth = Math.min(.62*height,.41*width);
+    // The portrait sits to the right of the introduction, on the bottom edge.
+    const dockWidth = Math.min(.58*height,.33*width);
     const dockHeight = dockWidth*700/540;
-    const expected = {x:(width-dockWidth)/2, y:.93*height-dockHeight, width:dockWidth, height:dockHeight};
+    const expected = {x:.71*width-dockWidth/2, y:height-dockHeight, width:dockWidth, height:dockHeight};
     const near = (a,b) => Object.keys(a).every(key => Math.abs(a[key]-b[key])<=1);
     const ratio = first.pixels[0]/first.box.width;
     check(!moduleReleased && near(first.box,expected) && ratio>=.95 && ratio<=1.35 && first.rendering!=='pixelated',
@@ -681,7 +703,7 @@ async function rolledCorners(page,indices) {
   for (const sign of [-1,1]) {
     const pose={yaw:sign*1.25,pitch:sign*.16,roll:.05,chestYaw:sign*1.25*.36};
     const {pixels}=await pinProjection(page,indices,[],pose);
-    check(pixels<=1.5,'opposite corner '+[pose.yaw,pose.pitch,pose.roll]+' six-pin GPU error '+pixels.toFixed(4)+'px');
+    check(pixels<=1.5,'opposite corner '+[pose.yaw,pose.pitch,pose.roll]+' pin GPU error '+pixels.toFixed(4)+'px');
   }
 }
 
@@ -764,8 +786,7 @@ async function pinProjection(page, indices, landmarks = [], corner) {
         const n = values.subarray(k+4,k+7);
         const facing = eye.reduce((dot,v,j) => dot+v*n[j],0)/(Math.hypot(...eye)*Math.hypot(...n));
         const t = Math.min(1,Math.max(0,(facing-.08)/.32));
-        const label = Math.max(.84, .42 + .58*t*t*(3-2*t));
-        opacity = Math.max(opacity,Math.abs(Number(getComputedStyle(labels[i]).opacity)-label));
+        opacity = Math.max(opacity,Math.abs(Number(getComputedStyle(labels[i]).opacity)-1));
         leaders = Math.max(leaders,Math.abs(Number(getComputedStyle(line).opacity)-.55*t*t*(3-2*t)));
         const inner = group.querySelector('circle:last-child'), lime = 'rgb(215, 242, 100)';
         markers &&= [dot,inner].every(el => Math.abs(Number(getComputedStyle(el).opacity)-t*t*(3-2*t))<.001) &&
@@ -844,9 +865,9 @@ async function dissolvePrint(browser) {
   await page.locator('.film[data-stage=on]').waitFor();
   const samples=[];
   for (const p of [...new Set([.75,.8,.9,...Array.from({length:11},(_,i)=>.7+.03*i)])].sort((a,b)=>a-b)) {
-    const result = await page.evaluate(async ({p,save}) => {
+    const result = await page.evaluate(async ({at,save}) => {
       const travel=document.querySelector('.opening').offsetHeight-innerHeight;
-      scrollTo(0,Math.round(p*travel));
+      scrollTo(0,Math.round(at*travel));
       await window.nextPrint();
       const gl=await window.nextPrint(), program=gl.getParameter(gl.CURRENT_PROGRAM);
       const pixels=window.printPixels(gl), w=gl.canvas.width, h=gl.canvas.height;
@@ -862,7 +883,7 @@ async function dissolvePrint(browser) {
         if (pixels[(y-y%cell)*w+x-x%cell]!==value) split++;
       }
       return {ink,other,split,cell,png:save && gl.canvas.toDataURL()};
-    },{p,save:Math.abs(p-.8)<1e-6 && Boolean(process.env.STAGE_CAPTURES)});
+    },{at:openingScroll(p),save:Math.abs(p-.8)<1e-6 && Boolean(process.env.STAGE_CAPTURES)});
     const {png,...stats}=result;
     await storeCapture('dissolve-08',png);
     samples.push({p:+p.toFixed(3),...stats});
@@ -936,11 +957,9 @@ async function loadingAndReplay(browser) {
     };
   });
   await page.goto(base+'/?debug&isolate=intro',{waitUntil:'domcontentloaded'});
-  const readout = page.locator('[data-heading]');
-  await page.waitForFunction(expected => document.querySelector('[data-heading]')?.textContent===expected,
-    'Loading scan · 42%');
-  check(await readout.isVisible() && await page.locator('.film[data-stage=loading]').count()===1,
-    'streamed mesh readout before first render: '+await readout.innerText());
+  await page.waitForFunction(() => Math.abs(Number(document.querySelector('.film')?.dataset.meshProgress)-.42)<.01);
+  check(await page.locator('.film[data-stage=loading] #hero .primary').isVisible(),
+    'the introduction is readable while the mesh streams');
   if (process.env.STAGE_CAPTURES) await page.screenshot({path:process.env.STAGE_CAPTURES+'/loading.png'});
   const save = Boolean(process.env.STAGE_CAPTURES);
   await page.evaluate(save => {
@@ -969,7 +988,7 @@ async function loadingAndReplay(browser) {
   const first = await page.evaluate(()=>window.introResult);
   for (const [i,png] of first.images.entries()) await storeCapture(['intro-03','intro-07','intro-done'][i],png);
   const replay = page.getByRole('button',{name:content.arrival.replayLabel});
-  await page.locator('.arrival-lede a[href="/cv"]').focus();
+  await page.locator('.print-controls button[value=character]').focus();
   await page.keyboard.press('Tab');
   const focus = await replay.evaluate(el=>el.matches(':focus-visible'));
   if (process.env.STAGE_CAPTURES) await page.screenshot({path:process.env.STAGE_CAPTURES+'/replay-focus.png'});
@@ -1035,7 +1054,7 @@ async function ringPrint(browser) {
   await observePrint(page,40);
   await page.goto(base+'/?debug&isolate=ring');
   await page.locator('.film[data-stage=on]').waitFor();
-  const point = {x:720,y:495};
+  const point = {x:Math.round(axis1440),y:495};
   await page.evaluate(async ({point,save}) => {
     const gl = await window.nextPrint(), rest = window.printPixels(gl);
     window.ringResult = (async () => {
@@ -1073,10 +1092,10 @@ async function ringPrint(browser) {
   check(samples.length===2 && samples[1].radius>samples[0].radius &&
     samples.every(s=>s.inside>0 && !s.outside && !s.misplaced && s.sparks>0 && s.sparks<=.02*s.cells),
     'click ring, consecutive printed annuli: '+JSON.stringify(samples));
-  const limits = await page.evaluate(async () => {
+  const limits = await page.evaluate(async point => {
     const hero=document.querySelector('#hero');
     const down=(pointerType,button=0,isPrimary=true) => hero.dispatchEvent(new PointerEvent('pointerdown',
-      {bubbles:true,clientX:720,clientY:495,pointerType,button,isPrimary}));
+      {bubbles:true,clientX:point.x,clientY:point.y,pointerType,button,isPrimary}));
     down('touch'); down('mouse',2); down('pen',0,false);
     hero.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:'Enter'}));
     const excluded=window.__stage.probe().ringSerial;
@@ -1084,16 +1103,16 @@ async function ringPrint(browser) {
     const gl=await window.nextPrint(), program=gl.getParameter(gl.CURRENT_PROGRAM);
     return {excluded,total:window.__stage.probe().ringSerial,
       count:gl.getUniform(program,gl.getUniformLocation(program,'uRingCount'))};
-  });
+  },point);
   check(limits.excluded===1 && limits.total===5 && limits.count===3,'primary pen and three-ring limit: '+JSON.stringify(limits));
-  const cv = page.locator('.arrival-lede a[href="/cv"]');
+  const contact = page.locator('.arrival-lede a[href="#contact"]');
   const before = await page.evaluate(() => window.__stage.probe().ringSerial);
-  await cv.hover();
+  await contact.hover();
   await page.mouse.down();
   const after = await page.evaluate(() => window.__stage.probe().ringSerial);
   await page.mouse.up();
-  await page.waitForURL('**/cv');
-  check(after===before && before===5,'CV opens with '+(after-before)+' new rings');
+  await page.waitForURL('**/*#contact');
+  check(after===before && before===5,'Contact opens with '+(after-before)+' new rings');
   await page.close();
 }
 
@@ -1103,7 +1122,7 @@ async function wakePrint(browser) {
   await observePrint(page);
   await page.goto(base+'/?debug&isolate=wake');
   await page.locator('.film[data-stage=on]').waitFor();
-  await page.mouse.move(470,460);
+  await page.mouse.move(772,460);
   const captures = Boolean(process.env.STAGE_CAPTURES);
   await page.evaluate(async captures => {
     const gl = await window.nextPrint();
@@ -1111,7 +1130,7 @@ async function wakePrint(browser) {
     const restPng = captures && gl.canvas.toDataURL();
     window.wakeComparison = new Promise(resolve => {
       const end = async event => {
-        if (event.clientX!==974) return;
+        if (event.clientX!==1276) return;
         removeEventListener('pointermove',end);
         const middle = await window.nextPrint(), first = window.printPixels(middle);
         const firstPng = captures && middle.canvas.toDataURL();
@@ -1123,7 +1142,7 @@ async function wakePrint(browser) {
         const {width,height} = gl.canvas;
         for (let y=0; y<height; y++) for (let x=0; x<width; x++) {
           const k = y*width+x;
-          const d = Math.hypot(Math.max(470-x,0,x-974),height-y-.5-460);
+          const d = Math.hypot(Math.max(772-x,0,x-1276),height-y-.5-460);
           if (d<=40) { near++; nearChanged += first[k]!==rest[k]; }
           if (d>160) { far++; farChanged += first[k]!==rest[k]; }
           finalChanged += healed[k]!==rest[k];
@@ -1139,7 +1158,7 @@ async function wakePrint(browser) {
   await Promise.all(Array.from({length:12},async (_,i) => {
     const at = (i+1)*200/12;
     await new Promise(resolve=>setTimeout(resolve,at));
-    await session.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:470+(i+1)*42,y:460,timestamp:(start+at)/1000});
+    await session.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:772+(i+1)*42,y:460,timestamp:(start+at)/1000});
   }));
   const {images,...result} = await page.evaluate(() => window.wakeComparison);
   check(result.near>=25 && result.far<=2 && result.healed<=2,'printed 12-move wake (%): '+JSON.stringify(result));
@@ -1161,8 +1180,8 @@ function installEffectSampler() {
       if (!a[k+3] && !b[k+3]) continue;
       painted++; allDiff+=changed[i];
       const x=i%width+.5, y=height-Math.floor(i/width)-.5;
-      const distance = kind==='wake' ? Math.hypot(Math.max(470-x,0,x-974),y-460)
-        : radius-Math.hypot(x-1100,y-300);
+      const distance = kind==='wake' ? Math.hypot(Math.max(772-x,0,x-1276),y-460)
+        : radius-Math.hypot(x-1200,y-440);
       const inside = kind==='wake' ? distance<=40 : distance>=0 && distance<28;
       if (inside) {
         near++; nearDiff+=changed[i];
@@ -1193,7 +1212,7 @@ async function visitorEffects(browser) {
   const cdp = await page.context().newCDPSession(page);
   const save = Boolean(process.env.STAGE_CAPTURES);
   const settleAt = (x,y) => page.evaluate(async ({x,y}) => {
-    const u=(x-720)/720, yaw=1.25*Math.sign(u)*Math.abs(u)**1.3;
+    const cx=window.__stage.placement().css[0], u=(x-cx)/(x<cx ? cx : innerWidth-cx), yaw=1.25*Math.sign(u)*Math.abs(u)**1.3;
     for (let frames=0;frames<180;frames++) {
       dispatchEvent(new PointerEvent('pointermove',{clientX:x,clientY:y,pointerType:'mouse'}));
       await window.nextPrint();
@@ -1202,11 +1221,11 @@ async function visitorEffects(browser) {
     }
     throw Error('Pointer and wake did not settle at '+[x,y]);
   },{x,y});
-  await settleAt(470,460);
+  await settleAt(772,460);
   await page.evaluate(save => {
     window.visitorWake = new Promise(resolve => {
       const end = async event => {
-        if (event.clientX!==974) return;
+        if (event.clientX!==1276) return;
         removeEventListener('pointermove',end);
         await window.nextPrint();
         const first=window.sampleEffect('wake',save), times=[];
@@ -1227,13 +1246,13 @@ async function visitorEffects(browser) {
   await Promise.all(Array.from({length:12},async (_,i) => {
     const at = (i+1)*200/12;
     await new Promise(resolve=>setTimeout(resolve,at));
-    await cdp.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:470+(i+1)*42,y:460,timestamp:(start+at)/1000});
+    await cdp.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:772+(i+1)*42,y:460,timestamp:(start+at)/1000});
   }));
   const {first:{png,...wake},...decay}=await page.evaluate(()=>window.visitorWake);
   check(wake.painted>0 && wake.near>=25 && wake.far<=2 && decay.healed<=2 && wake.inkGain>=10,
     'visitor wake (%): '+JSON.stringify({...wake,...decay}));
   await storeCapture('visitor-wake',png);
-  await settleAt(1100,300);
+  await settleAt(1200,440);
   await page.evaluate(async save => {
     // Full-frame GPU readback can take longer than the ring's trip across
     // the bust. Sample that same click and shader at 40 ms per drawn frame.
@@ -1255,7 +1274,7 @@ async function visitorEffects(browser) {
       },{once:true});
     });
   },save);
-  await page.mouse.click(1100,300);
+  await page.mouse.click(1200,440);
   const {best,frames,image}=await page.evaluate(()=>window.visitorRing);
   check(best?.near>=20 && best.far<=2 && best.lime<=2 && best.inkGain>=10,
     'visitor ring (%): '+JSON.stringify(best)+' across '+JSON.stringify(frames));
@@ -1268,9 +1287,9 @@ async function visitorEffects(browser) {
   const errors=[];
   still.on('pageerror',error=>errors.push(error.message));
   await still.goto(base+'/?debug',{waitUntil:'networkidle'});
-  await still.mouse.move(470,460);
-  await still.mouse.move(974,460,{steps:12});
-  await still.mouse.click(1100,300);
+  await still.mouse.move(772,460);
+  await still.mouse.move(1276,460,{steps:12});
+  await still.mouse.click(1200,440);
   const canvases=await still.locator('canvas').count();
   check(canvases===0 && !errors.length,'reduced-motion wake and click: '+canvases+' canvases, errors '+JSON.stringify(errors));
   await still.close();
@@ -1296,7 +1315,6 @@ async function stoneSurface(page, pose) {
 }
 
 // Observe the values submitted to the mesh and final composite on both routes.
-// A microtask reads the heading after Stage finishes that same draw.
 async function recordOpening(page) {
   await page.addInitScript(() => {
     const proto = WebGL2RenderingContext.prototype;
@@ -1319,10 +1337,7 @@ async function recordOpening(page) {
           this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) return;
       const frame = {time:values.uTime * 1000, hold:values.uIntro < 1 || values.uScan >= 0,
         yaw:values.uTurn, pitch:values.uPitch, roll:values.uRoll};
-      queueMicrotask(() => {
-        frame.heading = document.querySelector('[data-heading]').textContent;
-        window.openingFrames.push(frame);
-      });
+      window.openingFrames.push(frame);
     };
   });
 }
@@ -1370,10 +1385,9 @@ async function parkedPointer(browser) {
         const release = frames[end].time;
         const follow = frames.slice(end).filter(f => f.time-release < 3400);
         const rest = frames.slice(end+follow.length);
-        const reversal = follow.find((f,i) => f.yaw > (i ? follow[i-1].yaw : .62)+.0001 ||
-          !f.heading.endsWith('following you'));
-        const wrongReturn = rest.find((f,i) => !f.heading.endsWith('at rest') ||
-          (Math.abs(f.yaw-.62) > .05 && f.yaw <= (i ? rest[i-1] : follow.at(-1)).yaw));
+        const reversal = follow.find((f,i) => f.yaw > (i ? follow[i-1].yaw : .62)+.0001);
+        const wrongReturn = rest.find((f,i) => Math.abs(f.yaw-.62) > .05 &&
+          f.yaw <= (i ? rest[i-1] : follow.at(-1)).yaw);
         const label = width+' '+path+(replay?' Replay':' reload')+' parked cursor';
         check(preMount && end>0 && !reversal &&
           follow.at(-1).yaw < -1.24 && rest.at(-1)?.time-release>=5000 && !wrongReturn && rest.at(-1).yaw > .55,
@@ -1475,21 +1489,16 @@ async function printChecks(page,indices,landmarks) {
     const size = Math.round(.84*stats.headPx);
     const face = new Uint8Array(size*size*4);
     const centerY = stats.faceCenter.y;
-    gl.readPixels(Math.round(innerWidth/2-size/2), Math.round(innerHeight-centerY-size/2),size,size,gl.RGBA,gl.UNSIGNED_BYTE,face);
+    gl.readPixels(Math.round(window.__stage.placement().css[0]-size/2), Math.round(innerHeight-centerY-size/2),size,size,gl.RGBA,gl.UNSIGNED_BYTE,face);
     const count = [0,0], sum = [0,0];
     for (let i=0; i<face.length; i+=4) if (face[i+3]) {
       const half = (i/4)%size < size/2 ? 0 : 1;
       count[half]++; sum[half] += .2126*face[i]+.7152*face[i+1]+.0722*face[i+2];
     }
     const tone = sum.map((v,i) => v/count[i]);
-    const dial = document.querySelector('.heading-dial'), matrix = new DOMMatrix(getComputedStyle(dial.querySelector('.heading-needle')).transform);
-    const needle = Math.round(Math.atan2(matrix.b,matrix.a)*180/Math.PI);
-    const ticks = Array.from(dial.querySelectorAll('.dial-tick'),tick=>{ const t=getComputedStyle(tick).transform, m=new DOMMatrix(t==='none'?undefined:t); return Math.round(Math.atan2(m.b,m.a)*180/Math.PI); });
-    const indicator=dial.querySelector('.nod-indicator');
-    const nod=indicator ? new DOMMatrix(getComputedStyle(indicator).transform).m42 : null;
-    return {stats, breathElapsed:gl.getUniform(record.print,gl.getUniformLocation(record.print,'uTime'))*1000-record.holdEnd, tone, needle,ticks,nod,heading:document.querySelector('[data-heading]').textContent,dialHidden:dial.getAttribute('aria-hidden')==='true', scissor:record.scissor, draws:record.draws,
-      chest:painted(Math.floor(gl.canvas.width/2),Math.ceil(innerHeight*.97),1,Math.floor(innerHeight*.03)),
-      copy:inside('.arrival-lede',16)+inside('.figure-caption',16),
+    return {stats, breathElapsed:gl.getUniform(record.print,gl.getUniformLocation(record.print,'uTime'))*1000-record.holdEnd, tone, scissor:record.scissor, draws:record.draws,
+      chest:painted(Math.floor(window.__stage.placement().css[0]),Math.ceil(innerHeight*.97),1,Math.floor(innerHeight*.03)),
+      copy:inside('.arrival-lede',16)+inside('.print-controls',16),
       names:inside('.name-left',0)+inside('.name-right',0)};
   });
   const breath = await page.evaluate(async () => {
@@ -1508,25 +1517,23 @@ async function printChecks(page,indices,landmarks) {
   const atRest = f => Math.max(Math.abs(f.yaw-(.62+.05*sine)),
     Math.abs(f.pitch-(.03+.012*sine)),Math.abs(f.roll-.05))<=.002;
   check(atRest(rest.stats),'before the first move, rendered yaw/pitch/roll: '+[rest.stats.yaw,rest.stats.pitch,rest.stats.roll]);
-  check(rest.dialHidden && rest.needle===Math.round(rest.stats.yaw*180/Math.PI) && rest.nod===-2 && rest.nod===-Math.round(rest.stats.pitch/.16*8) && rest.ticks.join(',')==='-72,0,72' &&
-    rest.heading===content.arrival.heading(rest.needle,true),'rest dial: '+[rest.needle,rest.nod,rest.ticks,rest.heading]);
   const {pixels,anatomy}=await pinProjection(page,indices,landmarks);
   check(rest.draws.length===2 && rest.draws.every(d=>Math.abs(d.roll-.05)<.002) && pixels<=1.5,
-    'six pins at rest roll against the GPU, both sides: '+pixels.toFixed(4)+'px; pass rolls '+rest.draws.map(d=>d.roll));
+    'pins at rest roll against the GPU, both sides: '+pixels.toFixed(4)+'px; pass rolls '+rest.draws.map(d=>d.roll));
   check(anatomy.noseRight>0 && anatomy.noseLift>0 && anatomy.crownLeft>0 && anatomy.chestShift<.01,
     'projected statue pose (CSS px): '+JSON.stringify(anatomy));
   const {faceBox:f, headPx, cells} = rest.stats;
   check(f.cover>0 && f.other<=1,'face print purity and distribution (%): '+JSON.stringify(f));
   check(f.paper>=45 && f.paper<=72 && f.deep>=2 && f.sun<=3,'face paper, deep and sun are in range');
-  check(anatomy.height>=500 && anatomy.height<=540 && headPx>=500 && headPx<=540 && cells[0]===1440 && cells[1]===900,
+  check(anatomy.height>=420 && anatomy.height<=445 && headPx>=420 && headPx<=445 && cells[0]===1440 && cells[1]===900,
     'projected chin to crown '+anatomy.height.toFixed(2)+' CSS px, hero scale '+headPx+', scene '+cells.join(' × ')+' cells');
   check(rest.chest>0 && rest.scissor===false,'unclipped hero: '+rest.chest+' bottom-column pixels, scissor '+rest.scissor);
-  check(rest.copy===0 && rest.stats.keepOutPainted===0,'lede, actions and caption: '+rest.copy+' painted pixels inside padding');
+  check(rest.copy===0 && rest.stats.keepOutPainted===0,'introduction, actions and portrait controls: '+rest.copy+' painted pixels inside padding');
   for (const target of ['rest',-.8,.8]) {
     let settled = atRest(rest.stats);
     if (target!=='rest') {
-      const x=Math.round(720*(1+Math.sign(target)*(Math.abs(target)/1.25)**(1/1.3)));
-      const yaw=1.25*Math.sign(x-720)*(Math.abs(x-720)/720)**1.3;
+      const x=Math.round(axis1440+(target<0 ? axis1440 : 1440-axis1440)*Math.sign(target)*(Math.abs(target)/1.25)**(1/1.3));
+      const yaw=turnAt(x,axis1440,1440);
       settled=await settle(page,x,eye,yaw,0)>0;
     }
     await stoneSurface(page,target);
@@ -1558,18 +1565,14 @@ async function printChecks(page,indices,landmarks) {
   }
   await rolledCorners(page,indices);
   const lampTones = [];
-  const nodOffsets = [];
   for (const [x,y] of [[0,0],[1440,900],[0,900],[1440,0]]) {
     const yaw = x ? 1.25 : -1.25, pitch = y ? .16 : -.16;
     const frames = await settle(page,x,y,yaw,-pitch);
     const side = await inspect();
-    nodOffsets.push({y,offset:side.nod});
-    check(side.needle===Math.round(side.draws.find(pass=>pass.lit).yaw*180/Math.PI) && side.nod===Math.sign(pitch)*8,
-      'dial at '+[yaw,pitch]+': needle '+side.needle+' degrees, nod '+side.nod+'px');
     const pins = await pinProjection(page,indices);
     check(frames>0 && Math.abs(side.stats.yaw-yaw)<.0006 && Math.abs(side.stats.pitch+pitch)<.0006,
       'corner '+[x,y]+' reached '+[side.stats.yaw,side.stats.pitch]+' in '+frames+' frames');
-    check(pins.pixels<=1.5,'six projected pins at '+[yaw,pitch]+': '+pins.pixels.toFixed(4)+'px');
+    check(pins.pixels<=1.5,'projected pins at '+[yaw,pitch]+': '+pins.pixels.toFixed(4)+'px');
     if (process.env.STAGE_CAPTURES) await page.screenshot({path:process.env.STAGE_CAPTURES+'/turn-'+x+'-nod-'+y+'.png'});
     check(side.names===0,'name boxes at pointer x='+x+': '+side.names+' painted pixels');
     const [shadow,lit] = side.draws;
@@ -1586,12 +1589,10 @@ async function printChecks(page,indices,landmarks) {
     await settle(page,0,eye,-1.25,0);
     await page.screenshot({path:process.env.STAGE_CAPTURES+'/stone-minus72.png',clip:{x:460,y:340,width:315,height:230}});
   }
-  check(nodOffsets.every(({y,offset})=>y<eye ? offset<0 : offset>0),
-    'nod above and below eye: '+JSON.stringify(nodOffsets));
   check(lampTones.length===2 && (lampTones[0][0]-lampTones[0][1])*(lampTones[1][0]-lampTones[1][1])<0,
     'lamp face halves, far left and far right: '+JSON.stringify(lampTones));
   await statueMotion(page,eye);
-  await page.mouse.move(470,460);
+  await page.mouse.move(772,460);
   // Capture the resident field even if no draw fits inside the sweep.
   await page.evaluate(() => { window.bustProbe.sweeping = true; });
   await page.waitForTimeout(2500);
@@ -1603,7 +1604,7 @@ async function printChecks(page,indices,landmarks) {
   await Promise.all(Array.from({length:12},async (_,i) => {
     const at = (i+1)*200/12;
     await new Promise(resolve => setTimeout(resolve,at));
-    await input.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:470+(i+1)*42,y:460,timestamp:(start+at)/1000});
+    await input.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:772+(i+1)*42,y:460,timestamp:(start+at)/1000});
   }));
   await page.waitForFunction(() => window.bustProbe.wake);
   const wake = await page.evaluate(async () => {
@@ -1694,6 +1695,7 @@ async function shelfTitles(browser) {
 }
 
 async function limeBudget(browser, width, height) {
+  const range = [openingScroll(.24),openingScroll(.70)];
   const page = await browser.newPage({viewport:{width,height}, reducedMotion:'no-preference'});
   await page.addInitScript(specimenVisit);
   await page.goto(base, {waitUntil:'networkidle'});
@@ -1703,7 +1705,7 @@ async function limeBudget(browser, width, height) {
     const y = Math.min(step, end);
     await page.evaluate(y => scrollTo(0,y), y);
     await page.waitForTimeout(120);
-    const result = await page.evaluate(() => {
+    const result = await page.evaluate(range => {
       const lime = 'rgb(215, 242, 100)';
       const found = [];
       const markers = new Set();
@@ -1711,7 +1713,7 @@ async function limeBudget(browser, width, height) {
       const p = -opening.top/(opening.height-innerHeight);
       const canvas = document.querySelector('.film[data-stage=on] .print-stage');
       const bust = Number(!!canvas?.checkVisibility({opacityProperty:true,visibilityProperty:true}));
-      const measure = bust && p>=.24 && p<.70;
+      const measure = bust && p>=range[0] && p<range[1];
       for (const el of document.querySelectorAll('body *')) {
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height || r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight ||
@@ -1730,20 +1732,20 @@ async function limeBudget(browser, width, height) {
         found.push(name);
       }
       return {found, markers:markers.size, bust};
-    });
+    },range);
     const count = result.found.length+result.markers+result.bust;
-    // The owner reserves the larger budget exclusively for the six paired
-    // proof markers and the bust. Other accents retain the ordinary limit.
+    // Each proof marker is a ring and its dot, counted once beside the bust.
+    // Other accents retain the ordinary limit.
     if (result.markers && !result.found.length) {
       measureMaximum = Math.max(measureMaximum,count);
-      if (result.markers>6 || count>7) check(false,'Measure accent budget at '+y+': '+count);
+      if (result.markers>pins || count>pins+1) check(false,'Measure accent budget at '+y+': '+count);
     } else {
       maximum = Math.max(maximum,count);
       if (count>4) check(false,width+'px lime at y='+y+': '+count+' · '+JSON.stringify(result));
     }
   }
   check(maximum <= 4, width + 'px: maximum lime elements ' + maximum + ' (budget 4)');
-  if (measureMaximum) check(measureMaximum<=7,'Measure markers plus bust: '+measureMaximum+' (budget 7)');
+  if (measureMaximum) check(measureMaximum<=pins+1,'Measure markers plus bust: '+measureMaximum+' (budget '+(pins+1)+')');
   await page.close();
 }
 
@@ -1840,17 +1842,17 @@ async function restoredLanding(browser) {
   });
   await page.goto(base, {waitUntil:'networkidle'});
   for (const scene of ['measure','shelf','experience']) {
-    const y = await page.evaluate(scene => {
+    const y = await page.evaluate(({scene,at}) => {
       if (scene === 'measure') {
         const opening = document.querySelector('.opening');
-        return Math.round((opening.offsetHeight - innerHeight) * .61);
+        return Math.round((opening.offsetHeight - innerHeight) * at);
       }
       const selector = scene === 'shelf' ? '.work-runway' : '#experience';
       const r = document.querySelector(selector).getBoundingClientRect();
       const stick = document.querySelector('.work-stick');
       const offset = scene === 'shelf' ? .62 * (r.height - stick.offsetHeight) - parseFloat(getComputedStyle(stick).top) : r.height * .4;
       return Math.round(scrollY + r.top + offset);
-    }, scene);
+    }, {scene,at:measureAt});
     await page.evaluate(y => scrollTo(0, y), y);
     await page.waitForTimeout(1200);
     const front = await page.locator('.archive-stage').getAttribute('data-front');
@@ -1860,7 +1862,7 @@ async function restoredLanding(browser) {
     await page.waitForFunction(() => window.landingFrames.length >= 10);
     const frames = await page.evaluate(() => window.landingFrames);
     const opening = scene === 'measure';
-    if (opening) check(rings.length === 12 && rings.every((v,i) => Math.abs(frames[0].rings[i] - v) < .001),
+    if (opening) check(rings.length === 2*pins && rings.every((v,i) => Math.abs(frames[0].rings[i] - v) < .001),
       'reload Measure: the rings keep their own opacity independently of the text floor');
     const bad = frames.find(f => Math.abs(f.y-y) > 2 || f.opening !== opening || f.stage !== 'on' ||
       f.docked !== String(!opening) || Math.abs(f.pin - pin) > .01 || (scene === 'shelf' && f.front !== front));
@@ -1899,8 +1901,8 @@ async function invalidReload(browser, malformed) {
         r.right <= innerWidth && r.bottom <= innerHeight &&
         el.checkVisibility({opacityProperty:true, visibilityProperty:true});
     };
-    // The stage writes the dial transform on each print frame.
-    return canvas && visible(canvas) && document.querySelector('.heading-needle').style.transform &&
+    // The stage names the print that it has actually drawn.
+    return canvas && visible(canvas) && document.querySelector('.film').dataset.print &&
       document.querySelector('#portrait-mount img')?.naturalWidth > 0 &&
       name.length === 2 && [...name].every(visible);
   }, undefined, {timeout:5000}).then(() => true, () => false);
@@ -1968,7 +1970,7 @@ async function clientOnlyReload(browser) {
   const second = content.specimens[1];
   await page.waitForFunction(slug => document.querySelector('.archive-stage').dataset.front === slug, second.slug);
   await page.locator('.ledger-row').nth(1).evaluate(el => el.focus({preventScroll:true}));
-  const caption = content.rooms.plate(1, content.experience.length, content.experience[1].org);
+  const caption = content.experience[1].org;
   await page.waitForFunction(text => document.querySelector('.ledger-rail figcaption').textContent === text, caption);
   await page.reload({waitUntil:'networkidle'});
   const first = await page.evaluate(() => window.firstLandingState);
@@ -1990,7 +1992,7 @@ async function roundTrip(browser, reducedMotion) {
     const index = shelf.locator('.work-index a');
     const hrefs = await index.evaluateAll(links => links.map(link => link.getAttribute('href')));
     check(content.specimens.every((specimen, i) => hrefs[i] === '#plate-' + specimen.slug),
-      label + ': still index links to all six plates');
+      label + ': still index links to every plate');
     await index.nth(1).click();
     await page.waitForURL('**/#plate-' + item.slug);
     await page.locator('#plate-' + item.slug + ' .plate-cover').click();
@@ -2069,26 +2071,20 @@ try {
   await hoverHoldsScroll(browser);
   await roundTrip(browser, 'no-preference');
   await roundTrip(browser, 'reduce');
-  const cv = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  await cv.goto(base + '/cv', { waitUntil: 'networkidle' });
-  const cvState = await cv.evaluate(() => ({
-    text: document.querySelector('main')?.innerText.length ?? 0,
-    media: document.querySelectorAll('canvas, video').length,
-  }));
-  check(cvState.text > 1000 && cvState.media === 0, `/cv: ${cvState.text} chars, ${cvState.media} canvas/video`);
-  if (existsSync('dist/cv.pdf')) {
-    const [download] = await Promise.all([
-      cv.waitForEvent('download'),
-      cv.locator('.cv a[download]').click(),
-    ]);
-    check(download.suggestedFilename() === 'Zhuoxi-Chen-CV.pdf' && !(await download.failure()),
-      '/cv: downloads Zhuoxi-Chen-CV.pdf');
+  // The owner approved one comparison on 23 Dec 2026.
+  check(pins === 1, 'one semiconductor comparison');
+  // No résumé is published: no link, no file, and the old address forwards.
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.goto(base + '/', { waitUntil: 'networkidle' });
+  const links = await page.locator('a').evaluateAll(els => els.map(el => el.getAttribute('href')));
+  check(!links.some(href => /\.pdf|\/cv\b|resume/i.test(href)), 'no résumé link on the home page');
+  check(!links.some(href => href.startsWith('mailto:')) || Boolean(content.person.email), 'no email link without a chosen address');
+  check(!['resume.pdf', 'cv.pdf'].some(file => existsSync('dist/' + file)), 'no résumé file in the build');
+  for (const [from, to] of Object.entries(content.moved)) {
+    await page.goto(base + from);
+    await page.waitForURL(base + to);
+    check(await page.locator(new URL(to, base).hash).count() === 1, from + ' forwards to ' + to);
   }
-  await cv.emulateMedia({ media: 'print' });
-  const printInk = await cv.locator('.cv *').evaluateAll(elements => elements
-    .filter(el => el.checkVisibility() && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
-    .map(el => getComputedStyle(el).color));
-  check(printInk.length > 0 && printInk.every(color => color === 'rgb(0, 0, 0)'), '/cv: all printed text uses black ink');
 } finally {
   await browser?.close();
   await stop();

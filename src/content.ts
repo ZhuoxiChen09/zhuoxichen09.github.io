@@ -5,86 +5,76 @@ export const person = {
   portraitAlt: 'Two-tone dotted portrait of Zhuoxi Chen',
   fullName: 'Zhuoxi (Derrick) Chen',
   eyebrow: 'UC San Diego · Class of 2027',
-  affiliation: 'UC San Diego',
-  classYear: 2027,
-  location: 'La Jolla, CA',
-  headline: 'Machine learning and measurement.',
-  subhead: 'Cognitive science and applied math.',
+  headline: 'Data engineering and machine learning.',
   support:
-    'I build models and checks where the answer depends on how you measure it — composer from notes, signal from a brain slice, pipeline progress without exposing customer text.',
-  seeking:
-    'Seeking 2027 roles in ML engineering, data engineering, and applied backend.',
+    'I work on data pipelines and test how well machine learning models perform on new data.',
+  current: 'Backend Intern at Signalor · UC San Diego · Graduating June 2027',
   contact:
-    'For roles: ML engineering, data engineering, applied backend. For programs: ML, computational neuroscience-adjacent, music information retrieval, research software.',
+    'I’m happy to discuss engineering work, research and projects involving data or machine learning.',
   linkedin: 'https://www.linkedin.com/in/zhuoxi-chen09/',
   github: 'https://github.com/ZhuoxiChen09',
+  // The owner has not confirmed a public address. Empty hides every email control.
   email: '',
 };
 export const glyph = { back: '←', forward: '→', outbound: '↗', download: '↓' } as const;
 export const holding = {
   title: person.legalName,
   notice: 'The full site is in press.',
-  detail: 'Selected work, experience and the CV arrive with it.',
+  detail: 'Selected work and experience arrive with it.',
   caption: 'Fig. 0 — Zhuoxi Chen, proof print',
 };
 
 export const ui = {
   work: 'Selected work',
-  viewWork: 'View selected work',
+  viewWork: 'View projects',
   experience: 'Experience',
+  leadership: 'Leadership and teaching',
   education: 'Education',
   aside: 'Aside',
   contact: 'Contact',
-  cv: 'CV',
-  print: 'Print CV',
-  pdf: 'Download PDF',
-  filename: 'Zhuoxi-Chen-CV.pdf',
   linkedin: 'LinkedIn',
   github: 'GitHub',
   email: 'Email',
-  prev: 'Previous covers',
-  next: 'Next covers',
-  nextCase: 'Next case',
+  prev: 'Previous projects',
+  next: 'Next projects',
+  nextCase: 'Next project',
   allWork: 'All work',
-  openCase: 'Open case ' + glyph.forward,
+  openCase: 'Read more ' + glyph.forward,
   open: 'Open',
   githubExternal: 'GitHub ' + glyph.outbound,
-  shelfIntro: 'Six specimens. Each opens a case with Question, Method, Evidence and Limits.',
+  shelfIntro: 'Six projects. Each page covers the question, the method, the evidence and the limits.',
   ordinal: (index: number) => String(index + 1),
-  specimenNumber: (index: number) => 'Specimen ' + String(index+1).padStart(2,'0'),
+  specimenNumber: (index: number) => 'Project ' + String(index+1).padStart(2,'0'),
   coverCaption: (index: number, item: Specimen): string =>
-    ui.specimenNumber(index) + ' · ' + item.evidence[0].join(': ') + (item.schematic ? ' · ' + ui.schematic : ''),
-  indexNumber: (index: number, value: string) => String(index+1).padStart(2,'0') + ' · ' + value,
+    ui.specimenNumber(index) + ' · ' + item.short + (item.schematic ? ' · ' + ui.schematic : ''),
+  indexNumber: (index: number, topic: string) => String(index+1).padStart(2,'0') + ' · ' + topic,
   also: 'Also',
-  limitsHeading: 'Reading the evidence',
-  proof: 'Selected evidence',
-  proofReadout: 'Selected evidence · 6 readings · each pin opens its source',
-  featured: 'Featured',
-  supporting: 'Supporting',
-  schematic: 'Schematic.',
+  proof: 'Selected result',
+  schematic: 'Illustration',
   source: 'Source',
   repo: 'GitHub repository',
-  role: 'Role context',
   audio: 'Listen to the synthesized melody',
   sections: ['Question', 'Method', 'Evidence', 'Limits', 'Source'],
   caseNav: 'On this page',
   mainNav: 'Main navigation',
   menu: 'Menu',
   skip: 'Skip to content',
-  skills: 'Skills',
   languages: 'Languages',
-  certificates: 'Coursework certificates',
-  projects: 'Selected projects',
   missing: 'Page not found',
   missingBody:
-    'This address has no page. The work archive lists all six cases.',
+    'This address has no page. The projects are all on the home page.',
+  movedBody: 'This page has moved.',
+  movedLink: 'Continue to the site',
   home: 'Return home',
   code404: '404',
-  cvDescription:
-    'Education, experience and selected projects of Zhuoxi (Derrick) Chen.',
-  homeTitle: 'Zhuoxi Chen — Machine learning and measurement',
-  cvTitle: 'Zhuoxi Chen — CV',
+  homeTitle: 'Zhuoxi (Derrick) Chen — Data engineering and machine learning',
   missingTitle: 'Zhuoxi Chen — Not found',
+};
+// Addresses that were public before these pages were retired.
+export const moved: Record<string, string> = {
+  '/work/signalor-diagnostics': '/#experience',
+  '/work/allen-cell-types': '/#specimens',
+  '/cv': '/#experience',
 };
 export const methodUI = {
   assemble: 'Assemble stack',
@@ -98,54 +88,23 @@ export const methodUI = {
   section: 'Section',
   reset: 'Reset',
   prompt: 'Select a region to read its method note.',
-  topics: 'Topics',
-  access: 'Access',
-  output: 'Output',
 } as const;
 export const models = {
-  label: 'Portrait model', specimen: 'Specimen', character: 'Character',
-  idle: 'Character · idle', follow: 'Character · tracking',
+  label: 'Portrait style', specimen: 'Scan', character: 'Cartoon',
   alt: 'Pixel-printed cartoon portrait of Zhuoxi Chen',
 } as const;
 
-export const forwardPass = {
-  skip: 'Skip', skipLabel: 'Skip the opening',
-  input: 'Input · 16×21',
-  conv: (n: number) => 'Conv ' + n + ' · 3×3',
-  flatten: 'Flatten',
-  output: (model: 'specimen' | 'character') => 'Output · ' + models[model],
-};
-
 export const arrival = {
-  first: 'Zhuoxi', last: 'Chen', field: 'Machine learning', measurement: 'and measurement.',
-  word: 'meas·ure·ment', part: 'N.',
-  gloss: 'Machine learning and checks where the answer depends on how it was measured.',
-  caption: 'Fig. 1 — Zhuoxi Chen, head study', source: 'Halftone print · final bust',
-  workLink: ui.viewWork + ' ' + glyph.download,
-  loading: (percent: number) => 'Loading scan · '+percent+'%',
-  replay: 'Replay', replayLabel: 'Replay the opening',
-  heading: (degrees: number, idle: boolean) =>
-    'Heading ' + (degrees < 0 ? '−' : '') + String(Math.abs(degrees)).padStart(3,'0') + '° · ' + (idle ? 'at rest' : 'following you'),
-};
-export const modelCard = {
-  title: 'Model card', model: 'Model', training: 'Trained on', task: 'Task', output: 'Output',
-  trainingValue: person.affiliation + ' · ' + person.subhead,
-};
-export const readout = {
-  pick: 'Let the model pick',
-  announce: (model:keyof Pick<typeof models,'specimen'|'character'>, changed:boolean) =>
-    (changed ? 'Picked ' : 'Kept ')+models[model],
-  values: (characterPercent:number) =>
-    'p(specimen) '+((100-characterPercent)/100).toFixed(2)+'\np(character) '+(characterPercent/100).toFixed(2),
-};
-export const letter = {
-  caption:'Fig. 3 — Zhuoxi Chen, head study',
-  held:'Fig. 3 — held on the last frame',
+  first: 'Zhuoxi', middle: '(Derrick)', last: 'Chen',
+  field: 'Data engineering', measurement: 'and machine learning',
+  workLink: ui.viewWork,
+  replay: 'Replay intro', replayLabel: 'Replay the opening',
+  skip: 'Skip intro', skipLabel: 'Skip the opening',
 };
 export const nav = [
   { label: 'Work', href: '/#specimens' },
   { label: ui.experience, href: '/#experience' },
-  { label: ui.cv, href: '/cv' },
+  { label: ui.education, href: '/#education' },
   { label: ui.contact, href: '/#contact' },
 ];
 type RoomItems = {
@@ -160,7 +119,6 @@ export type AsideRoom = {
 const twoDigits = (n:number) => String(n).padStart(2,'0');
 export const rooms = {
   number: twoDigits,
-  plate: (i:number,n:number,org:string) => 'Plate ' + twoDigits(i+1) + ' / ' + twoDigits(n) + ' — ' + org,
   count: (i:number,n:number) => twoDigits(i+1) + ' / ' + twoDigits(n),
   start:'2023', finish:'2027',
   previousPhoto:'Previous photograph', nextPhoto:'Next photograph',
@@ -180,7 +138,8 @@ export const socials = [
 const repo = (name: string) => person.github + '/' + name;
 const midi = repo('midi-audio-music-classification'),
   leadsheet = repo('leadsheet-to-audio'),
-  cells = repo('allen-cell-types-analysis');
+  secom = repo('secom-inspection-prioritization'),
+  rally = repo('rally-ml');
 const lab = repo('th-intensity-measurement'),
   syllabus = repo('calendar_mvp'),
   spotify = repo('spotify-popularity-prediction');
@@ -188,6 +147,14 @@ type LinkItem = { label: string; href: string };
 export type Specimen = {
   slug: string;
   title: string;
+  // One or two words above the title in the project index.
+  topic: string;
+  // The card copy on the home page.
+  summary: string;
+  result?: { value: string; versus: string; note: string };
+  // A playable page or live explorer, given priority over the case link.
+  action?: LinkItem;
+  sections?: string[];
   short: string;
   question: string;
   inquiry: string;
@@ -201,7 +168,6 @@ export type Specimen = {
   color: readonly [string, string];
   media: string;
   schematic: boolean;
-  kind?: 'featured' | 'supporting';
   repo?: string;
   audio?: string;
 };
@@ -215,11 +181,96 @@ const dark = ['#175236', '#e9e3d0'] as const,
   deep = ['#0d3523', '#e9e3d0'] as const;
 export const specimens: Specimen[] = [
   {
+    slug: 'secom-inspection',
+    title: 'Semiconductor inspection',
+    topic: 'Machine learning',
+    summary: 'Which units should engineers inspect when they can check only 10% of production?',
+    result: {
+      value: '17% of failures identified',
+      versus: 'vs. about 10% at random',
+      note: 'Average across five models tested on later units.',
+    },
+    action: { label: 'Explore the results', href: origin + '/secom-inspection-prioritization/' },
+    short: 'Which units to inspect',
+    color: dark,
+    media: 'cover-secom',
+    schematic: true,
+    question: 'Which units should engineers inspect when they can check only 10% of production?',
+    inquiry:
+      'A classifier that passes every unit scores 93.4% accuracy on this dataset and catches no failures. The useful question is which units to check when an engineer cannot check them all.',
+    context: 'Applied machine learning · Extended from UCSD coursework',
+    dates: 'Repository opened November 2026',
+    stack: ['Python', 'scikit-learn', 'pandas'],
+    method: [
+      'Use the SECOM data: 1,567 production units, 590 sensors and 104 failures, in production order.',
+      'Train five models on earlier units and rank later ones, across six test blocks with 940 units and 39 failures.',
+      'Repeat the evaluation with sensor readings shuffled within the failed and passed groups. This matched control keeps every block’s size and failure count.',
+    ],
+    evidence: [
+      ['Later units, average of five separate models', '17% of failures (6.6 of 39)'],
+      ['Unranked queue of the same size', 'About 10%'],
+      ['Matched control with shuffled readings', '26%'],
+      ['95% bootstrap interval for the 17%', '11–23%, with fitted models fixed'],
+    ],
+    limits: [
+      'Only 39 failures fall in the test blocks, so one failure moves the result by 2.6 points.',
+      'The time-ordered result fell below all 19 matched shuffles. The approximate one-sided permutation p-value was 0.05, the smallest attainable with 19 shuffles.',
+      'This is a retrospective study of one public three-month dataset with anonymous sensors. It has not been used on a production line, and it cannot say which process change was responsible.',
+      'The time-ordered extension was developed with help from Claude Code.',
+    ],
+    repo: secom,
+    links: [
+      { label: 'Interactive budget explorer', href: origin + '/secom-inspection-prioritization/' },
+      repository(secom),
+      file(secom, 'report/report.pdf', 'Class report'),
+    ],
+  },
+  {
+    slug: 'rally-ml',
+    title: 'Rally ML',
+    topic: 'Teaching tool',
+    summary:
+      'Learn how predictions work by experimenting with simulated tennis matches. The first of ten planned chapters is ready.',
+    action: { label: 'Play chapter one', href: origin + '/rally-ml/' },
+    short: 'Tennis forecasts',
+    color: light,
+    media: 'cover-rally',
+    schematic: true,
+    question: 'Learn how predictions work by experimenting with simulated tennis matches.',
+    inquiry:
+      'What can you know before a match starts, and how would you turn it into a probability? Rally ML teaches that question in the browser, without assuming any machine learning experience.',
+    context: 'Interactive educational software · Personal project',
+    dates: 'Repository opened November 2026',
+    stack: ['JavaScript', 'HTML', 'CSS'],
+    sections: ['Question', 'How it works', 'What’s ready', 'Limits', 'Source'],
+    method: [
+      'Pick two players, then decide which clues would be available before the match. Some are traps that use future information.',
+      'Put a number on who wins and see how log loss scores the forecast.',
+      'Replay a simulated match 100 times to see how often the favorite still loses.',
+    ],
+    evidence: [
+      ['Chapters', '1 of 10 published'],
+      ['Tests', 'Simulation, clue timing and log loss, run on every pull request'],
+    ],
+    limits: [
+      'The matches are simulated for teaching. No trained forecasting model powers them, so nothing here predicts a real result.',
+      'The other nine chapters are planned.',
+    ],
+    repo: rally,
+    links: [
+      { label: 'Play chapter one', href: origin + '/rally-ml/' },
+      repository(rally),
+      file(rally, 'docs/curriculum.md', 'Planned curriculum'),
+    ],
+  },
+  {
     slug: 'midi-composer',
     title: 'MIDI & audio classification',
+    topic: 'Music data',
+    summary:
+      'Identify composers from MIDI notes and classify audio clips using classical and neural models.',
     short: 'Composer ID',
-    kind: 'featured',
-    color: dark,
+    color: deep,
     media: 'cover-midi',
     schematic: true,
     question: 'Can a model identify a composer from MIDI notes alone?',
@@ -234,8 +285,8 @@ export const specimens: Specimen[] = [
       'For audio tagging, combine a ResNet34 spectrogram model with an AudioSet-pretrained Audio Spectrogram Transformer.',
     ],
     evidence: [
-      ['Composer identification · holdout accuracy', '0.663'],
-      ['Audio tagging · holdout mean average precision', '0.637'],
+      ['Composer identification, held-out accuracy across eight composers', '0.663'],
+      ['Audio tagging, held-out mean average precision across ten labels', '0.637'],
     ],
     limits: [
       'The public repository omits the training data and checkpoints. The tagging Transformer validation result and the ensemble leaderboard result use different splits, so their difference cannot establish an ensemble gain.',
@@ -249,50 +300,16 @@ export const specimens: Specimen[] = [
     ],
   },
   {
-    slug: 'leadsheet-to-audio',
-    title: 'Leadsheet to audio',
-    short: 'Melody to audio',
-    color: light,
-    media: 'cover-leadsheet',
-    schematic: true,
-    question:
-      'Can a melody become a harmonized leadsheet and then an audio recording?',
-    inquiry:
-      'The pipeline separates the choice of chords from the sound of the instruments. The public demo follows one melody through both stages.',
-    context: 'Generative music · Coursework',
-    dates: 'Repository opened June 2026',
-    stack: ['PyTorch', 'MIDI', 'DDSP'],
-    method: [
-      'Train a four-layer Transformer with model width 256 on Nottingham melodies and chord sequences.',
-      'Render the harmonized MIDI with a harmonic-plus-filtered-noise synthesizer trained on a MAESTRO subset.',
-      'Inspect the symbolic output separately from the synthesized recording.',
-    ],
-    evidence: [
-      ['Validation perplexity', '≈ 4.0'],
-      ['Top-1 chord accuracy', '≈ 58%'],
-      ['Top-5 chord accuracy', '≈ 91%'],
-      ['Multi-scale STFT loss', '≈ 9, from 22 at initialization'],
-    ],
-    limits: [
-      'Training was laptop-scale and audio was rendered at 16 kHz. “Twinkle, Twinkle, Little Star” demonstrates the pipeline. There is no published listening test.',
-    ],
-    audio:
-      'https://raw.githubusercontent.com/ZhuoxiChen09/leadsheet-to-audio/main/continuous_conditioned.mp3',
-    repo: leadsheet,
-    links: [
-      repository(leadsheet),
-      file(leadsheet, 'symbolic_conditioned.mid'),
-      file(leadsheet, 'workbook.ipynb', 'Annotated notebook'),
-    ],
-  },
-  {
     slug: 'th-intensity',
-    title: 'ImageJ TH intensity',
+    title: 'ImageJ measurement',
+    topic: 'Research software',
+    summary:
+      'Measure fluorescence across four adjustable regions in brain images and export the results for comparison.',
     short: 'Four ROIs to CSV',
-    color: deep,
+    color: dark,
     media: 'cover-imagej',
     schematic: true,
-    question: 'How can a lab measure the same four TH regions across slices?',
+    question: 'How can a lab measure the same four regions across brain images?',
     inquiry:
       'The lab needed consistent starting regions and a way to correct their placement on individual slices before recording signal intensity.',
     context: 'Research software · S. Leutgeb Lab, UC San Diego',
@@ -314,74 +331,11 @@ export const specimens: Specimen[] = [
     links: [repository(lab)],
   },
   {
-    slug: 'allen-cell-types',
-    title: 'Allen Cell Types',
-    short: 'Cell-type features',
-    color: light,
-    media: 'cover-cells',
-    schematic: true,
-    question:
-      'Which electrical features could help distinguish neuronal types?',
-    inquiry:
-      'The starting point is a public snapshot of cell metadata and electrophysiology features. It supports comparisons by species, cortical layer and dendrite type.',
-    context: 'Exploratory neuroscience · Data preparation',
-    dates: 'Repository opened June 2026',
-    stack: ['Python', 'AllenSDK', 'pandas'],
-    method: [
-      'Load the AllenSDK cache using the supplied manifest.',
-      'Read the cell metadata and the per-cell electrophysiology feature table. Available fields include input resistance, resting potential and spike threshold.',
-    ],
-    evidence: [
-      ['Cell metadata records', '2,333'],
-      ['Species represented', '1,920 mouse and 413 human'],
-      [
-        'Public analysis results',
-        'No notebook, fitted classifier or clustering result is published.',
-      ],
-    ],
-    limits: [
-      'PCA, UMAP, clustering and classification are listed as planned work. The snapshot excludes per-specimen NWB recordings and SWC reconstructions.',
-    ],
-    repo: cells,
-    links: [
-      repository(cells),
-      file(cells, 'ephys_features.csv', 'Electrophysiology table'),
-      file(cells, 'cells.json', 'Cell metadata'),
-    ],
-  },
-  {
-    slug: 'signalor-diagnostics',
-    title: 'Signalor diagnostics',
-    short: 'Pipeline isolation',
-    color: deep,
-    media: 'cover-signalor',
-    schematic: true,
-    question: 'Did the pipeline advance while tenant records stayed isolated?',
-    inquiry:
-      'A diagnostic needs to show where progress stops while keeping customer text out of its output.',
-    context: 'Backend engineering · Signalor internship',
-    dates: 'July 2026 – present',
-    stack: ['TypeScript', 'Kafka', 'PostgreSQL', 'Python'],
-    method: [
-      'Run read-only progress checks across six Kafka topics.',
-      'Sample tenant isolation in PostgreSQL.',
-      'Report counts and reason codes, and standardize collector validation across Python and TypeScript.',
-    ],
-    evidence: [
-      ['Pipeline coverage', '6 Kafka topics'],
-      ['Access constraint', 'Read-only sampling'],
-      ['Diagnostic output', 'Counts and reason codes'],
-    ],
-    limits: [
-      'Sampling describes the records inspected. The internship code, production dashboards, tenant names and payloads are private.',
-    ],
-    links: [{ label: ui.role, href: '/#experience' }],
-  },
-  {
     slug: 'syllabus-tasks',
-    title: 'Syllabus tasks',
-    short: 'Syllabus parser',
-    kind: 'supporting',
+    title: 'Syllabus parser',
+    topic: 'TypeScript API',
+    summary: 'A TypeScript API that extracts assignments from syllabi and ranks them by deadline and weight.',
+    short: 'Syllabus to task list',
     color: light,
     media: 'cover-syllabus',
     schematic: true,
@@ -414,61 +368,71 @@ export const specimens: Specimen[] = [
       file(syllabus, 'src/api.test.ts', 'Endpoint tests'),
     ],
   },
+  {
+    slug: 'leadsheet-to-audio',
+    title: 'Melody to audio',
+    topic: 'Generative music',
+    summary: 'A Transformer adds chords to a melody, and a neural synthesizer renders the result as audio.',
+    short: 'Chords, then sound',
+    color: deep,
+    media: 'cover-leadsheet',
+    schematic: true,
+    question:
+      'Can a melody become a harmonized leadsheet and then an audio recording?',
+    inquiry:
+      'The pipeline separates the choice of chords from the sound of the instruments. The public demo follows one melody through both stages.',
+    context: 'Generative music · Coursework',
+    dates: 'Repository opened June 2026',
+    stack: ['PyTorch', 'MIDI', 'DDSP'],
+    method: [
+      'Train a four-layer Transformer with model width 256 on Nottingham melodies and chord sequences.',
+      'Render the harmonized MIDI with a harmonic-plus-filtered-noise synthesizer trained on a MAESTRO subset.',
+      'Inspect the symbolic output separately from the synthesized recording.',
+    ],
+    evidence: [
+      ['Validation perplexity', '≈ 4.0'],
+      ['Top-1 chord accuracy', '≈ 58%'],
+      ['Top-5 chord accuracy', '≈ 91%'],
+      ['Multi-scale STFT loss', '≈ 9, from 22 at initialization'],
+    ],
+    limits: [
+      'Training was laptop-scale and audio was rendered at 16 kHz. “Twinkle, Twinkle, Little Star” demonstrates the pipeline. There is no published listening test.',
+    ],
+    audio:
+      'https://raw.githubusercontent.com/ZhuoxiChen09/leadsheet-to-audio/main/continuous_conditioned.mp3',
+    repo: leadsheet,
+    links: [
+      repository(leadsheet),
+      file(leadsheet, 'symbolic_conditioned.mid'),
+      file(leadsheet, 'workbook.ipynb', 'Annotated notebook'),
+    ],
+  },
 ];
+// One comparison beside the portrait. Both bars start at zero and share a scale.
 export const proof = [
   {
-    label: 'MIDI composer ID',
-    value: '66.3%',
-    qualifier: 'holdout accuracy, 8 classes',
-    href: '/work/midi-composer',
-  },
-  {
-    label: 'Audio tagging',
-    value: '0.637',
-    qualifier: 'holdout mAP, 10 labels',
-    href: '/work/midi-composer',
-  },
-  {
-    label: 'Harmonizer',
-    value: '~58%',
-    qualifier: 'top-1 chord accuracy · ~91% top-5',
-    href: '/work/leadsheet-to-audio',
-  },
-  {
-    label: 'Spotify rank KNN',
-    value: '796',
-    qualifier: 'test RMSE in ranks · R² 0.65',
-    href: spotify,
-  },
-  {
-    label: 'Signalor',
-    value: '6',
-    qualifier: 'Kafka topics · read-only isolation sample',
-    href: '/#experience',
-  },
-  {
-    label: 'Honors',
-    value: '7',
-    qualifier: 'quarters, Provost Honors',
-    href: '/#education',
+    label: 'Semiconductor inspection',
+    value: '17% of failures identified',
+    versus: 'vs. about 10% at random',
+    bars: [
+      { label: 'Models', percent: 17, value: '17%' },
+      { label: 'At random', percent: 10, value: 'About 10%' },
+    ],
+    qualifier: 'With a 10% inspection budget. Average across five models tested on later units.',
+    href: '/work/secom-inspection',
   },
 ];
 export const also = [
   {
-    label: 'Spotify rank prediction',
+    label: 'Spotify rank analysis',
     href: spotify,
-    note: 'Test RMSE 796 ranks, R² 0.6536. Individual rank prediction is weak.',
+    note: 'Compares four nearest-neighbor models on 4,600 songs.',
   },
   {
-    label: 'mini-rag',
+    label: 'Mini RAG',
     href: repo('mini-rag'),
-    note: 'Local embeddings and a small language model.',
+    note: 'Question answering over local text with a small language model.',
   },
-];
-export const limits = [
-  'The MIDI case identifies the split behind each result. Holdout and validation scores answer different questions.',
-  'Signalor evidence is limited to counts, topic coverage and read-only checks.',
-  'Spotify KNN, mini-rag and the syllabus parser document methods at course scale.',
 ];
 export const experience = [
   {
@@ -476,9 +440,8 @@ export const experience = [
     title: 'Backend Intern',
     dates: 'Jul 2026–present',
     bullets: [
-      'Built read-only TypeScript checks across six Kafka topics and sampled tenant isolation in PostgreSQL.',
-      'Reported diagnostics as counts and reason codes without customer text.',
-      'Standardized collector validation across Python and TypeScript.',
+      'Built read-only checks that help engineers investigate stalled stages in a data pipeline.',
+      'Standardized validation across two programming languages with a shared contract and regression tests.',
     ],
   },
   {
@@ -486,8 +449,8 @@ export const experience = [
     title: 'AI Agent & Workflow Engineer Intern',
     dates: 'Jun–Sep 2026',
     bullets: [
-      'Added PostgreSQL persistence to a FastAPI campaign pipeline.',
-      'Verified execution outcomes across live, mock, fallback and failed tasks.',
+      'Added PostgreSQL storage so reviewers could trace a FastAPI workflow from inputs to task outputs.',
+      'Distinguished live calls, mock responses, fallbacks and failed tasks, including skipped downstream steps.',
     ],
   },
   {
@@ -495,8 +458,8 @@ export const experience = [
     title: 'Computer Science Intern',
     dates: 'Jan–Jun 2026',
     bullets: [
-      'Built Python founder–investor matching on eight weighted criteria.',
-      'Implemented a five-component readiness score and six financial calculations.',
+      'Built Python services that scored founder–investor fit across eight weighted criteria and explained strengths and gaps.',
+      'Developed a five-component readiness score and six financial calculations with explicit failure handling.',
     ],
   },
   {
@@ -504,64 +467,58 @@ export const experience = [
     title: 'Research Assistant',
     dates: 'Apr 2025–Mar 2026',
     bullets: [
-      'Semi-automated TH measurements in Java and ImageJ.',
-      'Standardized regions of interest and exported quantitative measurements to CSV.',
+      'Developed a Java/ImageJ tool that exports area, mean intensity and integrated density for comparison across images.',
     ],
-    link: { label: 'Read the ImageJ case', href: '/work/th-intensity' },
+    link: { label: 'About the ImageJ tool', href: '/work/th-intensity' },
   },
   {
     org: 'EnCureGen Pharmaceuticals',
     title: 'R&D Intern',
     dates: 'Aug–Sep 2025',
     bullets: [
-      'Cleaned, deduplicated and validated IEDB peptide records using Python and pandas.',
+      'Cleaned, deduplicated and validated peptide datasets with Python and pandas.',
     ],
+  },
+];
+export const leadership = [
+  {
+    org: 'NoCrastination',
+    title: 'Co-Founder & Lead',
+    dates: 'Feb 2025–Feb 2026',
+    summary:
+      'Concept and design project. Led a team of eight students on a productivity app concept, interface mockups and pitch materials.',
   },
   {
     org: 'UCSD Cognitive Science',
     title: 'Undergraduate Instructional Apprentice',
     dates: 'Sep 2024–Aug 2025',
-    bullets: [
-      'Supported instruction in introductory Python and Sensation and Perception.',
-    ],
+    summary:
+      'Supported introductory Python and Sensation and Perception students in labs and discussion sections.',
   },
   {
     org: 'UC San Diego Mentor Collective',
     title: 'Mentor',
     dates: 'Sep 2024–Jun 2026',
-    bullets: [],
+    summary: 'Mentored new students on course planning, study habits and campus adjustment.',
   },
 ];
 export const education = {
   school: 'UC San Diego',
   dates: '2023–2027 · Expected June 2027',
   degrees: [
-    'B.S. Cognitive Science — Machine Learning and Neural Computation',
+    'B.S. Cognitive Science (Machine Learning and Neural Computation)',
     'B.S. Mathematics–Applied Science',
   ],
   honors: 'Provost Honors, seven quarters',
-  languages: 'English, Mandarin and Cantonese — native/bilingual',
-  certificates: [
-    'IBM · Machine Learning with Python (Mar 2025)',
-    'IBM · Deep Learning & Neural Networks with Keras (Mar 2025)',
-    'IBM · HTML/CSS/JS (Apr 2025)',
-  ],
+  languages: 'English, Mandarin and Cantonese',
 };
-export const skills = [
-  'Python, TypeScript/JavaScript, Java, SQL, MATLAB',
-  'FastAPI, Node.js, PostgreSQL, SQLite, REST, Kafka',
-  'PyTorch, scikit-learn, pandas, NumPy, ImageJ/Fiji',
-  'React, Streamlit, Git, tests',
-];
 export function metadata(path: string) {
   if (path === '/')
     return {
       title: ui.homeTitle,
       description:
-        person.eyebrow + '. ' + person.headline + ' ' + person.seeking,
+        person.support + ' ' + person.current + '.',
     };
-  if (path === '/cv')
-    return { title: ui.cvTitle, description: ui.cvDescription };
   if (path === '/work')
     return {
       title: person.legalName + ' — ' + ui.work,

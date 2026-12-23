@@ -17,10 +17,14 @@ const fallback = read('404.html');
 assert.ok(!existsSync('dist/404/index.html'), 'a directory index would make /404/ a 200');
 assert.doesNotMatch(read('sitemap.xml'), /\/404\b/);
 assert.doesNotMatch(fallback, /class="landing"|rel="canonical"|property="og:url"|\/media\//);
-for (const path of ['/', '/cv', ...specimens.map(s => '/work/' + s.slug)]) {
+// No résumé is published. /cv only forwards earlier links, so it is not indexed.
+assert.ok(read('cv/index.html').includes('noindex') && read('cv/index.html').includes('url=/#experience'), '/cv');
+assert.doesNotMatch(read('sitemap.xml'), /\/cv\b|signalor|allen/);
+for (const path of ['/', ...specimens.map(s => '/work/' + s.slug)]) {
   const html = read(join(path, 'index.html'));
   assert.ok(html.includes('rel="canonical" href="' + origin + path + '"'), path + ' canonical');
   assert.ok(html.includes('<h1') && !html.includes('noindex'), path + ' prerender');
+  assert.ok(read('sitemap.xml').includes('<loc>' + origin + path + '</loc>'), path + ' sitemap');
 }
 
 // Only real files and directory indexes succeed. Unknown paths keep their

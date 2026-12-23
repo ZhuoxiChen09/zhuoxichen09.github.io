@@ -26,7 +26,7 @@ function observe(model) {
     if (ctx && type.startsWith('webgl')) contexts.add(ctx);
     return ctx;
   };
-  const trace = window.trace = {frames:[],writes:[],start:0,end:0,events:[],particles:0};
+  const trace = window.trace = {frames:[],start:0,end:0,events:[],particles:0};
   const proto = WebGL2RenderingContext.prototype;
   const instanced = proto.drawArraysInstanced;
   proto.drawArraysInstanced = function(mode,start,count,n) {
@@ -39,13 +39,7 @@ function observe(model) {
     if (key==='forward-pass') trace.start=performance.now();
     return write.call(this,key,...args);
   };
-  const pair = ()=>document.querySelector('[data-probabilities]').textContent.match(/\d\.\d\d/g).map(Number);
-  const text = Object.getOwnPropertyDescriptor(Node.prototype,'textContent');
-  Object.defineProperty(Node.prototype,'textContent',{...text,set(value) {
-    text.set.call(this,value);
-    if (this instanceof HTMLElement && this.hasAttribute('data-probabilities'))
-      trace.writes.push([performance.now(),...pair()]);
-  }});
+  const pair = ()=>{const c=Number(document.querySelector('.film').dataset.share); return [Math.round(100-100*c)/100,c];};
   for (const event of ['keydown','wheel','click'])
     addEventListener(event,()=>trace.events.push(performance.now()),true);
   const raf = requestAnimationFrame.bind(window);
@@ -54,8 +48,7 @@ function observe(model) {
     const state = window.__stage?.pass();
     if (!state || !trace.start || trace.end) return;
     if (state.done) {trace.end=performance.now(); trace.rest=window.sample();}
-    trace.frames.push({...state,t,contexts:contexts.size,pair:pair(),
-      heading:document.querySelector('[data-heading]').textContent});
+    trace.frames.push({...state,t,contexts:contexts.size,pair:pair()});
   });
 }
 
@@ -78,33 +71,27 @@ async function once(viewport,model) {
   const {page,requests}=await open(viewport,model);
   const label=viewport.width+' '+model;
   await wait(page,()=>window.trace.end);
-  const {frames,start,end,writes,rest}=await page.evaluate(()=>window.trace);
+  const {frames,start,end,rest}=await page.evaluate(()=>window.trace);
   const beats=frames.map(f=>f.beat).filter((v,i,a)=>v!==a[i-1]);
   assert.deepEqual(beats,['input','rush','conv','flatten','output','rest'],label);
-  const headings=[...new Set(frames.slice(0,-1).map(f=>f.heading))];
-  const expected=['Input · 16×21','Conv 1 · 3×3','Conv 2 · 3×3','Conv 3 · 3×3','Flatten','Output · Character'];
   const specimen=model==='specimen';
-  if (specimen) expected.push('Output · Specimen');
-  assert.deepEqual(headings,expected,label);
   assert.ok(start<=3000 && end-start>=(specimen?2600:2250)-1 && end-start<=2750,
     label+' wall clock '+JSON.stringify({start,end,duration:end-start}));
   assert.ok(frames.every((f,i)=>!f.skipped && (!i || f.time>=frames[i-1].time)),label+' chronology');
   assert.equal(await flag(page),'seen');
   assert.ok(frames.every(f=>f.contexts===1),label+' context count');
   assert.equal(new Set(frames.map(f=>f.t)).size,frames.length,label+' overlapping animation loops');
-  for (const [,a,b] of writes) assert.equal(a+b,1,label+' write sum');
-  for (let i=1;i<writes.length;i++) assert.ok(writes[i][0]-writes[i-1][0]>=99.9,label+' writes too fast');
   for (const f of frames) {
     assert.equal(f.pair[0]+f.pair[1],1,label+' frame sum');
-    if (f.time<1.85) assert.equal(f.pair[0],Number(specimen),label+' initial readout');
-    if (f.time>=1.85 && f.time<=2.25) assert.equal(f.pair[1],1,label+' cartoon readout');
+    if (f.time<1.85) assert.equal(f.pair[0],Number(specimen),label+' initial share');
+    if (f.time>=1.85 && f.time<=2.25) assert.equal(f.pair[1],1,label+' cartoon share');
   }
   if (specimen) {
     const transition=frames.filter(f=>f.time>2.25).map(f=>f.pair[0]);
     assert.ok(transition.some(x=>x>0 && x<1) && transition.every((x,i)=>!i || x>=transition[i-1]),
-      label+' dissolve readout '+transition);
+      label+' dissolve share '+transition);
   }
-  await wait(page,m=>document.querySelector('[data-probabilities]').textContent.includes('p('+m+') 1.00'),model);
+  await wait(page,m=>document.querySelector('.film').dataset.share===(m==='character' ? '1.00' : '0.00'),model);
   const media=requests.filter(url=>/^\/media\/(character|bust)/.test(url));
   assert.equal(media.filter(url=>url===poster).length,1,label+' poster '+media);
   if (specimen) {
@@ -289,7 +276,7 @@ async function inspectPass() {
 }
 
 function hitTest() {
-  const controls=[...document.querySelectorAll('.topbar a,.topbar button,.arrival-lede a,.model-output button,[data-replay]')]
+  const controls=[...document.querySelectorAll('.topbar a,.topbar button,.arrival-lede a,.model-switch button,[data-replay]')]
     .filter(el=>el.getClientRects().length);
   return {count:controls.length,missed:controls.filter(el=>{
     const b=el.getBoundingClientRect();
@@ -305,9 +292,9 @@ async function usable() {
     assert.ok(controls.count>=9);
     assert.deepEqual(controls.missed,[],'covered controls at '+t);
     assert.equal(await page.locator('[data-replay]').getAttribute('aria-label'),'Skip the opening');
-    await page.locator('.arrival-lede a[href="/cv"]').click({timeout:1500});
-    await page.waitForURL(base+'/cv',{timeout:1000});
-    console.log('PASS controls and CV at',t,controls.count);
+    await page.locator('.arrival-lede a[href="#contact"]').click({timeout:1500});
+    await page.waitForURL('**/*#contact',{timeout:1000});
+    console.log('PASS controls and Contact at',t,controls.count);
     await page.close();
   }
 }
@@ -343,7 +330,7 @@ async function skips(page,automatic) {
       document.querySelector('[data-replay]').click();
     });
     await wait(page,()=>trace.start && __stage.pass().beat==='rush');
-    assert.equal(await page.locator('[data-replay]').textContent(),'Skip');
+    assert.equal(await page.locator('[data-replay]').textContent(),'Skip intro');
     if (action==='Skip') await page.locator('[data-replay]').click();
     if (action==='Escape') await page.keyboard.press('Escape');
     if (action==='wheel') await page.mouse.wheel(0,1);

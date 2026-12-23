@@ -1,5 +1,4 @@
 @property --model-mix { syntax:"<number>"; inherits:true; initial-value:0; }
-.header-tools { display:flex; justify-self:end; align-items:center; gap:clamp(8px,1.4vw,24px); }
 .model-switch {
   display:none; align-items:center; padding:2px; gap:1px; border-radius:16px;
   background:var(--color-ink-deep); color:var(--color-paper); touch-action:pan-y;
@@ -9,7 +8,7 @@ html[data-model] .model-switch { display:inline-flex; }
 html[data-model=character] .model-switch { --model-mix:1; }
 .model-switch button { cursor:pointer; padding:0 7px; min-height:26px; border-radius:13px; }
 html[data-model=specimen] .model-switch button[value=specimen],
-html[data-model=character] .model-switch button[value=character] { background:var(--active-model-ink,var(--color-sun)); color:var(--color-ink-deep); }
+html[data-model=character] .model-switch button[value=character] { background:var(--color-paper); color:var(--color-ink-deep); }
 .model-switch button:focus-visible { outline:2px solid var(--color-paper); outline-offset:2px; }
 .model-icon { display:block; position:relative; width:14px; height:12px; margin:0 4px; }
 .model-icon i { position:absolute; width:2px; height:2px; background:currentColor;
@@ -18,9 +17,6 @@ html[data-model=character] .model-switch button[value=character] { background:va
 @media (prefers-reduced-motion:no-preference) {
   .model-switch:not([style*='--model-mix']) { transition:--model-mix 450ms cubic-bezier(.2,.7,.25,1); }
 }
-@media (max-width:739px) { .header-tools { display:none; } .mobile-nav .model-switch { margin:6px 0; } }
-/* Reserve Measure's lime for the six pins while the header is over the print. */
-.topbar[data-scrolled=true] { --active-model-ink:var(--color-paper); }
 /* A lazy, hidden Specimen has no image request on a saved Character visit.
    Before hydration the selected print occupies the very same hero dock. */
 html[data-model=character] .film:not([data-stage=on]) #portrait-mount > picture[data-portrait=specimen],
@@ -48,60 +44,28 @@ html[data-model=character] .film[data-resuming] .pin-leaders { visibility:hidden
 .film[data-stage=on][data-resuming] :is(.dock > img, #portrait-mount img) { opacity:1; }
 .film[data-poster-missing=specimen] img[data-portrait=specimen],
 .film[data-poster-missing=character] img[data-portrait=character] { opacity:0; }
-.print-controls { display:flex; align-items:baseline; justify-content:flex-end; gap:10px; }
-.print-controls .character-loading { display:none; }
-html[data-model=character] .film[data-stage=loading] .figure-caption [data-heading],
-html[data-model=character] .film[data-stage=loading] .heading-dial { display:none; }
-html[data-model=character] .film[data-stage=loading] .print-controls .character-loading { display:block; }
-.print-controls button { display:none; }
-.film[data-stage=on] .print-controls button {
-  min-width:6ch; text-align:center;
-  display:block; pointer-events:var(--intro-hit,auto); border-bottom:1px solid currentColor;
+/* Small controls for the portrait, kept out of the navigation. */
+.print-controls { display:flex; align-items:center; gap:14px; }
+.print-controls > button {
+  display:none; pointer-events:var(--intro-hit,auto); border-bottom:1px solid currentColor;
   font:500 11px/1.55 var(--font-mono); color:var(--color-paper); cursor:pointer;
 }
-.print-controls button:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+.film[data-stage=on] .print-controls > button { display:block; }
+.print-controls > button:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
 .archive-control { background-position:center; background-repeat:no-repeat; background-size:contain; }
 main:not([data-archive-mode=shelf]) .print-stage { visibility:hidden; }
 .arrival {
   --gutter:clamp(22px,4vw,64px); color:var(--color-paper); padding:calc(var(--bar) + 24px) var(--gutter) 38px;
   display:grid; position:relative; gap:18px; justify-items:start; background:var(--color-ink);
 }
-.arrival .definition { max-width:255px; }
-.definition h2 { font:400 21px/1 var(--font-display); margin:0 0 6px; }
-.model-card { margin:0; display:grid; grid-template-columns:max-content minmax(0,1fr); gap:4px 8px; align-items:baseline; }
-.model-card dt { font:500 10px/1.35 var(--font-mono); }
-.model-card dd { margin:0; font:400 15px/1.1 var(--font-display); }
-.model-output { font-variant-numeric:tabular-nums; }
-.model-output button { display:inline-block; font:500 11px/1.45 var(--font-mono); border-bottom:1px solid; cursor:pointer; pointer-events:var(--intro-hit,auto); }
-.model-output button:disabled { cursor:default; }
-.pick-control:focus-visible { outline:none; box-shadow:none; }
-.pick-control:focus-visible button,
-.model-output button:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
-.model-output [data-probabilities] { display:block; white-space:pre; }
-@media (min-width:900px) and (max-height:745px) {
-  .film:is([data-stage=on],[data-stage=loading]) #hero .definition { top:calc(var(--bar) + 5px); }
-  .arrival .definition::before { margin-bottom:5px; }
-  .definition h2 { font-size:18px; margin:0 0 4px; }
-  .model-card { gap:2px 6px; }
-  .model-card dd { font-size:13px; line-height:1.04; }
-  .model-card dt { font-size:9px; }
-  .model-output [data-probabilities] { font-size:12px; }
-}
-@media (scripting:none) { .model-output button { display:none; } }
-.definition::before { content:''; display:block; width:45px; height:2px; background:var(--color-sun); margin-bottom:10px; }
-.definition strong,.figure-caption p { font:italic 400 1.12rem/1.3 var(--font-display); }
-.definition small,.figure-caption small { font:500 10px/1.45 var(--font-mono); text-transform:uppercase; letter-spacing:.05em; }
-.definition p,.arrival .seeking { font:400 13px/1.55 var(--font-sans); color:#cad1bd; margin:7px 0 0; }
-.arrival .eyebrow { color:var(--color-sun); margin-bottom:7px; }
-.name-type { display:block; font:400 clamp(54px,7.4vw,122px)/.9 var(--font-display); letter-spacing:-.055em; }
+.name-row { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:.2em; font:400 clamp(54px,7.4vw,122px)/.9 var(--font-display); }
+.name-middle { font:italic 400 .34em/1 var(--font-display); letter-spacing:-.02em; color:#cad1bd; }
+.name-type { display:block; font:inherit; letter-spacing:-.055em; }
 .name-type { position:relative; width:max-content; background-size:100% 100%; background-repeat:no-repeat; }
-.film:is([data-stage=on],[data-stage=loading]) .name-left .name-type { margin-left:auto; }
 .name-type canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .name-type[data-painted] > span { opacity:0; }
-.arrival:has(.name-type[data-lit]) .eyebrow,
-.opening:has(.arrival-lede .primary:hover) .arrival .eyebrow { color:var(--color-paper); }
-.arrival .headline { font-size:clamp(26px,3.1vw,48px); margin:12px 0 0; }
-.arrival .headline em { font-synthesis:style; }
+.arrival .headline { font-size:clamp(25px,2.7vw,42px); line-height:1.08; margin:0; max-width:none; }
+.arrival .headline em { font-synthesis:style; margin-right:.06em; }
 .film { --still-width:324px; }
 @media (width < 420px) { .film { --still-width:270px; } }
 @media (width < 310px) { .film { --still-width:216px; } }
@@ -137,74 +101,45 @@ html[data-model=character] .arrival-ghost { --matte:32px; }
 .arrival-ghost img { filter:url(#ghost-tones); }
 .arrival-ghost:has(canvas) img { visibility:hidden; }
 .arrival .dock #portrait-mount { position:relative; }
-.arrival:has(.arrival-ghost) :is(.definition,.name-left,.name-right) { z-index:1; }
+.arrival:has(.arrival-ghost) :is(.name-row,.arrival-lede,.print-controls) { z-index:1; }
 .film:is([data-stage=on],[data-stage=loading]) .arrival-ghost { opacity:var(--intro-opacity,1); }
 .film[data-stage=on] .arrival .dock { pointer-events:var(--intro-hit,auto); }
 .arrival .lens-ring { position:absolute; top:0; left:0; border:1px solid var(--color-paper); border-radius:50%; pointer-events:none; z-index:3; }
 html[data-model=character] .film[data-stage=on] [data-portrait=specimen] { display:none; }
 #portrait-mount, #portrait-mount img { width:100%; height:100%; }
 #portrait-mount video { display:none; }
-.arrival-lede { max-width:34ch; font-size:15px; }
-.arrival-lede .seeking { margin-top:15px; }
+.arrival-lede { max-width:44ch; }
+.arrival-lede .support { font-size:clamp(16px,1.25vw,19px); line-height:1.5; margin-top:14px; }
+.arrival-lede .current { font-size:14px; line-height:1.5; color:#cad1bd; margin-top:10px; }
 .arrival .primary { border-radius:999px; background:var(--color-paper); color:var(--color-ink-deep); }
 .arrival .primary:hover { background:var(--color-sun); }
 .film[data-stage=on] .rail > .dock { background:var(--color-ink); }
-.arrival .actions { margin-top:16px; }
-.figure-caption small { display:block; color:#cad1bd; margin-top:5px; }
-.heading-dial,.figure-caption [data-heading] { display:none; }
-.film:is([data-stage=on],[data-stage=loading]) .arrival { --gutter:clamp(24px,2.8vw,48px); height:100svh; display:block; }
+.arrival .actions { margin-top:22px; gap:12px 22px; }
+
+/* Text on the left, portrait on the right. The same dock holds the poster,
+   the live print and the scan, so the figure never changes sides. */
+.film:is([data-stage=on],[data-stage=loading]) .arrival { --gutter:clamp(24px,5vw,86px); --figure:71%; height:100svh; display:block; }
 .film:is([data-stage=on],[data-stage=loading]) .arrival > :not(h1) { position:absolute; }
-.film:is([data-stage=on],[data-stage=loading]) .arrival .definition { left:var(--gutter); top:calc(var(--bar) + 24px); }
-.film:is([data-stage=on],[data-stage=loading]) .arrival .dock { width:min(62svh,41vw); left:50%; bottom:7svh; transform:translateX(-50%); }
-.film:is([data-stage=on],[data-stage=loading]) .name-type { font-size:var(--name-size,7.4vw); }
-.film:is([data-stage=on],[data-stage=loading]) .name-left {
-  right:calc(50% + var(--name-offset,20vw));
-  bottom:calc(100% - var(--name-y,45%) - var(--name-size,7.4vw)*.45); text-align:right;
-}
-.film:is([data-stage=on],[data-stage=loading]) .name-right {
-  left:calc(50% + var(--name-offset,20vw)); top:calc(var(--name-y,45%) - var(--name-size,7.4vw)*.45);
-  max-width:calc(50% - var(--name-offset,20vw) - var(--gutter));
-}
-.film:is([data-stage=on],[data-stage=loading]) .name-right .headline { font-size:calc(var(--name-size,7.4vw)*.42); }
-.film:is([data-stage=on],[data-stage=loading]) .arrival-lede { left:var(--gutter); bottom:6svh; max-width:min(32ch,25vw); }
-.film:is([data-stage=on],[data-stage=loading]) .figure-caption { right:var(--gutter); bottom:6svh; text-align:right; }
-.film:is([data-stage=on],[data-stage=loading]) .heading-dial { display:block; width:58px; height:58px; margin:10px 0 0 auto; position:relative; border:1px solid var(--color-hair); border-radius:50%; }
+.film:is([data-stage=on],[data-stage=loading]) .arrival .dock { width:min(58svh,33vw); left:var(--figure); bottom:0; transform:translateX(-50%); }
+.film:is([data-stage=on],[data-stage=loading]) .name-row { left:var(--gutter); bottom:calc(58svh + 14px); font-size:min(7.3vw,17svh,124px); flex-wrap:nowrap; }
+.film:is([data-stage=on],[data-stage=loading]) .arrival-lede { left:var(--gutter); top:calc(42svh + 14px); max-width:min(46vw,44ch); }
+.film:is([data-stage=on],[data-stage=loading]) .arrival-lede .headline { width:max-content; max-width:46vw; }
+.film:is([data-stage=on],[data-stage=loading]) .print-controls { right:clamp(24px,2.8vw,48px); top:calc(var(--bar) + 18px); }
 .film[data-print=character] .print-stage { image-rendering:pixelated; }
-.film[data-print=character] .heading-dial { visibility:hidden; }
-.dial-tick { position:absolute; top:0; left:50%; height:50%; width:1px; transform-origin:50% 100%; }
-.dial-tick::before { content:''; display:block; width:1px; height:5px; background:var(--color-paper); }
-.dial-tick.limit-left { transform:rotate(-72deg); }
-.dial-tick.limit-right { transform:rotate(72deg); }
-.nod-indicator { position:absolute; top:50%; left:12%; width:5px; height:2px; background:var(--color-paper); }
-.heading-needle { position:absolute; bottom:50%; left:50%; width:1px; height:40%; background:var(--color-paper); transform-origin:50% 100%; }
-.film:is([data-stage=on],[data-stage=loading]) .figure-caption [data-heading] { display:block; white-space:nowrap; }
-.film:not([data-stage=on],[data-stage=loading]) .arrival { grid-template-columns:auto 1fr; align-items:end; gap:10px 12px; }
-.film:not([data-stage=on],[data-stage=loading]) .arrival > :is(.definition,.dock,.arrival-lede,.figure-caption) { grid-column:1/-1; }
-.film:not([data-stage=on],[data-stage=loading]) .definition { margin-bottom:12px; }
-.film:not([data-stage=on],[data-stage=loading]) .name-right .headline { font-size:clamp(19px,3vw,32px); }
-.film:not([data-stage=on],[data-stage=loading]) .name-left { align-self:start; }
-.film:not([data-stage=on],[data-stage=loading]) .name-right { padding-top:23px; }
-.film:not([data-stage=on],[data-stage=loading]) .arrival .dock { margin:12px auto; }
+
+/* Still layout: phones, reduced motion and visits without WebGL. */
+.film:not([data-stage=on],[data-stage=loading]) .arrival { grid-template-columns:minmax(0,1fr); gap:16px; }
+.film:not([data-stage=on],[data-stage=loading]) .name-row { font-size:clamp(38px,13.2vw,100px); }
+.film:not([data-stage=on],[data-stage=loading]) .arrival .dock { margin:10px auto 0; }
+.film:not([data-stage=on],[data-stage=loading]) .print-controls { justify-self:center; }
 @media (min-width:900px) {
-  /* Let the card share the first row with the name. On short screens
-     reduce the space above the name before pushing the poster down. */
-  .film:not([data-stage=on],[data-stage=loading]) #hero {
-    --name-inset:clamp(0px,100svh - 742px,107px);
-    grid-template-columns:auto 1fr 255px;
+  .film:not([data-stage=on],[data-stage=loading]) .arrival {
+    grid-template-columns:minmax(0,1fr) auto; column-gap:5vw; align-content:center; min-height:min(100svh,760px);
   }
-  .film:not([data-stage=on],[data-stage=loading]) #hero .definition {
-    grid-column:3; grid-row:1; align-self:start; margin:0;
-  }
-  .film:not([data-stage=on],[data-stage=loading]) #hero .name-left { padding-top:var(--name-inset); }
-  .film:not([data-stage=on],[data-stage=loading]) #hero .name-right {
-    align-self:start; padding-top:calc(23px + var(--name-inset));
-  }
-}
-@media (min-width:900px) and (max-width:1150px) {
-  .film:is([data-stage=on],[data-stage=loading]) .arrival-lede { max-width:min(34vw,34ch); bottom:3svh; font-size:14px; }
-  .film:is([data-stage=on],[data-stage=loading]) .figure-caption { bottom:3svh; }
-}
-@media (max-height:660px) and (min-width:900px) {
-  .film:is([data-stage=on],[data-stage=loading]) .arrival .definition p { max-width:30ch; }
-  .film:is([data-stage=on],[data-stage=loading]) .arrival-lede { font-size:13px; }
+  .film:not([data-stage=on],[data-stage=loading]) :is(.name-row,.arrival-lede) { grid-column:1; }
+  .film:not([data-stage=on],[data-stage=loading]) .name-row { align-self:end; }
+  .film:not([data-stage=on],[data-stage=loading]) .arrival-lede { align-self:start; }
+  .film:not([data-stage=on],[data-stage=loading]) .arrival .dock { grid-column:2; grid-row:1/3; margin:0 3vw 0 0; }
+  .film:not([data-stage=on],[data-stage=loading]) .print-controls { grid-column:2; }
+  .film:not([data-stage=on],[data-stage=loading]) .name-row { font-size:min(6.6vw,100px); }
 }

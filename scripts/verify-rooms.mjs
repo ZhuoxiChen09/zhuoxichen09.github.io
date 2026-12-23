@@ -269,7 +269,7 @@ function scrollStops(populated) {
       stops.add(y);
   }
   // Explicit resting poses stay covered even when they fall between grid samples.
-  stops.add(Math.round(.61 * (rect('.opening').height - innerHeight)));
+  stops.add(Math.round(.4436 * (rect('.opening').height - innerHeight)));
   for (const dock of ['shelf', 'roles', 'study', ...(populated ? ['aside'] : [])]) {
     const anchor = rect('[data-dock="' + dock + '"]');
     const y = dock === 'roles' ? rect('#experience').top + 100 : anchor.top - innerHeight * .22;
@@ -287,7 +287,7 @@ async function sweepPrint(browser, url, width, height, model, populated) {
   try {
     await page.addInitScript(installArchiveHold);
     await page.goto(url + '?debug', {waitUntil:'networkidle'});
-    await page.locator('.header-tools button[value=' + model + ']').evaluate(el => el.click());
+    await page.locator('.print-controls button[value=' + model + ']').evaluate(el => el.click());
     await page.locator('.film[data-print=' + model + ']').waitFor();
     await page.evaluate(() => document.fonts.ready);
     await checkRoomState(page, populated);
@@ -360,7 +360,7 @@ async function stillDocks(browser, url, width, height, dpr, model, populated) {
     assert.deepEqual(requested.slice().sort(),[...displayed].sort(),label+' cold selected posters');
     const other = model === 'specimen' ? 'character' : 'specimen';
     for (const selected of [other,model,other]) {
-      await page.locator('.header-tools button[value='+selected+']').evaluate(button => button.click());
+      await page.locator('.print-controls button[value='+selected+']').evaluate(button => button.click());
       await page.locator('#portrait-mount img[data-portrait='+selected+']').waitFor();
       for (const image of await page.locator('img[data-portrait='+selected+']:visible').all()) {
         await image.evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}));

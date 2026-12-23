@@ -5,8 +5,6 @@ import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { gzipSync } from 'node:zlib';
 
-// Reproduce the shipped entry, including the build's CV download decision.
-process.env.CV_PRINT = existsSync('dist/cv.pdf') ? '1' : '0';
 const result = await build({ logLevel: 'silent', build: { write: false } });
 const chunks = result.output.filter(entry => entry.type === 'chunk');
 const owners = [];

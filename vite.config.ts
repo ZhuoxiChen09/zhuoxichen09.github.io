@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { metadata, origin, specimens } from './src/content';
+import { metadata, moved, origin, specimens } from './src/content';
 const media = new Map<string, string>();
 const staged = new Map<string, string>();
 for (const basename of [
@@ -89,7 +89,7 @@ export default defineConfig({
         // Serve the same directory indexes as Pages for direct, extensionless visits.
         const routes = new Set([
           '/work',
-          '/cv',
+          ...Object.keys(moved),
           ...specimens.map((item) => '/work/' + item.slug),
         ]);
         server.middlewares.use((request, _response, next) => {
@@ -109,8 +109,5 @@ export default defineConfig({
   ],
   define: {
     __MEDIA__: JSON.stringify([...media.keys()]),
-    __HAS_PDF__: JSON.stringify(
-      process.env.CV_PRINT === '1' || existsSync('public/cv.pdf')
-    ),
   },
 });

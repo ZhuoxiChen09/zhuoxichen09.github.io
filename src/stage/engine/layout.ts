@@ -67,25 +67,29 @@ export function heroLayout(root: HTMLElement, info:BustInfo, data?:MeshData) {
     info.bounds.min[2]+z*(info.bounds.max[2]-info.bounds.min[2])/65535,
   ]);
   const name = root.querySelector<HTMLElement>('.name-left .name-type')!;
+  const portrait = root.querySelector<HTMLElement>('[data-dock=arrive]')!;
   const header = document.querySelector('.topbar')!;
   const opening = root.querySelector('.opening-pin')!, ending = root.querySelector('#contact')!;
   const measure = document.createElement('canvas').getContext('2d')!;
   return (width: number, height: number) => {
     const span = info.crown-info.bottom, top = header.getBoundingClientRect().height+6;
-    const headPx = Math.min((height*1.035-top)/span, .36*width, 760);
+    // The introduction owns the left side. The portrait stands to its right,
+    // on the center of the poster that it replaces.
+    const headPx = Math.min((height*.94-top)/span, .30*width, 700);
     const eyeY = Math.max(top + info.crown*headPx, height*1.02 + info.bottom*headPx);
-    const hero: Placement = {cx:width/2,eyeY,headPx,angle:0,clip:null};
+    const mount = box(portrait), pin = box(opening);
+    const hero: Placement = {cx:mount.x+mount.w/2-pin.x,eyeY,headPx,angle:0,clip:null};
     const half = silhouette(outline,info.yaw,camera(width,height,hero),hero.cx);
     const gap = Math.max(18,.06*headPx), margin = Math.max(24,Math.min(48,.028*width));
     const font = getComputedStyle(name);
     measure.font = font.fontWeight+' 100px '+font.fontFamily;
     const em = measure.measureText(name.textContent!).width/100;
-    const available = (hero.cx-half-gap-margin)/em;
-    const size = Math.round(Math.max(40,Math.min(.074*width,available,.15*height)));
+    // The contact scene is still symmetrical, with its figure in the middle.
+    // Its frame is wider than the head, and the parted name stays clear of both.
+    const offset = Math.max(half+gap,box(root.querySelector('[data-dock=letter]')!).w/2);
+    const available = (width/2-offset-margin)/em;
     const css = root.style;
-    css.setProperty('--name-size',size+'px');
-    css.setProperty('--name-y',eyeY+.02*headPx+'px');
-    css.setProperty('--name-offset',half+gap+'px');
+    css.setProperty('--name-offset',offset+'px');
     css.setProperty('--letter-size',Math.min(.16*width,available,260)+'px');
     function localRects(section: Element, selectors: string) {
       const parent = box(section);
@@ -94,11 +98,11 @@ export function heroLayout(root: HTMLElement, info:BustInfo, data?:MeshData) {
         return {...r, x:r.x-parent.x, y:r.y-parent.y};
       });
     }
-    const arrivalCopy = localRects(opening,'.arrival-lede,.figure-caption');
-    const passCopy = [...arrivalCopy, ...localRects(opening,'.definition,.name-left,.name-right'),
+    const arrivalCopy = localRects(opening,'.arrival-lede,.arrival-lede .headline,.print-controls');
+    const passCopy = [...arrivalCopy, ...localRects(opening,'.name-row'),
       {x:0,y:0,w:width,h:top}];
-    const proofCopy = localRects(opening,'.proof-readout');
-    const contactCopy = localRects(ending,'.letter-copy,.letter-caption');
+    const proofCopy = localRects(opening,'.proof-pins a');
+    const contactCopy = localRects(ending,'.letter-copy');
     return {hero, half, gap, arrivalCopy, passCopy, proofCopy, contactCopy};
   };
 }

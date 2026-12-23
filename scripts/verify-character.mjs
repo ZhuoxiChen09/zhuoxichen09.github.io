@@ -93,7 +93,7 @@ async function settleDock(page,dock) {
     let y=0;
     if (dock==='letter') y=document.documentElement.scrollHeight;
     else if (dock==='handoff') y=.70*(document.documentElement.scrollHeight-innerHeight);
-    else if (dock==='measure') y=.61*(document.querySelector('.opening').offsetHeight-innerHeight);
+    else if (dock==='measure') y=.4436*(document.querySelector('.opening').offsetHeight-innerHeight);
     else if (dock!=='arrive') {
       const anchor=document.querySelector('[data-dock="'+dock+'"]');
       y=scrollY+anchor.getBoundingClientRect().top-innerHeight*.22;
@@ -185,7 +185,7 @@ async function roomStops(page, width, model, populated = false) {
   if (captures && width === 1024) {
     const face = await page.evaluate(() => {
       const {eyeY,headPx} = window.__stage.probe();
-      return {x:Math.floor(innerWidth/2-headPx*.45), y:Math.max(0,Math.floor(eyeY-headPx*.42)),
+      return {x:Math.floor(window.__stage.placement().css[0]-headPx*.45), y:Math.max(0,Math.floor(eyeY-headPx*.42)),
         width:Math.ceil(headPx*.9),height:Math.ceil(headPx)};
     });
     await page.screenshot({clip:face, path:join(captures,width+'-'+model+'-face-detail.png')});
@@ -339,7 +339,7 @@ async function populatedPrints(url) {
     await page.locator('#aside .photo-pile').waitFor();
     await page.locator('.film[data-print=specimen]').waitFor();
     await roomStops(page,width,'specimen',true);
-    await page.getByRole('button',{name:'Character',exact:true}).click();
+    await page.getByRole('button',{name:'Cartoon',exact:true}).click();
     await page.locator('.film[data-print=character]').waitFor();
     await checkDockPrints(page,width,['aside']);
     await roomStops(page,width,'character',true);
@@ -350,7 +350,7 @@ async function populatedPrints(url) {
 async function checkProofFocus(page, width) {
   // With the mesh already resident, Tab must not leave focus on a hidden
   // link for the duration of the Character-to-Specimen dissolve.
-  await page.locator('.model-output button').focus();
+  await page.locator('[data-replay]').focus();
   await page.evaluate(() => {
     const link = document.querySelector('.proof-pins a');
     link.addEventListener('focus', () => {
@@ -368,7 +368,7 @@ async function checkProofFocus(page, width) {
   await page.keyboard.press('Tab');
   await page.waitForFunction(() => window.proofFocus);
   const frame = await page.evaluate(() => window.proofFocus);
-  assert.ok(frame.visible && frame.opacity >= .84 && frame.interactive && frame.print === 'specimen',
+  assert.ok(frame.visible && frame.opacity > .99 && frame.interactive && frame.print === 'specimen',
     'first focused proof frame: ' + JSON.stringify(frame));
   log(width + ' first focused proof frame ' + JSON.stringify(frame));
   await page.keyboard.press('Shift+Tab');
@@ -405,8 +405,8 @@ async function motion(width,height,dpr=1) {
     await roomStops(page,width,'specimen');
   }
   assert.deepEqual(requests,[],'Character requested under the pinned Specimen');
-  const character=page.getByRole('button',{name:'Character',exact:true});
-  const specimen=page.getByRole('button',{name:'Specimen',exact:true});
+  const character=page.getByRole('button',{name:'Cartoon',exact:true});
+  const specimen=page.getByRole('button',{name:'Scan',exact:true});
   await character.focus();await page.keyboard.press('Space');
   assert.equal(await character.getAttribute('aria-pressed'),'true','keyboard did not select Character');
   assert.equal(await specimen.getAttribute('aria-pressed'),'false','Specimen still pressed');
@@ -441,9 +441,8 @@ async function motion(width,height,dpr=1) {
   assert.ok(result.character && result.opaque>5000 && !result.bad,'composite palette/alpha: '+JSON.stringify(result));
   assert.ok(result.sun/result.opaque<=.01,'composite sun: '+JSON.stringify(result));
   assert.ok(result.runs>100 && !result.broken && result.shortest===result.stride,'four-CSS-pixel run lengths: '+JSON.stringify(result));
-  assert.equal(await page.locator('[data-heading]').textContent(),manifest.turn?'Character · tracking':'Character · idle');
-  const eye=await page.evaluate(()=>window.__stage.probe().eyeY);
-  const face=await page.screenshot({clip:{x:width/2-64,y:Math.floor(eye/4)*4,width:128,height:64}});
+  const [axis,eye]=await page.evaluate(()=>window.__stage.placement().css);
+  const face=await page.screenshot({clip:{x:Math.floor(axis/4)*4-64,y:Math.floor(eye/4)*4,width:128,height:64}});
   const display=await page.evaluate(async ({shot,palette,dpr})=>{
     const image=new Image();image.src='data:image/png;base64,'+shot;await image.decode();
     const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
@@ -477,7 +476,7 @@ async function motion(width,height,dpr=1) {
       if (!window.handoff.some(v=>v.opacity>.3)) requestAnimationFrame(sample);
     }
     requestAnimationFrame(sample);
-    const opening=document.querySelector('.opening');scrollTo(0,(opening.offsetHeight-innerHeight)*.42);
+    const opening=document.querySelector('.opening');scrollTo(0,(opening.offsetHeight-innerHeight)*.4);
   });
   await page.waitForFunction(()=>window.handoff.some(v=>v.opacity>.3));
   const samples=await page.evaluate(()=>window.handoff);
@@ -522,7 +521,7 @@ async function motion(width,height,dpr=1) {
   if (width===1024 && dpr===2) {
     // Exercise both buttons while the dissolve is running, under preview's normal cache headers.
     await page.evaluate(async () => {
-      const buttons = document.querySelector('.header-tools .model-switch');
+      const buttons = document.querySelector('.print-controls .model-switch');
       for (let i=0;i<40;i++) {
         buttons.querySelector(i%2 ? '[value=character]' : '[value=specimen]').click();
         await new Promise(resolve => setTimeout(resolve,60+(i*73)%201));
@@ -567,7 +566,7 @@ async function firstPaint(page) {
   } finally {resume();}
   await page.locator('.film[data-print=character]').waitFor();
   await checkReveal(page,'Character');
-  assert.equal(await page.getByRole('button',{name:'Character',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.equal(await page.getByRole('button',{name:'Cartoon',exact:true}).getAttribute('aria-pressed'),'true');
   log('first painted dock equals the Character-only reference with application JavaScript held');
 }
 
@@ -580,14 +579,8 @@ async function still(url,width,height,dpr,reduce,noWebGL=false) {
   await page.goto(url);await page.locator('.film[data-stage=still]').waitFor();
   const label=(url===base?'':'aside-')+(noWebGL?'no-webgl':width+(reduce?'-reduced':'')+'-dpr'+dpr);
   if (dpr===1 && !noWebGL) await walk(page,label+'-specimen');
-  if(width<740) await page.locator('.menu-toggle').click();
-  const button=page.getByRole('button',{name:'Character',exact:true});
+  const button=page.getByRole('button',{name:'Cartoon',exact:true});
   await button.focus();await page.keyboard.press('Enter');
-  if(width<740) {
-    await page.keyboard.press('Escape');
-    // The menu stays painted over the face during its closing transition.
-    await page.locator('#mobile-nav').waitFor({state:'hidden'});
-  }
   await page.locator('#portrait-mount img[data-portrait=character]').waitFor();
   assert.equal(await page.locator('#aside .film-still:visible').count(), Number(url!==base), label+' Aside poster');
   const displayed=new Set();
@@ -668,8 +661,7 @@ try {
   const staticPage=await browser.newPage({javaScriptEnabled:false});
   await staticPage.addInitScript(()=>sessionStorage.setItem('forward-pass','seen'));
   await staticPage.goto(base);
-  assert.equal(await staticPage.locator('[data-heading]').textContent(),'Heading 036° · at rest','rest heading in prerender');
-  assert.ok(!(await staticPage.getByRole('button',{name:'Character',exact:true}).count()),'switch visible without scripting');
+  assert.ok(!(await staticPage.getByRole('button',{name:'Cartoon',exact:true}).count()),'switch visible without scripting');
   await staticPage.close();
   const profiles = [[1440,900,1,true],[390,844,1,false],[375,667,1,false],[390,844,2,false],[375,667,3,false],[1440,900,1,false,true]];
   await withRoomFixture(async url => {

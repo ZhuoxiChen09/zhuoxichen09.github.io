@@ -30,10 +30,10 @@ async function captions() {
         band && getComputedStyle(band).opacity==='1';
     });
     const caption = await page.locator('.case-screen figcaption').textContent();
-    assert.ok(caption.includes(item.evidence[0].join(': ')),item.slug+' separator: '+caption);
+    assert.ok(caption.includes(item.short),item.slug+' caption: '+caption);
     assert.equal(caption,ui.coverCaption(index,item),item.slug);
   }
-  console.log('PASS all six full-bleed evidence captions');
+  console.log('PASS every full-bleed project caption');
   await page.close();
 }
 
@@ -97,8 +97,7 @@ function accents() {
     return css.backgroundColor===ink ||
       (css.color===ink && [...el.childNodes].some(n=>n.nodeType===3 && n.textContent.trim()));
   });
-  const card = document.querySelector('.definition');
-  return dom.length + Number(visible(card) && getComputedStyle(card,'::before').backgroundColor===ink) +
+  return dom.length +
     Number(visible(document.querySelector('.print-stage'))) +
     window.words(':is(.name-type,.letter-type)').filter(d=>d.lime>0).length;
 }

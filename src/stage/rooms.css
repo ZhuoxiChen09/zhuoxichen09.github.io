@@ -30,7 +30,6 @@
   outline: 1px solid var(--color-ink);
 }
 .ledger-meta,
-.ledger-rail figcaption,
 .degree-timeline,
 .photo-controls {
   font: 500 11px/1.5 var(--font-mono);
@@ -39,11 +38,17 @@
 }
 .ledger-meta {
   display: flex;
-  justify-content: space-between;
+  justify-content: end;
   gap: 12px;
   flex-wrap: wrap;
 }
+.ledger-row .ledger-meta {
+  position: absolute;
+  top: 28px;
+  right: 0;
+}
 .ledger-row h3 {
+  padding-right: 150px;
   font-size: clamp(25px, 2vw, 33px);
   line-height: 1.13;
 }
@@ -75,6 +80,27 @@
       calc(var(--letter) * 0.018s);
   }
 }
+.leadership {
+  border-top: 1px solid var(--rule);
+  margin-top: 14px;
+  padding: 26px 0 0 16px;
+}
+.leadership h3 {
+  font-size: clamp(25px, 2vw, 33px);
+  line-height: 1.13;
+}
+.leadership article {
+  margin-top: 18px;
+  font-size: 0.92rem;
+  max-width: 62ch;
+}
+.leadership h4 {
+  font-weight: 600;
+}
+.leadership-role {
+  font-size: 0.85rem;
+  opacity: 0.84;
+}
 .ledger-rail {
   grid-area: 1/2/3/3;
   padding-inline-start: clamp(14px, 3vw, 50px);
@@ -100,6 +126,7 @@
 }
 .ledger-rail figcaption {
   margin-top: 10px;
+  font-size: 13px;
 }
 .study-rooms {
   padding-block: 24px clamp(40px, 7vw, 96px);
@@ -281,8 +308,14 @@
   .ledger-rail figcaption {
     font-size: 9px;
   }
-  .ledger-meta {
+  .ledger-row .ledger-meta {
+    position: static;
+    justify-content: start;
     font-size: 10px;
+    margin-bottom: 3px;
+  }
+  .ledger-row h3 {
+    padding-right: 0;
   }
   .diploma .diploma-seal {
     width: 72px;

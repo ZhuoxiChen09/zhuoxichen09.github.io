@@ -46,12 +46,6 @@ export default function Education({ plate = false }: { plate?: boolean }) {
             </span>
           )}
         </p>
-        <h4>{ui.certificates}</h4>
-        <ul>
-          {e.certificates.map((c) => (
-            <li key={c}>{c}</li>
-          ))}
-        </ul>
         <h4>{ui.languages}</h4>
         <p>{e.languages}</p>
       </div>

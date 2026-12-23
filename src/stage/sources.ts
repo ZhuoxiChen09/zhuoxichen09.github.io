@@ -9,7 +9,8 @@ export interface PrintSource {
 export const still: PrintSource = {
   async load() {
     const image = new Image();
-    image.src = portrait;
+    // Reuse the size that the first screen already chose.
+    image.src = document.querySelector<HTMLImageElement>('#portrait-mount picture img')?.currentSrc || portrait;
     await image.decode();
     return image;
   },

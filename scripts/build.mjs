@@ -1,32 +1,7 @@
 import { build, createServer } from 'vite';
-import { existsSync } from 'node:fs';
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  writeFile,
-} from 'node:fs/promises';
-import { createServer as httpServer } from 'node:http';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-import { tmpdir } from 'node:os';
-import { dirname, extname, join, resolve, sep } from 'node:path';
-const run = promisify(execFile);
-const browser = [
-  process.env.CHROME_PATH,
-  process.env.ProgramFiles &&
-    join(process.env.ProgramFiles, 'Google/Chrome/Application/chrome.exe'),
-  process.env['ProgramFiles(x86)'] &&
-    join(
-      process.env['ProgramFiles(x86)'],
-      'Microsoft/Edge/Application/msedge.exe'
-    ),
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-].find((p) => p && existsSync(p));
-process.env.CV_PRINT = browser ? '1' : '0';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+
 await build();
 const template = await readFile('dist/index.html', 'utf8');
 // The portrait and first-screen styles can start painting from the HTML response.
@@ -37,6 +12,7 @@ for (const [tag, href] of template.matchAll(/<link rel="stylesheet"[^>]+href="(\
   const css = await readFile(join('dist', href), 'utf8');
   inlineTemplate = inlineTemplate.replace(tag, () => '<style>' + css + '</style>');
 }
+let moved, ui, origin;
 const loader = await createServer({
   server: { middlewareMode: true, hmr: false },
   appType: 'custom',
@@ -46,6 +22,7 @@ try {
   const preloads = heroPosters.map(({src,media}) =>
     `<link rel="preload" as="image" fetchpriority="high" href="${src}" media="${media.replaceAll('<','&lt;')}">`).join('\n');
   const landingTemplate = inlineTemplate.replace('<link rel="icon"', preloads+'\n    <link rel="icon"');
+  ({ moved, ui, origin } = await loader.ssrLoadModule('/src/content.ts'));
   const { pages, render, reloadScript } = await loader.ssrLoadModule('/src/prerender.tsx');
   const { metaTags } = await loader.ssrLoadModule('/vite.config.ts');
   // A missing case still matches the lazy /work/:slug route. Its empty
@@ -84,68 +61,16 @@ try {
   await loader.close();
 }
 
-if (browser) {
-  // Print the actual built page, including its local fonts, with a disposable browser profile.
-  const root = resolve('dist');
-  const types = {
-    '.html': 'text/html',
-    '.js': 'text/javascript',
-    '.css': 'text/css',
-    '.woff2': 'font/woff2',
-    '.svg': 'image/svg+xml',
-  };
-  const server = httpServer(async (req, res) => {
-    try {
-      const path = new URL(req.url, 'http://localhost').pathname;
-      const file = resolve(
-        root,
-        '.' + (path === '/cv' ? '/cv/index.html' : path)
-      );
-      if (!file.startsWith(root + sep)) throw Error('outside output');
-      const data = await readFile(file);
-      res.writeHead(200, {
-        'Content-Type': types[extname(file)] ?? 'application/octet-stream',
-      });
-      res.end(data);
-    } catch {
-      res.writeHead(404);
-      res.end();
-    }
-  });
-  const profile = await mkdtemp(join(tmpdir(), 'zhuoxi-cv-'));
-  try {
-    await new Promise((r) => server.listen(0, '127.0.0.1', r));
-    await run(
-      browser,
-      [
-        '--headless',
-        '--disable-gpu',
-        '--no-first-run',
-        '--disable-extensions',
-        '--user-data-dir=' + profile,
-        '--no-pdf-header-footer',
-        '--virtual-time-budget=4000',
-        '--print-to-pdf=' + join(root, 'cv.pdf'),
-        'http://127.0.0.1:' + server.address().port + '/cv',
-      ],
-      { windowsHide: true, timeout: 60000 }
-    );
-    if (
-      !(await readFile(join(root, 'cv.pdf')))
-        .subarray(0, 5)
-        .equals(Buffer.from('%PDF-'))
-    )
-      throw Error('CV export failed');
-    console.log('Printed /cv to dist/cv.pdf');
-  } finally {
-    server.close();
-    await rm(profile, {
-      recursive: true,
-      force: true,
-      maxRetries: 5,
-      retryDelay: 250,
-    });
-  }
-} else {
-  console.log('CV available through the print stylesheet at /cv.');
+// Pages has no server redirects. Retired cases get a small page that forwards
+// to the nearest section, with a link for visits that ignore the refresh.
+const entity = text => text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
+for (const [from, to] of Object.entries(moved)) {
+  const destination = join('dist', from.slice(1), 'index.html');
+  await mkdir(dirname(destination), { recursive: true });
+  await writeFile(destination, `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=${to}">
+<link rel="canonical" href="${origin}/"><title>${entity(ui.movedBody)}</title></head>
+<body><p>${entity(ui.movedBody)} <a href="${to}">${entity(ui.movedLink)}</a></p></body></html>
+`);
 }

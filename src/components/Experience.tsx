@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
-import { glyph, experience, rooms, ui } from '../content';
+import { glyph, experience, leadership, ui } from '../content';
 import { pendingLanding } from '../lib/landing-reload';
 import { FilmStill } from './HeroSlot';
 
@@ -24,9 +24,9 @@ function RoleDetails({ role }: { role: (typeof experience)[number] }) {
   );
 }
 
-export default function Experience({ ledger = false }: { ledger?: boolean }) {
+export default function Experience() {
   const root = useRef<HTMLElement>(null);
-  const [active, setActive] = useState(() => ledger ? pendingLanding?.role ?? 0 : 0);
+  const [active, setActive] = useState(() => pendingLanding?.role ?? 0);
   const selected = useRef(active);
   const activate = useCallback((i:number) => {
     if (selected.current === i) return;
@@ -34,7 +34,7 @@ export default function Experience({ ledger = false }: { ledger?: boolean }) {
     setActive(i);
   }, []);
   useEffect(() => {
-    if (!ledger || !root.current) return;
+    if (!root.current) return;
     const rows = Array.from(
       root.current.querySelectorAll<HTMLElement>('.ledger-row')
     );
@@ -72,22 +72,7 @@ export default function Experience({ ledger = false }: { ledger?: boolean }) {
       reveal.disconnect();
       window.removeEventListener('scroll', choose);
     };
-  }, [ledger,activate]);
-  if (!ledger)
-    return (
-      <section id="experience" className="split-section">
-        <h2>{ui.experience}</h2>
-        <div>
-          {experience.map((r) => (
-            <article className="role" key={r.org}>
-              <p className="eyebrow">{r.dates}</p>
-              <h3>{r.org}</h3>
-              <RoleDetails role={r} />
-            </article>
-          ))}
-        </div>
-      </section>
-    );
+  }, [activate]);
   return (
     <section
       ref={root}
@@ -107,7 +92,6 @@ export default function Experience({ ledger = false }: { ledger?: boolean }) {
             onFocus={() => activate(i)}
           >
             <div className="ledger-meta">
-              <span>{rooms.number(i + 1)}</span>
               <span>{r.dates}</span>
             </div>
             <h3 aria-label={r.org}>
@@ -128,6 +112,16 @@ export default function Experience({ ledger = false }: { ledger?: boolean }) {
             <RoleDetails role={r} />
           </article>
         ))}
+        <section className="leadership" aria-labelledby="leadership-title">
+          <h3 id="leadership-title">{ui.leadership}</h3>
+          {leadership.map((r) => (
+            <article key={r.org}>
+              <h4>{r.org}</h4>
+              <p className="leadership-role">{r.title} · {r.dates}</p>
+              <p>{r.summary}</p>
+            </article>
+          ))}
+        </section>
       </div>
       <aside className="ledger-rail">
         <figure>
@@ -135,7 +129,7 @@ export default function Experience({ ledger = false }: { ledger?: boolean }) {
             <FilmStill />
           </div>
           <figcaption>
-            {rooms.plate(active, experience.length, experience[active].org)}
+            {experience[active].org}
           </figcaption>
         </figure>
       </aside>

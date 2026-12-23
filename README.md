@@ -28,11 +28,11 @@ npm run verify
 
 ## Content and media
 
-Edit `src/content.ts` to change copy, evidence, links and CV entries. The six case routes and the printable CV use the same records. The hero reserves `#portrait-mount` for the personalized head.
+Edit `src/content.ts` to change copy, evidence, links and experience. The project routes use the same records. The hero reserves `#portrait-mount` for the personalized head.
 
 Cover artwork falls back to a locally drawn schematic. Supply approved files in `public/media/` or `materials/kling/` using the specimen’s media basename from `src/content.ts` and a `.webp` or `.mp4` extension. Reboot the dev server after adding media. Public media takes priority when both locations contain the same filename.
 
-The build prints `/cv` to `dist/cv.pdf` when it finds Chrome or Edge. Set `CHROME_PATH` to a Chromium-based browser executable to use a custom installation. The CV’s **Print CV** control also works directly from the browser.
+No résumé is published. `/cv` forwards to the experience section so that earlier links keep working.
 
 ## Deployment
 

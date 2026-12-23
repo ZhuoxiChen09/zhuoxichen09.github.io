@@ -117,14 +117,21 @@ export function restoreLandingShell(
     if (mode === 'seed') return saved;
 
     // Resolve both sides of the swap before writing any part of the shell.
-    const replacements = [];
+    let swapSheet: (() => void) | undefined;
     if (mode === 'prerender' && saved.shelf && stage.dataset.front !== saved.front) {
-      for (const selector of ['small', 'h3', '.sheet-question', 'dl', '.sheet-links']) {
-        const target = stage.querySelector('.specimen-sheet ' + selector);
-        const source = plate.querySelector('.specimen-sheet ' + selector);
-        if (!target || !source) return discard();
-        replacements.push({ target, copy: source.cloneNode(true) });
-      }
+      const target = stage.querySelector('.specimen-sheet'), source = plate.querySelector('.specimen-sheet');
+      const number = target?.querySelector('.sheet-number'), small = number?.querySelector('small');
+      const copy = source?.cloneNode(true) as HTMLElement | undefined;
+      const label = copy?.querySelector('small');
+      if (!target || !number || !small || !copy || !label || !copy.querySelector('h3') || !copy.querySelector('.sheet-links'))
+        return discard();
+      // Some projects carry a result line and others do not. Keep the stamp
+      // beside the number and swap everything below it together.
+      swapSheet = () => {
+        small.replaceWith(label);
+        copy.querySelector('.sheet-number')?.remove();
+        target.replaceChildren(number, ...Array.from(copy.childNodes));
+      };
     }
 
     if (document.readyState !== 'complete') {
@@ -141,7 +148,7 @@ export function restoreLandingShell(
       ledger.dataset.roleIndex = String(saved.role);
       rows.forEach((row, i) => { row.dataset.active = String(i === saved.role); });
     }
-    for (const { target, copy } of replacements) target.replaceWith(copy);
+    swapSheet?.();
     if (saved.shelf) {
       stage.dataset.front = saved.front;
       control.style.backgroundImage = 'url("' + cover.src + '")';

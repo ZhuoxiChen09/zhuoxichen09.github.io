@@ -1,4 +1,12 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import ts from 'typescript';
+
+const load = async file => import('data:text/javascript,'+encodeURIComponent(ts.transpileModule(readFileSync(file,'utf8'),{
+  compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022},
+}).outputText));
+const pins = (await load('src/content.ts')).proof.length;
+const {openingScroll} = await load('src/stage/scenes.ts');
 
 const profiles = [
   {width:1440,height:900}, {width:1024,height:768},
@@ -19,10 +27,6 @@ function observe({stored,noGL}) {
     if (document.readyState!=='interactive') return;
     const mount = document.querySelector('#portrait-mount');
     const background = getComputedStyle(mount,'::before');
-    const output = document.querySelector('[data-probabilities]');
-    const overlay = getComputedStyle(output,'::before');
-    trace.outputBefore = getComputedStyle(output).visibility==='visible' ? output.textContent :
-      overlay.visibility==='visible' ? overlay.content.slice(1,-1).replace(/\\a /i,'\n') : '';
     trace.before = window.selection();
     trace.poster = background.content!=='none' && mount.getBoundingClientRect().height>0
       ? background.backgroundImage.match(/\/media\/character\/poster-\d+\.webp/)?.[0] ?? null : null;
@@ -57,7 +61,7 @@ async function hero(page,base) {
   await page.goto(base+'/?debug');
   await page.waitForFunction(()=>document.querySelector('.film').dataset.stage==='still' ||
     (document.querySelector('.film').dataset.stage==='on' && window.__stage?.pass().done));
-  await page.waitForFunction(()=>document.querySelector('[data-probabilities]').textContent.includes('1.00'));
+  await page.waitForFunction(()=>(document.querySelector('.film').dataset.stage==='still' || ['0.00','1.00'].includes(document.querySelector('.film').dataset.share)));
   const result = await page.evaluate(async ()=>{
     const film = document.querySelector('.film');
     const poster = [...film.querySelectorAll('#portrait-mount img')].find(el=>
@@ -65,8 +69,6 @@ async function hero(page,base) {
     if (poster) await poster.decode();
     return {...window.visit,after:window.selection(),stored:localStorage.getItem('portrait-model'),
       stage:film.dataset.stage,print:film.dataset.print ?? (poster && new URL(poster.currentSrc).pathname),
-      output:document.querySelector('[data-probabilities]').innerText,
-      heading:document.querySelector('[data-heading]').textContent,
       seen:sessionStorage.getItem('forward-pass')};
   });
   return {...result,requests:requests.slice()};
@@ -74,7 +76,7 @@ async function hero(page,base) {
 
 async function measure(page,motion) {
   // Start with neither a pointer visit to the lens nor a preceding trip to Measure.
-  await page.locator('.model-output button').focus();
+  await page.evaluate(()=>{const focusable=[...document.querySelectorAll('#hero a,#hero button')].filter(el=>el.checkVisibility()); focusable.at(-1).focus();});
   await page.evaluate(()=>{
     const a = document.querySelector('.proof-pins a');
     const from = document.querySelector('.film').dataset.print ??
@@ -82,7 +84,7 @@ async function measure(page,motion) {
     a.addEventListener('focus',()=>requestAnimationFrame(()=>{
       const r = a.getBoundingClientRect(), style = getComputedStyle(a.parentElement);
       window.focused = {from,visible:a.matches(':focus-visible') && getComputedStyle(a).outlineStyle!=='none' &&
-        Number(style.opacity)>=.84, interactive:style.pointerEvents==='auto' &&
+        Number(style.opacity)>.99, interactive:style.pointerEvents==='auto' &&
         a.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};
     }),{once:true});
   });
@@ -91,7 +93,7 @@ async function measure(page,motion) {
   const focused = await page.evaluate(()=>window.focused);
   if (motion) {
     await page.waitForFunction(()=>document.querySelector('.film').dataset.print==='specimen' &&
-      [...document.querySelectorAll('.proof-pins li')].every(li=>Number(getComputedStyle(li).opacity)>=.84));
+      [...document.querySelectorAll('.proof-pins li')].every(li=>Number(getComputedStyle(li).opacity)>.99));
   } else await page.locator('#proof').evaluate(el=>el.scrollIntoView({block:'center'}));
   const proof = await page.evaluate(()=>{
     const links = [...document.querySelectorAll('.proof-pins a[href]')].filter(a=>{
@@ -133,7 +135,7 @@ async function coldMeasure(browser,base,width,height) {
       await hold.promise;
       await route.continue();
     });
-    const scroll = () => page.evaluate(()=>{
+    const scroll = () => page.evaluate(at=>{
       const labels = [...document.querySelectorAll('.proof-pins a')];
       const markers = [...document.querySelectorAll('.pin-leaders path,.pin-leaders circle')];
       const gl = document.querySelector('.print-stage').getContext('webgl2');
@@ -144,7 +146,7 @@ async function coldMeasure(browser,base,width,height) {
         const whole = !uniform('uCharacter') && !uniform('uImage') && !uniform('uDissolve');
         const links = labels.filter(a=>{
           const r = a.getBoundingClientRect();
-          return Number(getComputedStyle(a.parentElement).opacity)>=.84 &&
+          return Number(getComputedStyle(a.parentElement).opacity)>.99 &&
             a.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
         }).length;
         const visible = markers.filter(el=>el.checkVisibility({visibilityProperty:true,opacityProperty:true})).length;
@@ -152,18 +154,18 @@ async function coldMeasure(browser,base,width,height) {
         if (!whole) requestAnimationFrame(sample);
       }
       const opening = document.querySelector('.opening');
-      scrollTo({top:.61*(opening.offsetHeight-innerHeight),behavior:'instant'});
+      scrollTo({top:at*(opening.offsetHeight-innerHeight),behavior:'instant'});
       requestAnimationFrame(sample);
-    });
+    },openingScroll(.61));
     await Promise.all([page.waitForRequest('**/bust.bin'),scroll()]);
     await page.waitForFunction(()=>window.proofFrames.length>=2);
     hold.resolve();
     await page.waitForFunction(()=>window.proofFrames.at(-1).whole);
     const frames = await page.evaluate(()=>window.proofFrames);
-    // Each of the six readings has a leader, a ring and its centre dot.
-    const mismatch = frames.find(f=>f.links!==6 || f.visible!==(f.whole ? 6*3 : 0));
+    // Each reading has a leader, a ring and its centre dot.
+    const mismatch = frames.find(f=>f.links!==pins || f.visible!==(f.whole ? pins*3 : 0));
     assert.equal(mismatch,undefined,
-      width+' six usable readings throughout the handoff, leaders and rings only on the whole bust');
+      width+' usable readings throughout the handoff, leaders and rings only on the whole bust');
     console.log('PASS',width,'cold Measure through the scan handoff',frames.length,'frames');
   } finally {
     hold.resolve();
@@ -184,7 +186,7 @@ async function reloadMeasure(browser,base,width,height,stored,variant = 'complet
       const top = Math.round(p*(document.querySelector('.opening').offsetHeight-innerHeight));
       scrollTo({top,behavior:'instant'});
       return top;
-    },legacyFade ? .681 : .61);
+    },openingScroll(legacyFade ? .681 : .61));
     await page.waitForFunction(()=>document.querySelector('.film').dataset.print==='specimen' &&
       document.querySelector('.pin-leaders path').checkVisibility({visibilityProperty:true,opacityProperty:true}));
     if (legacyFade) {
@@ -193,7 +195,7 @@ async function reloadMeasure(browser,base,width,height,stored,variant = 'complet
         const r = a.getBoundingClientRect();
         return a.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
       }).length);
-      assert.equal(hits,6,width+' live Measure links during fade');
+      assert.equal(hits,pins,width+' live Measure links during fade');
       await page.addInitScript(()=>{
         const saved = JSON.parse(sessionStorage.getItem('landing-position'));
         for (const pin of saved.pins) delete pin.interactive;
@@ -239,7 +241,7 @@ async function reloadMeasure(browser,base,width,height,stored,variant = 'complet
       assert.equal(await page.locator('#specimens').count(),0,'parser paused before the shelf');
     entry.resolve();
     await page.waitForLoadState('domcontentloaded');
-    assert.deepEqual(frame,{y,model:stored ?? 'character',restoring:true,visible:6,hits:6},
+    assert.deepEqual(frame,{y,model:stored ?? 'character',restoring:true,visible:pins,hits:pins},
       width+' '+(stored ?? 'fresh')+' first restored Measure frame');
     console.log('PASS',width,'first restored Measure frame',JSON.stringify(frame),variant);
   } finally {
@@ -251,9 +253,9 @@ async function reloadMeasure(browser,base,width,height,stored,variant = 'complet
 // A client-side return mounts the ordinary idle print with no opening or
 // poster reveal. Capture its very first draw, even on a slow renderer.
 async function normalRest(page) {
-  await page.locator('.header-tools button[value=character]').click();
-  await page.locator('.header-cv').click();
-  await page.waitForURL('**/cv');
+  await page.locator('.print-controls button[value=character]').click();
+  await page.locator('.wordmark').evaluate(()=>{history.pushState({},'','/work/rally-ml'); dispatchEvent(new PopStateEvent('popstate'));});
+  await page.locator('.case').first().waitFor();
   await page.evaluate(()=>{
     const proto = WebGL2RenderingContext.prototype, draw = proto.drawArrays;
     proto.drawArrays = function(...args) {
@@ -307,7 +309,7 @@ export async function verifyDefault(browser,base,sample) {
     const second = await hero(saved,base);
     const reference = motion ? await normalRest(saved) : null;
     await saved.close();
-    const selection = model=>({model,pressed:[model,model]});
+    const selection = model=>({model,pressed:[model]});
     assert.deepEqual(first.before,selection('character'),label+' before hydration');
     assert.deepEqual([first.after,first.flips,first.stored,errors],
       [selection('character'),[],null,[]],label+' after hydration without flips or page errors');
@@ -315,11 +317,8 @@ export async function verifyDefault(browser,base,sample) {
       [poster,false,[]],label+' first poster and no eager bust');
     assert.deepEqual([first.stage,first.print,first.prints.map(p=>p.model)],
       motion?['on','character',['character']]:['still',poster,[]],label+' uninterrupted hero');
-    const output = 'p(specimen) 0.00\np(character) 1.00';
-    assert.deepEqual([first.outputBefore,first.output],[output,output],label+' Output before and after hydration');
-    assert.equal(first.heading,'Character · idle',label+' idle');
     assert.deepEqual(trip.focused,{from:'character',visible:true,interactive:true},label+' first focused proof frame');
-    assert.deepEqual(trip.proof,{choice:'character',links:6,...(motion?{bust:true,leaders:6}:{})},label+' Measure');
+    assert.deepEqual(trip.proof,{choice:'character',links:pins,...(motion?{bust:true,leaders:pins}:{})},label+' Measure');
     assert.equal(trip.returned,'character',label+' return from Measure');
     // Compare the two starts directly. A saved Specimen alone would also
     // pass if the site ignored storage and always started on the scan.

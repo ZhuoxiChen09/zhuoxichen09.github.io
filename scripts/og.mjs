@@ -44,11 +44,13 @@ try {
     ctx.font = '24px Geist';
     ctx.fillText(eyebrow, 97, 74);
     ctx.font = '142px Newsreader';
+    // The full name is longer than the plate at that size.
+    ctx.font = Math.min(142, 142 * 1060 / ctx.measureText(name).width) + 'px Newsreader';
     ctx.fillText(name, 68, 313);
     ctx.font = '55.5px Newsreader';
     ctx.fillText(headline, 74, 447);
     return canvas.toDataURL('image/jpeg', .94).split(',')[1];
-  }, { fonts, eyebrow: person.eyebrow, name: person.legalName, headline: person.headline });
+  }, { fonts, eyebrow: person.eyebrow, name: person.fullName, headline: person.headline });
 
   // Chromium prefixes its JPEG with JFIF and an ICC profile. Keep only the image.
   const encoded = Buffer.from(data, 'base64');

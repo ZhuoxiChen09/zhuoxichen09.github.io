@@ -110,23 +110,45 @@ export function drawCover(canvas: HTMLCanvasElement, item: Specimen, scale = 1) 
       ])
         ctx.strokeRect(x - 17, y - 13, 34, 26);
       break;
-    case 'allen-cell-types':
-      for (let j = 0; j < 11; j++)
-        stroke(
-          Array.from({ length: 380 }, (_, i) => {
-            const p = (i - 114 - j * 8) / 6;
-            return [
-              38 + 2 * i,
-              179 +
-                j * 13 -
-                115 * Math.exp(-p * p) +
-                23 * Math.exp(-((p - 2) ** 2) / 4) +
-                3 * Math.sin(i * 0.05 + j),
-            ];
-          }),
-          0.38 + j * 0.05
-        );
+    case 'secom-inspection':
+      // 360 units in queue order. The first 10% are inspected and hold 4 of 24 failures (17%).
+      for (let i = 0; i < 360; i++) {
+        const col = Math.floor(i / 12), row = i % 12;
+        const x = 48 + col * 25 + (col > 2 ? 18 : 0), y = 44 + row * 30;
+        const failed = [4, 15, 22, 31].includes(i) || (i > 35 && i % 16 === (i * 7) % 5);
+        ctx.globalAlpha = failed ? 1 : col < 3 ? 0.62 : 0.3;
+        ctx.lineWidth = 1.4;
+        if (failed) ctx.fillRect(x, y, 15, 15);
+        else ctx.strokeRect(x, y, 15, 15);
+      }
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 2.4;
+      ctx.strokeRect(38, 33, 86, 368);
       break;
+    case 'rally-ml': {
+      // A court from above, with one rally crossing the net.
+      const court = (x: number, y: number, w: number, h: number, alpha: number) => {
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, w, h);
+      };
+      court(70, 52, 700, 332, 0.9);
+      court(70, 93, 700, 250, 0.62);
+      court(232, 93, 376, 250, 0.62);
+      stroke([[232, 218], [608, 218]], 0.62, 2);
+      stroke([[420, 36], [420, 400]], 1, 4);
+      const path = Array.from({ length: 27 }, (_, i) => {
+        const t = i / 26;
+        return [112 + 590 * t, 306 - 178 * t - 74 * Math.sin(Math.PI * t)];
+      });
+      path.forEach(([x, y], i) => {
+        ctx.globalAlpha = 0.35 + (0.65 * i) / 26;
+        ctx.beginPath();
+        ctx.arc(x, y, i === 26 ? 13 : 3.4, 0, 2 * Math.PI);
+        ctx.fill();
+      });
+      break;
+    }
     case 'syllabus-tasks':
       ctx.lineWidth = 1.5;
       ctx.globalAlpha = 0.85;
@@ -148,25 +170,6 @@ export function drawCover(canvas: HTMLCanvasElement, item: Specimen, scale = 1) 
         ctx.fillRect(458, y + 12, 280 - i * 48, 9);
         ctx.globalAlpha = 0.35;
         ctx.fillRect(458, y + 32, 32, 5);
-      }
-      break;
-    case 'signalor-diagnostics':
-      for (let i = 0; i < 6; i++) {
-        const y = 68 + i * 56;
-        stroke(
-          [
-            [42, y],
-            [210, y],
-            [252, y - 17],
-            [513, y - 17],
-            [561, y],
-            [794, y],
-          ],
-          0.66,
-          2
-        );
-        ctx.globalAlpha = 1;
-        ctx.fillRect(268 + i * 40, y - 23, 14, 12);
       }
       break;
     default:

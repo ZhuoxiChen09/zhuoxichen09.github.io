@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { glyph, specimens, ui } from '../content';
 import { ordinary, useArchive } from '../lib/archive';
@@ -8,7 +8,6 @@ import { bindCase, watchMotion, inMotion } from './case/scroll';
 import HelixMark from './HelixMark';
 import MethodStack from './MethodStack';
 import RegionPlate from './RegionPlate';
-const SignalReadout = lazy(() => import('./SignalReadout'));
 const subscribe = () => () => {};
 const clientSnapshot = () => true;
 const serverSnapshot = () => false;
@@ -50,7 +49,8 @@ function Case({ slug }: { slug?: string }) {
   if (index < 0) return <NotFound />;
   const item = specimens[index],
     next = specimens[(index + 1) % specimens.length];
-  const hasHelix = slug === 'th-intensity' || slug === 'allen-cell-types';
+  const labels = item.sections ?? ui.sections;
+  const hasHelix = slug === 'th-intensity';
   const split = item.title.indexOf(' ');
   const context = <p className="eyebrow">{item.context} · {item.dates}</p>;
   const title = (
@@ -97,8 +97,8 @@ function Case({ slug }: { slug?: string }) {
       <div key={motion ? 'lede' : 'title'} className={motion ? 'case-lede' : 'case-title'}>
         {!motion && <>{context}{title}</>}
         <p className="rise">{item.question}</p>
-        {slug === 'signalor-diagnostics' && (
-          <Suspense fallback={null}><SignalReadout animateEntrance={animateEntrance} /></Suspense>
+        {item.action && (
+          <p className="case-action rise"><a className="primary" href={item.action.href}>{item.action.label} {glyph.outbound}</a></p>
         )}
         <ul className="stack rise">
           {item.stack.map((s) => (
@@ -109,27 +109,27 @@ function Case({ slug }: { slug?: string }) {
       {!motion && cover}
       <div className="case-body rise">
         <nav aria-label={ui.caseNav}>
-          {ui.sections.map((s) => (
+          {ui.sections.map((s, i) => (
             <Link
               key={s}
               to={'#' + s.toLowerCase()}
               replace
               state={location.state}
             >
-              {s}
+              {labels[i]}
             </Link>
           ))}
         </nav>
         <div className="reading">
           <div className="evidence-rail" aria-hidden="true"><i /></div>
           <section id="question">
-            <h2><i aria-hidden="true" />{ui.sections[0]}</h2>
+            <h2><i aria-hidden="true" />{labels[0]}</h2>
             <p className="inquiry">{item.inquiry.split(/(\s+)/).map((part, i) =>
               i % 2 ? part : <span key={i}>{part}</span>
             )}</p>
           </section>
           <section id="method">
-            <h2><i aria-hidden="true" />{ui.sections[1]}</h2>
+            <h2><i aria-hidden="true" />{labels[1]}</h2>
             {slug === 'midi-composer' ? (
               <MethodStack method={item.method} />
             ) : hasHelix ? (
@@ -143,7 +143,7 @@ function Case({ slug }: { slug?: string }) {
             {slug === 'th-intensity' && <RegionPlate item={item} />}
           </section>
           <section id="evidence">
-            <h2><i aria-hidden="true" />{ui.sections[2]}</h2>
+            <h2><i aria-hidden="true" />{labels[2]}</h2>
             <dl>
               {item.evidence.map(([label, value]) => (
                 <div key={label}>
@@ -154,13 +154,13 @@ function Case({ slug }: { slug?: string }) {
             </dl>
           </section>
           <section id="limits">
-            <h2><i aria-hidden="true" />{ui.sections[3]}</h2>
+            <h2><i aria-hidden="true" />{labels[3]}</h2>
             {item.limits.map((s) => (
               <p key={s}>{s}</p>
             ))}
           </section>
           <section id="source">
-            <h2>{ui.source}</h2>
+            <h2>{labels[4]}</h2>
             <ul>
               {item.links.map((l) => (
                 <li key={l.href}>

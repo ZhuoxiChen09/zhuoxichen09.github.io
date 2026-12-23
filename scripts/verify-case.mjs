@@ -60,9 +60,7 @@ function recordTitleFrames(fromShelf = false) {
     }
     if (span || frames.length) {
       const rect = span?.getBoundingClientRect(), box = clip?.getBoundingClientRect();
-      const readout = [...document.querySelectorAll('.signal-readout > div')];
-      const metricsVisible = readout.every(el => getComputedStyle(el).opacity === '1');
-      frames.push({time, metricsVisible, metrics:readout.length, inside: !!rect && rect.height > 0 && rect.width > 0 &&
+      frames.push({time, inside: !!rect && rect.height > 0 && rect.width > 0 &&
         rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1 &&
         rect.left >= box.left - 1 && rect.right <= box.right + 1,
         transform: span ? getComputedStyle(span).transform : 'missing'});
@@ -108,11 +106,8 @@ async function checkDirect(browser, path, viewport) {
     await direct.goto(base + path, {waitUntil:'commit'});
     await direct.waitForFunction(() => window.caseFramesDone);
     const frames = await direct.evaluate(() => window.caseFrames);
-    const bad = frames.find(f => !f.inside || f.transform !== 'none' || !f.metricsVisible);
+    const bad = frames.find(f => !f.inside || f.transform !== 'none');
     assert.ok(frames.length >= 3 && !bad, label + ' direct text moved or disappeared: ' + JSON.stringify(bad));
-    if (path === '/work/signalor-diagnostics') {
-      assert.ok(frames.at(-1).metrics > 0, label + ' readout present');
-    }
     assert.deepEqual(errors, [], label + ' browser errors');
     console.log('PASS ' + label + ' prerendered text and ' + frames.length + ' direct title frames');
   } finally {
@@ -171,7 +166,10 @@ const {specimens, ui} = await import(moduleURL(readFileSync('src/content.ts','ut
 
 // Fonts rasterize differently on Windows and Linux. Compare both renders in
 // the same browser. Reconstruct the pre-scale source for shallow Actions
-// checkouts and verify its exact SHA-256 against debee1c before executing it.
+// checkouts and verify its exact SHA-256 before executing it. The hash moved from
+// debee1c on 22 Dec 2026: the secom-inspection and rally-ml covers are new, the
+// signalor-diagnostics and allen-cell-types cases left the site, and the other
+// four covers kept their drawing code.
 async function checkTextures(page) {
   const original = readFileSync('src/lib/covers.ts','utf8').replaceAll('\r','')
     .replace(', scale = 1)', ')')
@@ -179,7 +177,7 @@ async function checkTextures(page) {
     .replace('Math.round(560 * scale)', '560')
     .replace('  if (scale !== 1) ctx.scale(scale, scale);\n', '');
   assert.equal(createHash('sha256').update(original).digest('hex'),
-    '8d5b0d2268bac0cdc5e712624f7705e10b4287d7d0bfaec73a7e299745c115a1','debee1c cover reference');
+    '595e746e4bb3a0b81ab346ae0ca79f0d99ac72e0140b05f9758837248f0f3267','22 Dec cover reference');
   const chunk = readdirSync('dist/assets').find(name => /^covers-.*\.js$/.test(name));
   assert.ok(chunk,'missing cover module');
   const hashes = await page.evaluate(async ({before, after, items}) => {
@@ -510,7 +508,7 @@ async function shelfTrips(page) {
   for (const action of ['Enter','click']) {
     if (action==='Enter') await shelfRise(page);
     else {
-      await page.locator('.archive-stage .sheet-links a').first().click();
+      await page.locator('.archive-stage .sheet-links a[href^="/work/"]').first().click();
       await page.waitForURL('**/work/*');
       await page.locator('article.case.is-in h1').waitFor();
       await page.waitForFunction(()=>document.querySelector('article.case h1 span').getAnimations().length===0);

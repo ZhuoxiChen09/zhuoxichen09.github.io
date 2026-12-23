@@ -1,5 +1,4 @@
-import { Link } from 'react-router';
-import { glyph, arrival, letter, person, socials, ui } from '../content';
+import { glyph, arrival, person, socials, ui } from '../content';
 import DotWord from './DotWord';
 import { FilmStill } from './HeroSlot';
 
@@ -34,26 +33,16 @@ export default function Contact() {
         <h2 id="letter-title">{ui.contact}</h2>
         <p>{person.contact}</p>
         <nav className="contact-links" aria-label={ui.contact}>
+          {person.email && (
+            <a href={'mailto:' + person.email}>{person.email}</a>
+          )}
           {socials.map((s) => (
             <a key={s.href} href={s.href}>
               {s.label} {glyph.outbound}
             </a>
           ))}
-          <Link to="/cv">{ui.cv}</Link>
-          {__HAS_PDF__ && (
-            <a href="/cv.pdf" download={ui.filename}>
-              {ui.pdf} {glyph.download}
-            </a>
-          )}
-          {person.email && (
-            <a href={'mailto:' + person.email}>{person.email}</a>
-          )}
         </nav>
       </div>
-      <p className="letter-caption">
-        <span>{letter.caption}</span>
-        <span>{letter.held}</span>
-      </p>
     </section>
   );
 }
