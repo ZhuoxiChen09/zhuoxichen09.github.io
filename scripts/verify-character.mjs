@@ -583,14 +583,22 @@ async function still(url,width,height,dpr,reduce,noWebGL=false) {
   await button.focus();await page.keyboard.press('Enter');
   await page.locator('#portrait-mount img[data-portrait=character]').waitFor();
   assert.equal(await page.locator('#aside .film-still:visible').count(), Number(url!==base), label+' Aside poster');
+  // Wait for fonts as a precaution against layout shifts while positioning the poster.
+  await page.evaluate(()=>document.fonts.ready);
   const displayed=new Set();
   for (const el of await page.locator('#portrait-mount img:visible,.film-still:visible').all()) {
-    await el.evaluate(im=>im.scrollIntoView({block:'center'}));
-    await el.evaluate(im=>im.decode());
-    const box=await el.evaluate(im=>{
-      const b=im.getBoundingClientRect();
-      return {w:b.width,h:b.height,file:new URL(im.currentSrc).pathname,filter:getComputedStyle(im).imageRendering,alt:im.alt};
+    await el.evaluate(im=>im.scrollIntoView({block:'center',behavior:'instant'}));
+    await el.evaluate(async im=>{
+      await im.decode();
+      // Decode alone does not guarantee a painted frame after the switch.
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     });
+    const measure=()=>el.evaluate(im=>{
+      const b=im.getBoundingClientRect();
+      return {w:b.width,h:b.height,file:new URL(im.currentSrc).pathname,filter:getComputedStyle(im).imageRendering,alt:im.alt,
+        dock:im.closest('[data-dock]').dataset.dock,left:b.left,top:b.top,scrollX,scrollY};
+    });
+    const box=await measure();
     displayed.add(box.file);
     assert.equal(box.alt,alt,label+' portrait alt');
     if(box.w<160) {
@@ -601,8 +609,9 @@ async function still(url,width,height,dpr,reduce,noWebGL=false) {
     assert.equal(box.file,path+'poster-'+box.w+'.webp',label+' native width');
     assert.equal(box.h,Math.round(box.w*700/540),label+' native height');
     assert.equal(box.filter,'pixelated',label+' sampling');
-    const shot=await el.screenshot();
-    const bad=await page.evaluate(async ({shot,palette})=>{
+    const shot=(await el.screenshot()).toString('base64');
+    const after=await measure();
+    const sample=await page.evaluate(async ({shot,palette})=>{
       const im=new Image();im.src='data:image/png;base64,'+shot;await im.decode();
       const can=document.createElement('canvas');can.width=im.width;can.height=im.height;
       const ctx=can.getContext('2d');ctx.drawImage(im,0,0);
@@ -612,9 +621,15 @@ async function still(url,width,height,dpr,reduce,noWebGL=false) {
         const rgb=(data[i]<<16)+(data[i+1]<<8)+data[i+2];colors.add(rgb);
         if(!palette.includes(rgb)) off++;
       }
-      return colors.size<2 ? -1 : off;
-    },{shot:shot.toString('base64'),palette});
-    assert.equal(bad,0,label+' composited face off ink: '+box.file);
+      return {bad:colors.size<2 ? -1 : off,distinct:colors.size,
+        unexpected:[...colors].filter(rgb=>!palette.includes(rgb)).slice(0,8).map(rgb=>rgb.toString(16).padStart(6,'0'))};
+    },{shot,palette});
+    if(sample.bad!==0) {
+      // Keep the exact PNG in the verification log even if the assertion text is truncated.
+      const chunks=shot.match(/.{1,2048}/g);
+      chunks.forEach((chunk,i)=>console.error('portrait-png '+(i+1)+'/'+chunks.length+' '+chunk));
+    }
+    assert.equal(sample.bad,0,label+' composited face off ink: '+JSON.stringify({before:box,after,sample}));
   }
   assert.equal(await page.evaluate(file=>performance.getEntriesByType('resource').some(r=>r.name.endsWith(file)),animation),false,'still loaded animation');
   assert.deepEqual(new Set(requested),displayed,label+' fetched a Character file it never shows');
